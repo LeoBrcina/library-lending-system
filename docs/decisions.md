@@ -130,11 +130,11 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 | Requirement | Current position |
 |---|---|
-| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Role reference data, user-role JPA mappings and repositories implemented; authentication and authorization pending. |
+| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP authorization and public member registration implemented. Service-level method authorization pending. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Planned for LO5. |
 | AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
 | AI provider abstraction and deterministic stub tests | Planned. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service integration and focused concurrency tests implemented. Latest local verification passed 181 tests. Testcontainers, required slice tests and JaCoCo coverage work pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service, security and registration tests implemented. Latest local verification passed 247 tests. Testcontainers, required slice tests and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -285,15 +285,38 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The Book Title and Physical Copy management workflows now cover the parent-child CRUD functionality planned for M2.
 - Authentication and circulation transactions remain separate future work.
 
+### Authentication and HTTP security — 2026-12-11
+
+- Spring Security 7 uses database-backed authentication through the existing `AppUser` and `Role` mappings.
+- Passwords are encoded with BCrypt. Login uses server-side sessions and logout invalidates the session.
+- CSRF protection remains enabled for state-changing requests.
+- Anonymous visitors can browse the catalog. Catalog management requires LIBRARIAN or ADMIN.
+- Role-aware navigation hides management actions from members and anonymous visitors. HTTP authorization remains the access-control boundary.
+- A custom 403 page replaces the default error presentation.
+- Development accounts are provisioned only in the explicitly enabled development configuration, with passwords supplied through environment variables.
+- The security implementation and role-aware catalog were committed as `a342e09`.
+
+### Public member registration — 2026-12-11
+
+- Public registration creates enabled users with the MEMBER role only. Role selection is not exposed.
+- Registration collects first name, last name, email and a password with confirmation.
+- Passwords must contain at least 12 characters and no more than 72 UTF-8 bytes.
+- Email addresses are normalized to lowercase. A case-insensitive database unique index prevents duplicate accounts.
+- The registration service checks for existing emails and translates a violation of `uq_appusers_email_lower` to `DuplicateEmailException`.
+- Successful registration redirects to login. Automatic login after registration is not implemented.
+- The developer verified registration through unit tests, MVC tests, PostgreSQL integration tests and manual browser checks.
+- The latest reported full Maven verification completed with 247 passing tests.
+- The database-conflict tests simulate named constraint violations; a dedicated concurrent-registration stress test has not been performed.
+- No new Flyway migration was necessary.
+
 ### Next development work
 
-- Complete the final M2 deliverable review.
-- Verify Figma prototype sharing permissions and finish the visual review of the exported PDF.
-- Synchronize the README, decision register and AI usage log with the verified M2 implementation.
-- Confirm the required milestone materials are ready for submission.
-- Review the dependencies between authentication, circulation services, REST endpoints and AI integration before starting M3.
-- Implement the next major functionality incrementally, with tests and verification before each commit.
-- Prepare ADR-002 and ADR-003 during their corresponding implementation phases.
+- Complete service-level method authorization before expanding protected business workflows.
+- Implement circulation services incrementally, beginning with checkout and return rules.
+- Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
+- Keep README, decision register and AI usage log synchronized with verified implementation.
+- Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
+- Continue planned REST, AI, scheduling, internationalization, testing and deployment requirements.
 
 ## 9. Change management
 

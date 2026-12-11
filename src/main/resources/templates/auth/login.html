@@ -11,7 +11,7 @@
           th:href="@{/css/library.css(v=4)}">
 
     <link rel="stylesheet"
-          th:href="@{/css/login.css(v=1)}">
+          th:href="@{/css/login.css(v=2)}">
 </head>
 <body class="login-page">
 
@@ -50,6 +50,13 @@
                  role="status"
                  th:if="${param.logout != null}">
                 You have signed out successfully.
+            </div>
+
+            <div class="login-alert login-alert--success"
+                 role="status"
+                 th:if="${param.registered != null}">
+                Your account has been created successfully.
+                You can now sign in.
             </div>
 
             <form class="login-form"
@@ -91,9 +98,14 @@
             </form>
 
             <div class="login-footer">
-                <a th:href="@{/catalog}">
-                    Return to book catalog
-                </a>
+                Don't have an account?
+                <a th:href="@{/register}">Create an account</a>
+
+                <div class="login-footer__secondary">
+                    <a th:href="@{/catalog}">
+                        Return to book catalog
+                    </a>
+                </div>
             </div>
 
         </div>

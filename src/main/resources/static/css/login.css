@@ -158,3 +158,21 @@
         font-size: 26px;
     }
 }
+
+/* Registration form */
+
+.login-field-error {
+    margin: 0;
+    color: #8b2929;
+    font-size: 12px;
+}
+
+.login-field-help {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.login-footer__secondary {
+    margin-top: 12px;
+}

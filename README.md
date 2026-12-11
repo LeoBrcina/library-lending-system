@@ -17,13 +17,13 @@ Development follows the course milestones M1-M4 and the final submission require
 
 **Current status:** M1 foundation and design completed. M2 persistence, parent-child catalog management, physical-copy management and high-fidelity Figma design have been implemented. The core M2 implementation has passed its functional review, with final deliverable checks remaining.
 
-The application currently includes PostgreSQL persistence managed through Flyway, catalog services, Book Title management, Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. The application uses Spring MVC and Thymeleaf for the implemented web interfaces.
+The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, role-based catalog access and public member registration.
 
-The repository includes automated tests covering domain validation, service operations, MVC workflows, concurrency and PostgreSQL persistence. The latest locally verified build completed successfully with 181 passing tests. The developer also reported a successful GitHub Actions run after the latest implementation commit.
+The repository includes automated tests covering domain validation, service operations, MVC workflows, security, registration, concurrency and PostgreSQL persistence. The developer reported 247 passing tests in the latest local `./mvnw clean verify` run. Login, logout, role-based catalog access and registration were also tested manually. The latest confirmed GitHub Actions run is documented separately below.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Authentication, circulation services, REST endpoints, live AI integration, internationalization, scheduled jobs and public deployment remain future work.
+Service-level method authorization, circulation services, REST endpoints, live AI integration, internationalization, scheduled jobs and public deployment remain future work.
 
 ## 2. Technology Stack
 
@@ -37,7 +37,7 @@ Authentication, circulation services, REST endpoints, live AI integration, inter
 | Database | PostgreSQL 17 |
 | Database migrations | Flyway |
 | Connection pooling | HikariCP |
-| Security | Spring Security 7 (planned) |
+| Security | Spring Security 7, form login, BCrypt, CSRF and role-based HTTP authorization |
 | Build tool | Maven Wrapper 3.10.0 |
 | Testing | JUnit 6 and Spring Boot testing |
 | Continuous integration | GitHub Actions |
@@ -74,6 +74,22 @@ The catalog and physical-copy workflows use Spring MVC controllers, service clas
 
 Book Title deactivation and deletion are available through confirmation pages and POST actions. The service layer checks existing physical copies, reservations and circulation state before permitting these operations.
 
+### Authentication and Member Registration
+
+Implemented:
+
+- Database-backed authentication using Spring Security and the existing user and role model.
+- BCrypt password hashing and form-based login and logout.
+- CSRF protection for state-changing requests.
+- Public catalog browsing with librarian and administrator access to management operations.
+- Role-aware catalog navigation, management controls and a custom 403 page.
+- Public member registration with required-field validation and password confirmation.
+- Case-insensitive email uniqueness, including translation of database unique-constraint violations.
+- Assignment of the MEMBER role to newly registered accounts.
+- Redirect to login after registration.
+
+Service-level method authorization, administrator account management and additional security hardening remain planned.
+
 ### Member Features
 
 Planned:
@@ -108,7 +124,7 @@ Planned:
 - Review purchase suggestions.
 - Confirm or override AI-assisted acquisition recommendations.
 
-The existing librarian-oriented catalog interfaces are not yet protected by role-based authentication.
+Catalog management endpoints require LIBRARIAN or ADMIN. The catalog also hides management actions from members and anonymous visitors.
 
 ### Administrator Features
 
@@ -118,7 +134,7 @@ Planned:
 - Assign and manage application roles.
 - Access administrator-specific functionality.
 
-The `AppUser` and `Role` entities, repositories and role reference data have been implemented. Authentication, authorization and administrative screens remain pending.
+The `AppUser` and `Role` entities, repositories and reference data are used for authentication and HTTP authorization. Administrator-specific account management screens remain pending.
 
 ### AI-Assisted Purchase Suggestions
 
@@ -636,7 +652,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The current test suite contains 181 tests, including domain validation tests, service tests, MVC tests, concurrency tests and PostgreSQL integration tests.
+The current test suite contains 247 tests, including domain validation, service, MVC, security, registration, concurrency and PostgreSQL integration tests.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -660,9 +676,7 @@ The catalog is available at:
 http://localhost:8080/catalog
 ```
 
-The current application supports catalog browsing and Book Title and Physical Copy management, including eligible deactivation, deletion, withdrawal and maintenance-release operations.
-
-Authentication and role-based access restrictions have not yet been implemented.
+The application supports public catalog browsing, role-restricted Book Title and Physical Copy management and member registration. The login and registration pages are available at `/login` and `/register`. Catalog management requires LIBRARIAN or ADMIN; members and anonymous visitors can browse the catalog.
 
 ## 9. Continuous Integration
 
@@ -789,11 +803,15 @@ Remaining M2 checks:
 
 ### M3 — Security, REST API and AI
 
+Implemented:
+
+- Spring Security 7 with database-backed form authentication, BCrypt and CSRF.
+- MEMBER, LIBRARIAN and ADMIN roles with HTTP authorization for catalog management.
+- Public member registration and role-aware catalog screens.
+
 Planned:
 
-- Spring Security 7 with three roles and service-level authorization.
-- Form-based authentication, BCrypt and CSRF protection.
-- Protected member, librarian and administrator operations.
+- Service-level method authorization and the remaining protected member, librarian and administrator operations.
 - REST API for the Book Title and Physical Copy aggregate.
 - DTOs, validation, pagination, sorting and ProblemDetail responses.
 - OpenAPI documentation.
@@ -852,7 +870,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation completed and verified; final deliverable review remaining.
+**Milestone:** M2 core implementation verified; authentication, HTTP authorization and public registration implemented ahead of later milestones. Final M2 deliverable review remains.
 
 **Implemented and verified:**
 
@@ -874,8 +892,12 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Concurrency protection between Book Title deactivation and Physical Copy creation.
 - Spring MVC and Thymeleaf catalog management interfaces.
 - Responsive catalog and physical-copy management layouts.
-- 181 passing automated tests through local Maven verification.
-- GitHub Actions CI, including a successful run reported after commit `2da618f`.
+- Database-backed authentication, login, logout and CSRF protection.
+- Role-restricted management endpoints and role-aware catalog navigation.
+- Public member registration, BCrypt storage and MEMBER-only role assignment.
+- Case-insensitive email uniqueness and duplicate-registration error handling.
+- 247 passing automated tests through local Maven verification.
+- GitHub Actions CI, including the previously reported successful run after commit `2da618f`.
 
 **Prepared and reviewed:**
 
@@ -898,7 +920,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 **Not yet implemented:**
 
-- Authentication and authorization.
+- Service-level method authorization and administrator account management.
 - REST API and OpenAPI.
 - Member dashboard and account management workflows.
 - Librarian checkout and return.

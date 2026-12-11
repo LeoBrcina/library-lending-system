@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Create Account | P03 Library</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/library.css(v=4)}">
+
+    <link rel="stylesheet"
+          th:href="@{/css/login.css(v=2)}">
+</head>
+
+<body class="login-page">
+
+<main class="login-layout">
+
+    <section class="login-card"
+             aria-labelledby="registration-heading">
+
+        <div class="login-brand">
+            <span class="login-brand__name">
+                P03 Library
+            </span>
+            <span class="login-brand__subtitle">
+                Library Lending System
+            </span>
+        </div>
+
+        <div class="login-content">
+
+            <div class="login-heading">
+                <h1 id="registration-heading">Create an account</h1>
+                <p>
+                    Register as a library member to access
+                    member services.
+                </p>
+            </div>
+
+            <form class="login-form"
+                  th:action="@{/register}"
+                  th:object="${registrationForm}"
+                  method="post">
+
+                <div class="login-alert login-alert--error"
+                     role="alert"
+                     th:if="${#fields.hasGlobalErrors()}">
+
+                    <p th:each="error : ${#fields.globalErrors()}"
+                       th:text="${error}">
+                        Registration could not be completed.
+                    </p>
+                </div>
+
+                <div class="login-field">
+                    <label for="firstName">First name</label>
+
+                    <input id="firstName"
+                           type="text"
+                           th:field="*{firstName}"
+                           maxlength="100"
+                           autocomplete="given-name"
+                           required>
+
+                    <p class="login-field-error"
+                       th:if="${#fields.hasErrors('firstName')}"
+                       th:errors="*{firstName}">
+                        First name is required.
+                    </p>
+                </div>
+
+                <div class="login-field">
+                    <label for="lastName">Last name</label>
+
+                    <input id="lastName"
+                           type="text"
+                           th:field="*{lastName}"
+                           maxlength="100"
+                           autocomplete="family-name"
+                           required>
+
+                    <p class="login-field-error"
+                       th:if="${#fields.hasErrors('lastName')}"
+                       th:errors="*{lastName}">
+                        Last name is required.
+                    </p>
+                </div>
+
+                <div class="login-field">
+                    <label for="email">Email address</label>
+
+                    <input id="email"
+                           type="email"
+                           th:field="*{email}"
+                           maxlength="255"
+                           autocomplete="email"
+                           required>
+
+                    <p class="login-field-error"
+                       th:if="${#fields.hasErrors('email')}"
+                       th:errors="*{email}">
+                        Enter a valid email address.
+                    </p>
+                </div>
+
+                <div class="login-field">
+                    <label for="password">Password</label>
+
+                    <input id="password"
+                           name="password"
+                           type="password"
+                           autocomplete="new-password"
+                           minlength="12"
+                           required
+                           aria-describedby="password-help">
+
+                    <p id="password-help" class="login-field-help">
+                        Use at least 12 characters. Passwords may
+                        contain up to 72 UTF-8 bytes.
+                    </p>
+
+                    <p class="login-field-error"
+                       th:if="${#fields.hasErrors('password')}"
+                       th:errors="*{password}">
+                        Invalid password.
+                    </p>
+                </div>
+
+                <div class="login-field">
+                    <label for="confirmPassword">
+                        Confirm password
+                    </label>
+
+                    <input id="confirmPassword"
+                           name="confirmPassword"
+                           type="password"
+                           autocomplete="new-password"
+                           required>
+
+                    <p class="login-field-error"
+                       th:if="${#fields.hasErrors('confirmPassword')}"
+                       th:errors="*{confirmPassword}">
+                        Passwords do not match.
+                    </p>
+                </div>
+
+                <button class="button button--primary login-submit"
+                        type="submit">
+                    Create account
+                </button>
+
+            </form>
+
+            <div class="login-footer">
+                Already have an account?
+                <a th:href="@{/login}">Sign in</a>
+
+                <div class="login-footer__secondary">
+                    <a th:href="@{/catalog}">
+                        Return to book catalog
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <p class="login-page-footer">
+        P03 Library Lending System
+    </p>
+
+</main>
+
+</body>
+</html>

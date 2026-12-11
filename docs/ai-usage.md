@@ -373,6 +373,30 @@
 - **Git commit:** `2da618f` (`implement and test book title deletion and deactivation`).
 - **Remaining work:** Complete the final M2 deliverable checks and documentation review. Authentication, circulation services and the remaining M3 and M4 features are not part of this implementation.
 
+## M3 preparation — Authentication and registration
+
+### AI-033 — Implement authentication and role-based catalog access
+
+- **Date:** 2026-12-11.
+- **Task:** Implement Spring Security authentication and HTTP authorization for the existing catalog.
+- **AI assistance:** Reviewed the user and role mappings, security dependencies, MVC controllers and Thymeleaf templates. Prepared the password encoder, database-backed user details service, authentication provider, development account provisioning, login page, security filter chain and access-denied page. Added role-aware header, sidebar and catalog controls, and proposed automated tests.
+- **Developer work:** Implemented the security changes locally, ran Maven verification after each increment and manually checked login, logout, CSRF protection, role restrictions and rendered catalog controls.
+- **Changes and decisions:** Used BCrypt password hashing, form-based session authentication and CSRF protection. Public browsing remained available while catalog management required LIBRARIAN or ADMIN. Development accounts required explicit dev configuration and environment-supplied passwords.
+- **Corrections:** Replaced the standalone Spring Security test dependency with the Spring Boot security test starter and corrected a MockMvc login redirect assertion during testing.
+- **Verification:** The developer reported 226 passing tests at the end of the authentication-interface work and verified the expected 403 response for a MEMBER accessing protected pages. The implementation was committed and pushed as `a342e09`.
+- **Remaining work:** Service-level authorization and additional security hardening.
+
+### AI-034 — Implement public member registration
+
+- **Date:** 2026-12-11.
+- **Task:** Allow anonymous visitors to register MEMBER accounts through a validated Spring MVC form.
+- **AI assistance:** Reviewed the existing AppUser model, role repository, case-insensitive unique email index, authentication configuration and login templates. Prepared the registration command, service, form, controller, Thymeleaf page and automated tests. Added handling for a database uniqueness violation during concurrent registration attempts.
+- **Developer work:** Implemented the files locally and ran full Maven verification after the service, MVC, PostgreSQL integration and database-conflict test increments. Manually verified registration, sign-in, duplicate email handling and member access restrictions.
+- **Changes and decisions:** New accounts receive only the MEMBER role. Passwords require at least 12 characters and are limited to 72 UTF-8 bytes before BCrypt hashing. Emails are normalized to lowercase. Successful registration redirects to the login page without automatically signing in.
+- **Verification:** The developer reported 247 tests passing with `./mvnw clean verify`. Registration persistence, role assignment, BCrypt password storage, normalized email uniqueness and MVC form validation were covered by automated tests. The two database-conflict tests simulate constraint failures; a dedicated concurrent-registration test was not performed.
+- **Files:** `MemberRegistrationCommand.java`, `MemberRegistrationService.java`, `DuplicateEmailException.java`, `MemberRegistrationForm.java`, `MemberRegistrationController.java`, `templates/auth/register.html`, related security and login changes, and registration unit, MVC and integration tests.
+- **Remaining work:** Service-level method authorization, further security hardening and circulation workflows.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -502,6 +526,20 @@
 | Continuous integration | GitHub Actions passed after the lifecycle commit, as reported by the developer. |
 | Database migrations | No additional Flyway migration required. |
 
+### Authentication and registration — 2026-12-11
+
+| Area | Verified result |
+|---|---|
+| Login and logout | Developer manually verified form login, logout and session behavior. |
+| Access restrictions | MEMBER received HTTP 403 for protected management pages; LIBRARIAN and ADMIN permissions covered by HTTP tests. |
+| CSRF | MVC tests covered rejected requests without a token and accepted authorized requests with a token. |
+| Role-aware catalog | Sidebar, listing and book-details management controls covered by MVC tests and manual review. |
+| Public registration | Registration form, validation, duplicate handling, successful redirect and login manually verified. |
+| PostgreSQL persistence | Integration tests verified MEMBER role, enabled state, password hashing and case-insensitive email handling. |
+| Constraint translation | Unit tests simulated email and unrelated database constraint violations. |
+| Full Maven verification | Developer reported 247 passing tests with `./mvnw clean verify`. |
+| Git | Authentication and HTTP security work committed as `a342e09`; registration changes awaiting commit. |
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -512,10 +550,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, security, REST API, Gemini integration, scheduling, internationalization and deployment remain pending.
+Circulation services, service-level method authorization, administrator account management, REST API, Gemini integration, scheduling, internationalization and deployment remain pending.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-The next checkpoint is to complete the final M2 deliverable checks, synchronize the project documentation and review the dependencies for M3 implementation.
+The next development checkpoint is service-level method authorization. Remaining M2 deliverable checks, including Figma sharing and prototype PDF verification, are tracked separately.
