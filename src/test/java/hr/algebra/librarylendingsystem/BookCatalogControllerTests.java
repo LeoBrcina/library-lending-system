@@ -8,6 +8,8 @@ import hr.algebra.librarylendingsystem.service.dto.BookCatalogSearchCriteria;
 import hr.algebra.librarylendingsystem.service.dto.CategoryOption;
 import hr.algebra.librarylendingsystem.web.BookCatalogController;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookCatalogController.class)
 class BookCatalogControllerTests {
 

@@ -11,31 +11,38 @@
                 P03 Library
             </div>
 
-            <div class="sidebar-brand__subtitle">
-                Librarian workspace
+            <div class="sidebar-brand__subtitle"
+                 th:text="${canManageCatalog} ? 'Librarian workspace' : 'Library catalog'">
+                Library catalog
             </div>
         </div>
 
         <nav class="sidebar-navigation"
              aria-label="Main navigation">
 
-            <p class="sidebar-navigation__label">
-                WORKSPACE
+            <p class="sidebar-navigation__label"
+               th:text="${canManageCatalog} ? 'WORKSPACE' : 'EXPLORE'">
+                EXPLORE
             </p>
 
             <a class="sidebar-navigation__item sidebar-navigation__item--active"
                th:href="@{/catalog}"
-               aria-current="page">
-                Book Management
+               aria-current="page"
+               th:text="${canManageCatalog} ? 'Book Management' : 'Book Catalog'">
+                Book Catalog
             </a>
 
-            <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
-                Circulation
-            </span>
+            <th:block th:if="${canManageCatalog}">
 
-            <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
-                Acquisitions
-            </span>
+                <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
+                    Circulation
+                </span>
+
+                <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
+                    Acquisitions
+                </span>
+
+            </th:block>
 
         </nav>
 
@@ -45,8 +52,10 @@
         <p class="sidebar-footer__title">
             P03 Library Lending System
         </p>
-        <p class="sidebar-footer__subtitle">
-            Library administration
+
+        <p class="sidebar-footer__subtitle"
+           th:text="${canManageCatalog} ? 'Library administration' : 'Library catalog'">
+            Library catalog
         </p>
     </div>
 

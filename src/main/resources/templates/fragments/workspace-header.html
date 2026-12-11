@@ -10,7 +10,7 @@
               aria-hidden="true"></span>
 
         <span class="workspace-header__label">
-            Catalog administration
+            Library catalog
         </span>
     </div>
 
@@ -20,8 +20,38 @@
         </span>
 
         <span class="workspace-header__mobile-subtitle">
-            Librarian workspace
+            Library Lending System
         </span>
+    </div>
+
+    <div class="workspace-header__account">
+
+        <a class="button button--secondary workspace-header__sign-in"
+           th:if="${signedInEmail == null}"
+           th:href="@{/login}">
+            Sign in
+        </a>
+
+        <th:block th:if="${signedInEmail != null}">
+
+            <span class="workspace-header__email"
+                  th:text="${signedInEmail}">
+                member@library.test
+            </span>
+
+            <form class="workspace-header__logout"
+                  th:action="@{/logout}"
+                  method="post">
+
+                <button class="button button--secondary"
+                        type="submit">
+                    Sign out
+                </button>
+
+            </form>
+
+        </th:block>
+
     </div>
 
 </header>

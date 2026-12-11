@@ -9,6 +9,9 @@ import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundExcept
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
 import hr.algebra.librarylendingsystem.web.BookCopyManagementController;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -20,10 +23,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@WithMockUser(roles = "LIBRARIAN")
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookCopyManagementController.class)
 class BookCopyReleaseControllerTests {
 
@@ -54,7 +60,7 @@ class BookCopyReleaseControllerTests {
                 ));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/release")
+                        post("/catalog/10/copies/20/release").with(csrf())
                 )
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
@@ -82,7 +88,7 @@ class BookCopyReleaseControllerTests {
                 .thenThrow(new InvalidBookCopyException(errorMessage));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/release")
+                        post("/catalog/10/copies/20/release").with(csrf())
                 )
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
@@ -107,7 +113,7 @@ class BookCopyReleaseControllerTests {
                 .thenThrow(new InvalidBookCopyException(errorMessage));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/release")
+                        post("/catalog/10/copies/20/release").with(csrf())
                 )
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
@@ -128,7 +134,7 @@ class BookCopyReleaseControllerTests {
                 .thenThrow(new BookCopyNotFoundException(999L));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/999/release")
+                        post("/catalog/10/copies/999/release").with(csrf())
                 )
                 .andExpect(status().isNotFound());
     }
@@ -141,7 +147,7 @@ class BookCopyReleaseControllerTests {
                 .thenThrow(new BookTitleNotFoundException(999L));
 
         mockMvc.perform(
-                        post("/catalog/999/copies/20/release")
+                        post("/catalog/999/copies/20/release").with(csrf())
                 )
                 .andExpect(status().isNotFound());
     }

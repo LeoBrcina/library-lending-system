@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Access Denied | P03 Library</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/library.css(v=4)}">
+
+    <link rel="stylesheet"
+          th:href="@{/css/access-denied.css(v=1)}">
+</head>
+
+<body class="access-denied-page">
+
+<main class="access-denied-layout">
+
+    <section class="access-denied-card"
+             aria-labelledby="access-denied-heading">
+
+        <div class="access-denied-brand">
+            <span class="access-denied-brand__name">
+                P03 Library
+            </span>
+
+            <span class="access-denied-brand__subtitle">
+                Library Lending System
+            </span>
+        </div>
+
+        <div class="access-denied-content">
+
+            <span class="access-denied-code">
+                403
+            </span>
+
+            <h1 id="access-denied-heading">
+                Access denied
+            </h1>
+
+            <p class="access-denied-description">
+                You don't have permission to access this page.
+                If you believe you should have access,
+                please contact a library administrator.
+            </p>
+
+            <div class="access-denied-actions">
+                <a class="button button--primary"
+                   th:href="@{/catalog}">
+                    Return to catalog
+                </a>
+            </div>
+
+        </div>
+
+    </section>
+
+    <p class="access-denied-footer">
+        P03 Library Lending System
+    </p>
+
+</main>
+
+</body>
+</html>

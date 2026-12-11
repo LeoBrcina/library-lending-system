@@ -1,0 +1,62 @@
+package hr.algebra.librarylendingsystem.security;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@EnableWebSecurity
+public class WebSecurityConfig {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http
+    ) throws Exception {
+
+        http.authorizeHttpRequests(authorize -> authorize
+                .requestMatchers(
+                        "/login",
+                        "/css/**",
+                        "/js/**",
+                        "/images/**",
+                        "/favicon.ico",
+                        "/error"
+                ).permitAll()
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/catalog"
+                ).permitAll()
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/catalog/{id:[0-9]+}"
+                ).permitAll()
+
+                .requestMatchers("/catalog/**")
+                .hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .anyRequest()
+                .authenticated()
+        );
+
+        http.formLogin(form -> form
+                .loginPage("/login")
+                .defaultSuccessUrl("/catalog", false)
+                .permitAll()
+        );
+
+        http.logout(logout -> logout
+                .logoutUrl("/logout")
+                .logoutSuccessUrl("/login?logout")
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
+                .permitAll()
+        );
+
+        return http.build();
+    }
+}

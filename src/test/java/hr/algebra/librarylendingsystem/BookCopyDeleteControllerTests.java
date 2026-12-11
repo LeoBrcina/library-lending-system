@@ -9,6 +9,9 @@ import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundExcept
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
 import hr.algebra.librarylendingsystem.web.BookCopyManagementController;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,6 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -30,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@WithMockUser(roles = "LIBRARIAN")
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookCopyManagementController.class)
 class BookCopyDeleteControllerTests {
 
@@ -69,7 +75,7 @@ class BookCopyDeleteControllerTests {
             throws Exception {
         prepareCopy("AVAILABLE", true);
 
-        mockMvc.perform(post("/catalog/10/copies/20/delete"))
+        mockMvc.perform(post("/catalog/10/copies/20/delete").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
                 .andExpect(flash().attribute(
@@ -92,7 +98,7 @@ class BookCopyDeleteControllerTests {
             mockMvc.perform(get("/catalog/10/copies/20/delete"))
                     .andExpect(status().isOk());
 
-            mockMvc.perform(post("/catalog/10/copies/20/delete"))
+            mockMvc.perform(post("/catalog/10/copies/20/delete").with(csrf()))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("/catalog/10"));
         }
@@ -106,7 +112,7 @@ class BookCopyDeleteControllerTests {
             throws Exception {
         prepareCopy("AVAILABLE", false);
 
-        mockMvc.perform(post("/catalog/10/copies/20/delete"))
+        mockMvc.perform(post("/catalog/10/copies/20/delete").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"));
 
@@ -122,7 +128,7 @@ class BookCopyDeleteControllerTests {
             mockMvc.perform(get("/catalog/10/copies/20/delete"))
                     .andExpect(status().isConflict());
 
-            mockMvc.perform(post("/catalog/10/copies/20/delete"))
+            mockMvc.perform(post("/catalog/10/copies/20/delete").with(csrf()))
                     .andExpect(status().isConflict());
         }
 
@@ -142,7 +148,7 @@ class BookCopyDeleteControllerTests {
                 new InvalidBookCopyException(errorMessage)
         ).when(bookCopyService).delete(10L, 20L);
 
-        mockMvc.perform(post("/catalog/10/copies/20/delete"))
+        mockMvc.perform(post("/catalog/10/copies/20/delete").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
                 .andExpect(flash().attribute(
@@ -164,7 +170,7 @@ class BookCopyDeleteControllerTests {
         mockMvc.perform(get("/catalog/10/copies/999/delete"))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(post("/catalog/10/copies/999/delete"))
+        mockMvc.perform(post("/catalog/10/copies/999/delete").with(csrf()))
                 .andExpect(status().isNotFound());
 
         verify(bookCopyService, never()).delete(10L, 999L);
@@ -179,7 +185,7 @@ class BookCopyDeleteControllerTests {
         mockMvc.perform(get("/catalog/999/copies/20/delete"))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(post("/catalog/999/copies/20/delete"))
+        mockMvc.perform(post("/catalog/999/copies/20/delete").with(csrf()))
                 .andExpect(status().isNotFound());
     }
 
@@ -192,7 +198,7 @@ class BookCopyDeleteControllerTests {
                 new BookCopyNotFoundException(20L)
         ).when(bookCopyService).delete(10L, 20L);
 
-        mockMvc.perform(post("/catalog/10/copies/20/delete"))
+        mockMvc.perform(post("/catalog/10/copies/20/delete").with(csrf()))
                 .andExpect(status().isNotFound());
     }
 

@@ -1,0 +1,114 @@
+/* Access-denied page */
+
+.access-denied-page {
+    min-height: 100vh;
+}
+
+.access-denied-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 32px 16px;
+}
+
+.access-denied-card {
+    width: 100%;
+    max-width: 480px;
+    overflow: hidden;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 12px 32px rgba(22, 58, 57, 0.08);
+}
+
+.access-denied-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 28px 32px;
+    background: var(--color-primary);
+}
+
+.access-denied-brand__name {
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+}
+
+.access-denied-brand__subtitle {
+    color: var(--color-sidebar-text);
+    font-size: 13px;
+}
+
+.access-denied-content {
+    padding: 40px 32px;
+    text-align: center;
+}
+
+.access-denied-code {
+    display: inline-block;
+    margin-bottom: 12px;
+    color: var(--color-accent);
+    font-size: 64px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -2px;
+}
+
+.access-denied-content h1 {
+    margin: 0 0 16px;
+    color: var(--color-primary);
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.6px;
+}
+
+.access-denied-description {
+    max-width: 350px;
+    margin: 0 auto;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.access-denied-actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 32px;
+}
+
+.access-denied-footer {
+    margin: 24px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (max-width: 480px) {
+    .access-denied-layout {
+        padding: 20px 16px;
+    }
+
+    .access-denied-brand {
+        padding: 24px;
+    }
+
+    .access-denied-content {
+        padding: 32px 24px;
+    }
+
+    .access-denied-code {
+        font-size: 56px;
+    }
+
+    .access-denied-content h1 {
+        font-size: 26px;
+    }
+
+    .access-denied-actions .button {
+        width: 100%;
+    }
+}

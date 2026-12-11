@@ -9,6 +9,9 @@ import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundExcept
 import hr.algebra.librarylendingsystem.service.exception.DuplicateInventoryCodeException;
 import hr.algebra.librarylendingsystem.web.BookCopyManagementController;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -26,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -34,6 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.hamcrest.Matchers.containsString;
 
+@WithMockUser(roles = "LIBRARIAN")
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookCopyManagementController.class)
 class BookCopyManagementControllerTests {
 
@@ -83,7 +89,7 @@ class BookCopyManagementControllerTests {
         ));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/new")
+                        post("/catalog/10/copies/new").with(csrf())
                                 .param("inventoryCode", "LIB-100")
                                 .param("copyCondition", "GOOD")
                                 .param("acquiredAt", "2026-11-12")
@@ -118,7 +124,7 @@ class BookCopyManagementControllerTests {
                 .thenReturn(sampleBook(true));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/new")
+                        post("/catalog/10/copies/new").with(csrf())
                                 .param("inventoryCode", "")
                                 .param("copyCondition", "")
                 )
@@ -153,7 +159,7 @@ class BookCopyManagementControllerTests {
         )).thenThrow(new DuplicateInventoryCodeException("LIB-100"));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/new")
+                        post("/catalog/10/copies/new").with(csrf())
                                 .param("inventoryCode", "LIB-100")
                                 .param("copyCondition", "GOOD")
                 )
@@ -174,7 +180,7 @@ class BookCopyManagementControllerTests {
                 .andExpect(status().isConflict());
 
         mockMvc.perform(
-                        post("/catalog/10/copies/new")
+                        post("/catalog/10/copies/new").with(csrf())
                                 .param("inventoryCode", "LIB-100")
                                 .param("copyCondition", "GOOD")
                 )
@@ -195,7 +201,7 @@ class BookCopyManagementControllerTests {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(
-                        post("/catalog/999/copies/new")
+                        post("/catalog/999/copies/new").with(csrf())
                                 .param("inventoryCode", "LIB-100")
                                 .param("copyCondition", "GOOD")
                 )
@@ -229,7 +235,7 @@ class BookCopyManagementControllerTests {
         ).plusDays(2);
 
         mockMvc.perform(
-                        post("/catalog/10/copies/new")
+                        post("/catalog/10/copies/new").with(csrf())
                                 .param("inventoryCode", "FUTURE-001")
                                 .param("copyCondition", "GOOD")
                                 .param("acquiredAt", futureDate.toString())

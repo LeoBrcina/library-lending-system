@@ -12,6 +12,9 @@ import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleExcepti
 import hr.algebra.librarylendingsystem.web.BookTitleManagementController;
 import hr.algebra.librarylendingsystem.web.form.BookTitleForm;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -30,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -37,6 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@WithMockUser(roles = "LIBRARIAN")
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookTitleManagementController.class)
 class BookTitleManagementControllerTests {
 
@@ -84,7 +90,7 @@ class BookTitleManagementControllerTests {
                 .thenReturn(sampleBookTitleDetails());
 
         mockMvc.perform(
-                        post("/catalog/new")
+                        post("/catalog/new").with(csrf())
                                 .param("title", "Clean Code")
                                 .param("authors", "Robert C. Martin")
                                 .param("isbn", "9780132350884")
@@ -133,7 +139,7 @@ class BookTitleManagementControllerTests {
         );
 
         mockMvc.perform(
-                        post("/catalog/new")
+                        post("/catalog/new").with(csrf())
                                 .param("title", "")
                                 .param("authors", "")
                                 .param("primaryCategoryId", "")
@@ -167,7 +173,7 @@ class BookTitleManagementControllerTests {
         );
 
         mockMvc.perform(
-                        post("/catalog/new")
+                        post("/catalog/new").with(csrf())
                                 .param("title", "Test Book")
                                 .param("authors", "Test Author")
                                 .param("categoryIds", "2")
@@ -203,7 +209,7 @@ class BookTitleManagementControllerTests {
                 ));
 
         mockMvc.perform(
-                        post("/catalog/new")
+                        post("/catalog/new").with(csrf())
                                 .param("title", "Test Book")
                                 .param("authors", "Test Author")
                                 .param("categoryIds", "1")
@@ -470,7 +476,7 @@ class BookTitleManagementControllerTests {
         )).thenReturn(sampleBookTitleDetails());
 
         mockMvc.perform(
-                        post("/catalog/10/edit")
+                        post("/catalog/10/edit").with(csrf())
                                 .param("title", "Clean Code Updated")
                                 .param("authors", "Robert C. Martin")
                                 .param("isbn", "9780132350884")
@@ -520,7 +526,7 @@ class BookTitleManagementControllerTests {
                 .thenReturn(sampleCategories());
 
         mockMvc.perform(
-                        post("/catalog/10/edit")
+                        post("/catalog/10/edit").with(csrf())
                                 .param("title", "")
                                 .param("authors", "")
                                 .param("primaryCategoryId", "")
@@ -559,7 +565,7 @@ class BookTitleManagementControllerTests {
                 );
 
         mockMvc.perform(
-                        post("/catalog/10/edit")
+                        post("/catalog/10/edit").with(csrf())
                                 .param("title", "Test Book")
                                 .param("authors", "Test Author")
                                 .param("categoryIds", "1")
@@ -599,7 +605,7 @@ class BookTitleManagementControllerTests {
         ));
 
         mockMvc.perform(
-                        post("/catalog/10/edit")
+                        post("/catalog/10/edit").with(csrf())
                                 .param("title", "Test Book")
                                 .param("authors", "Test Author")
                                 .param("categoryIds", "1")
@@ -630,7 +636,7 @@ class BookTitleManagementControllerTests {
         )).thenThrow(new BookTitleNotFoundException(999L));
 
         mockMvc.perform(
-                        post("/catalog/999/edit")
+                        post("/catalog/999/edit").with(csrf())
                                 .param("title", "Test Book")
                                 .param("authors", "Test Author")
                                 .param("categoryIds", "1")

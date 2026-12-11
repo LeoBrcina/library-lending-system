@@ -133,6 +133,7 @@
                         </p>
 
                         <a class="button button--primary"
+                           th:if="${canManageCatalog}"
                            th:href="@{/catalog/new}">
                             Add Book Title
                         </a>

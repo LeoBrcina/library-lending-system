@@ -8,6 +8,9 @@ import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundExcept
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
 import hr.algebra.librarylendingsystem.web.BookTitleManagementController;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,6 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -30,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@WithMockUser(roles = "LIBRARIAN")
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookTitleManagementController.class)
 class BookTitleLifecycleControllerTests {
 
@@ -70,7 +76,7 @@ class BookTitleLifecycleControllerTests {
     void shouldDeactivateActiveTitleAndRedirect()
             throws Exception {
 
-        mockMvc.perform(post("/catalog/10/deactivate"))
+        mockMvc.perform(post("/catalog/10/deactivate").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
                 .andExpect(flash().attribute(
@@ -106,7 +112,7 @@ class BookTitleLifecycleControllerTests {
                 .when(bookTitleService)
                 .deactivate(10L);
 
-        mockMvc.perform(post("/catalog/10/deactivate"))
+        mockMvc.perform(post("/catalog/10/deactivate").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
                 .andExpect(flash().attribute(
@@ -142,7 +148,7 @@ class BookTitleLifecycleControllerTests {
     void shouldDeleteEligibleTitleAndRedirectToCatalog()
             throws Exception {
 
-        mockMvc.perform(post("/catalog/10/delete"))
+        mockMvc.perform(post("/catalog/10/delete").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog"))
                 .andExpect(flash().attribute(
@@ -165,7 +171,7 @@ class BookTitleLifecycleControllerTests {
                 .when(bookTitleService)
                 .delete(10L);
 
-        mockMvc.perform(post("/catalog/10/delete"))
+        mockMvc.perform(post("/catalog/10/delete").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/catalog/10"))
                 .andExpect(flash().attribute(
@@ -205,10 +211,10 @@ class BookTitleLifecycleControllerTests {
                 .when(bookTitleService)
                 .delete(999L);
 
-        mockMvc.perform(post("/catalog/999/deactivate"))
+        mockMvc.perform(post("/catalog/999/deactivate").with(csrf()))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(post("/catalog/999/delete"))
+        mockMvc.perform(post("/catalog/999/delete").with(csrf()))
                 .andExpect(status().isNotFound());
     }
 

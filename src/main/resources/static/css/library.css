@@ -835,3 +835,71 @@ a.sidebar-navigation__item:hover {
         width: 100%;
     }
 }
+
+
+/* Header account and logout controls */
+
+.workspace-header__account {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.workspace-header__email {
+    max-width: 280px;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.workspace-header__logout {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.workspace-header__account .button {
+    min-height: 38px;
+    padding: 8px 14px;
+}
+
+@media (max-width: 767px) {
+    .workspace-header__account {
+        gap: 10px;
+        margin-left: 12px;
+    }
+
+    .workspace-header__email {
+        max-width: 155px;
+        color: #ffffff;
+        font-size: 12px;
+    }
+
+    .workspace-header__account .button {
+        color: var(--color-primary);
+        background: #ffffff;
+        border-color: #ffffff;
+    }
+
+    .workspace-header__account .button:hover {
+        color: var(--color-primary);
+        background: var(--color-surface-subtle);
+    }
+}
+
+@media (max-width: 480px) {
+    .workspace-header__email {
+        max-width: 100px;
+    }
+
+    .workspace-header__account .button {
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+}

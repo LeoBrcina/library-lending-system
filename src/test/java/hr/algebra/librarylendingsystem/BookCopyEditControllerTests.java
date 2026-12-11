@@ -11,6 +11,9 @@ import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyExceptio
 import hr.algebra.librarylendingsystem.web.BookCopyManagementController;
 import hr.algebra.librarylendingsystem.web.form.BookCopyForm;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -30,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -37,6 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@WithMockUser(roles = "LIBRARIAN")
+@Import(WebSecurityConfig.class)
 @WebMvcTest(BookCopyManagementController.class)
 class BookCopyEditControllerTests {
 
@@ -86,7 +92,7 @@ class BookCopyEditControllerTests {
         prepareEditableCopy("AVAILABLE");
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/edit")
+                        post("/catalog/10/copies/20/edit").with(csrf())
                                 .param("inventoryCode", "LIB-UPDATED")
                                 .param("copyCondition", "FAIR")
                                 .param("acquiredAt", "2026-11-11")
@@ -127,7 +133,7 @@ class BookCopyEditControllerTests {
         prepareEditableCopy("AVAILABLE");
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/edit")
+                        post("/catalog/10/copies/20/edit").with(csrf())
                                 .param("inventoryCode", "")
                                 .param("copyCondition", "")
                 )
@@ -161,7 +167,7 @@ class BookCopyEditControllerTests {
         );
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/edit")
+                        post("/catalog/10/copies/20/edit").with(csrf())
                                 .param("inventoryCode", "LIB-EXISTS")
                                 .param("copyCondition", "GOOD")
                 )
@@ -183,7 +189,7 @@ class BookCopyEditControllerTests {
         ).plusDays(3);
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/edit")
+                        post("/catalog/10/copies/20/edit").with(csrf())
                                 .param("inventoryCode", "LIB-020")
                                 .param("copyCondition", "GOOD")
                                 .param("acquiredAt", futureDate.toString())
@@ -217,7 +223,7 @@ class BookCopyEditControllerTests {
                     .andExpect(status().isConflict());
 
             mockMvc.perform(
-                            post("/catalog/10/copies/20/edit")
+                            post("/catalog/10/copies/20/edit").with(csrf())
                                     .param("inventoryCode", "LIB-020")
                                     .param("copyCondition", "GOOD")
                     )
@@ -247,7 +253,7 @@ class BookCopyEditControllerTests {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(
-                        post("/catalog/10/copies/999/edit")
+                        post("/catalog/10/copies/999/edit").with(csrf())
                                 .param("inventoryCode", "LIB-999")
                                 .param("copyCondition", "GOOD")
                 )
@@ -268,7 +274,7 @@ class BookCopyEditControllerTests {
         ));
 
         mockMvc.perform(
-                        post("/catalog/10/copies/20/edit")
+                        post("/catalog/10/copies/20/edit").with(csrf())
                                 .param("inventoryCode", "LIB-020")
                                 .param("copyCondition", "FAIR")
                 )

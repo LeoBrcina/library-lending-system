@@ -2,6 +2,8 @@ package hr.algebra.librarylendingsystem;
 
 import hr.algebra.librarylendingsystem.web.LoginController;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.web.servlet.MockMvc;
@@ -13,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@Import(WebSecurityConfig.class)
 @WebMvcTest(LoginController.class)
 class LoginControllerTests {
 
