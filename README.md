@@ -212,7 +212,7 @@ The following materials were prepared for the first milestone.
 | Deliverable | Status | Location |
 |---|---|---|
 | Project topic selection | Confirmed | P03 Library Lending System |
-| Domain ER diagram | Completed | [docs/diagrams](docs/diagrams) |
+| Domain ER diagram | Completed | [PNG](docs/diagrams/LibraryLendingSystem_ERD.drawio.png), [PDF](docs/diagrams/LibraryLendingSystem_ERD.drawio.pdf), [draw.io](docs/diagrams/LibraryLendingSystem_ERD.drawio) |
 | Architecture Decision Record | Completed | [ADR-001](docs/adr/001-persistence-model.md) |
 | Initial Spring Boot application | Generated and started locally | [src/main](src/main) |
 | PostgreSQL database configuration | Created and verified locally | [compose.yaml](compose.yaml) |
@@ -232,7 +232,7 @@ The initial ER diagram defines 12 application tables organized around:
 
 The diagram includes a parent-child relationship between book titles and physical copies, an attributed many-to-many relationship for categories and optional relationships for reservation allocation.
 
-The ER diagram is available in both editable draw.io and PDF formats.
+The ER diagram is available as a [single-image PNG](docs/diagrams/LibraryLendingSystem_ERD.drawio.png), a [PDF](docs/diagrams/LibraryLendingSystem_ERD.drawio.pdf) and an [editable draw.io file](docs/diagrams/LibraryLendingSystem_ERD.drawio).
 
 ### M1 Low-Fidelity Figma Wireframes
 
@@ -677,6 +677,34 @@ http://localhost:8080/catalog
 ```
 
 The application supports public catalog browsing, role-restricted Book Title and Physical Copy management and member registration. The login and registration pages are available at `/login` and `/register`. Catalog management requires LIBRARIAN or ADMIN; members and anonymous visitors can browse the catalog.
+
+### Demo Database
+
+A separate demonstration database is available for testing and presenting the application with sample data.
+
+The `demo` profile uses `library_lending_demo` and applies the standard Flyway migrations followed by `V4__seed_demo_catalog.sql`.
+
+The demo catalog contains ten book titles and twenty physical copies, including available inventory and copies under maintenance.
+
+Create the demo database:
+
+```bash
+docker exec library-postgres psql -U library_app -d postgres -c "CREATE DATABASE library_lending_demo OWNER library_app;"
+```
+
+Start the application with the `demo` profile to initialize the catalog.
+
+Demo accounts and loans can be enabled by setting `DEMO_MEMBER_PASSWORD` and `DEMO_LIBRARIAN_PASSWORD` in the local environment and supplying:
+
+```text
+--library.demo-data.enabled=true
+```
+
+When enabled, the application provisions two member accounts, one librarian account and three active loans. One loan has an overdue due date for demonstration purposes.
+
+The provisioning process checks existing accounts and loan history to avoid recreating records on subsequent startups. Demo passwords are supplied through environment variables and encoded with BCrypt.
+
+The demo database is separate from the normal development database. Demonstration data is not included in production migrations.
 
 ## 9. Continuous Integration
 

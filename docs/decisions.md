@@ -309,6 +309,23 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The database-conflict tests simulate named constraint violations; a dedicated concurrent-registration stress test has not been performed.
 - No new Flyway migration was necessary.
 
+### M1 and M2 professor feedback — 2026-12-12
+
+- The M1 review confirmed that all milestone requirements were in place.
+- The ER diagram PNG is linked from the README to provide a single-image alternative to the six-page PDF.
+- PostgreSQL's lowercase handling of unquoted table identifiers remains documented. Existing JPA mappings use the corresponding physical table and column names.
+- The M2 review confirmed completion of the Book Title and Physical Copy CRUD workflows.
+- A separate demo database and Spring `demo` profile were introduced to provide realistic demonstration records.
+- The existing V1-V3 migrations remain unchanged.
+- Demo catalog records are inserted through a Flyway migration that is loaded only with the demo profile.
+- Demo accounts and loans are provisioned through a separate application bootstrap, activated by an explicit configuration property.
+- Demo credentials are supplied through environment variables and are not committed.
+- Demo loan creation updates the associated physical-copy statuses to ON_LOAN.
+- Provisioning checks for existing account and loan records to avoid duplication during repeated startup.
+- The developer verified the demo database, authentication and repeated application startup.
+- The full Maven test suite passed with 251 tests after adding the demo provisioning integration test.
+- The demo database remains separate from the normal development database and future production environments.
+
 ### Next development work
 
 - Complete service-level method authorization before expanding protected business workflows.

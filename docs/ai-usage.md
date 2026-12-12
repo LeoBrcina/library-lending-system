@@ -397,6 +397,20 @@
 - **Files:** `MemberRegistrationCommand.java`, `MemberRegistrationService.java`, `DuplicateEmailException.java`, `MemberRegistrationForm.java`, `MemberRegistrationController.java`, `templates/auth/register.html`, related security and login changes, and registration unit, MVC and integration tests.
 - **Remaining work:** Service-level method authorization, further security hardening and circulation workflows.
 
+## M2 — Professor Feedback Improvements
+
+### AI-035 — Add demonstration data and update ERD documentation
+
+- **Date:** 2026-12-12.
+- **Task:** Address the M1 and M2 review suggestions concerning the ER diagram and demonstration data.
+- **AI assistance:** Reviewed the existing Flyway migrations, database configuration, JPA entities, repositories and development-account provisioning. Proposed a separate demo profile, catalog seed migration and account and loan provisioning services. Prepared unit and PostgreSQL integration tests and provided verification commands.
+- **Developer work:** Updated the README with the ERD PNG link. Implemented the demo profile, catalog migration, provisioning services and tests locally. Created the separate demo database and manually verified the inserted records.
+- **Changes and decisions:** Kept the applied V1-V3 migrations unchanged. Used a separate demo database with a profile-specific V4 migration for book titles and physical copies. Added optional account and loan provisioning with environment-based passwords. Demo records are preserved during repeated application startup.
+- **Corrections:** Initial SQL checks showed no demo accounts or loans because the required program argument had not been supplied. After enabling `library.demo-data.enabled=true`, the developer confirmed that provisioning worked correctly.
+- **Verification:** Ten demo titles and twenty physical copies were manually verified. The developer confirmed successful account provisioning, loan creation, role-based login and repeated startup without duplicated records. Three unit tests and one PostgreSQL integration test were added, increasing the reported full Maven test count from 247 to 251.
+- **Files:** `README.md`, `application-demo.properties`, `V4__seed_demo_catalog.sql`, `DemoDataProvisioningService.java`, `DemoDataBootstrap.java`, `DemoDataProvisioningServiceTests.java` and `DemoDataProvisioningIntegrationTests.java`.
+- **Remaining work:** Complete service-level authorization and the actual circulation workflows. The demo loan provisioning code is for test data and does not replace the business checkout service.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
