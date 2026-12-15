@@ -6,8 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Book Catalog | P03 Library</title>
-    <link rel="stylesheet" th:href="@{/css/library.css(v=4)}">
-    <link rel="stylesheet" th:href="@{/css/admin-users.css(v=1)}">
+    <link rel="stylesheet" th:href="@{/css/library.css(v=5)}">
 </head>
 <body>
 <div class="app-shell">
@@ -19,21 +18,6 @@
         </header>
 
         <main class="page-content">
-
-            <nav class="admin-mobile-shortcut"
-                 sec:authorize="hasRole('ADMIN')"
-                 aria-label="Administrator navigation">
-
-                <p class="admin-mobile-shortcut__label">
-                    Administration
-                </p>
-
-                <a class="button button--secondary"
-                   th:href="@{/admin/users}">
-                    User Management
-                </a>
-
-            </nav>
 
             <div class="page-heading">
                 <h1>Book Catalog</h1>

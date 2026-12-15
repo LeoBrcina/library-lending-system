@@ -27,6 +27,114 @@
         </span>
     </div>
 
+    <!-- Shared mobile navigation -->
+
+    <details class="mobile-navigation">
+
+        <summary class="mobile-navigation__toggle">
+            <span class="mobile-navigation__icon"
+                  aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+            </span>
+
+            <span class="mobile-navigation__sr-only">
+                Navigation menu
+            </span>
+        </summary>
+
+        <nav class="mobile-navigation__panel"
+             aria-label="Mobile navigation">
+
+            <p class="mobile-navigation__heading">
+                NAVIGATION
+            </p>
+
+            <a class="mobile-navigation__link"
+               th:classappend="${activeNavigation != 'admin-users'} ? 'mobile-navigation__link--active' : ''"
+               th:attr="aria-current=${activeNavigation != 'admin-users' ? 'page' : null}"
+               th:href="@{/catalog}"
+               th:text="${canManageCatalog} ? 'Book Management' : 'Book Catalog'">
+                Book Catalog
+            </a>
+
+            <th:block sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
+
+                <span class="mobile-navigation__unavailable"
+                      aria-disabled="true">
+                    Circulation (coming soon)
+                </span>
+
+                <span class="mobile-navigation__unavailable"
+                      aria-disabled="true">
+                    Acquisitions (coming soon)
+                </span>
+
+            </th:block>
+
+            <a class="mobile-navigation__link"
+               sec:authorize="hasRole('ADMIN')"
+               th:classappend="${activeNavigation == 'admin-users'} ? 'mobile-navigation__link--active' : ''"
+               th:attr="aria-current=${activeNavigation == 'admin-users' ? 'page' : null}"
+               th:href="@{/admin/users}">
+                User Management
+            </a>
+
+            <div class="mobile-navigation__account"
+                 sec:authorize="isAnonymous()">
+
+                <p class="mobile-navigation__heading">
+                    ACCOUNT
+                </p>
+
+                <a class="mobile-navigation__link"
+                   th:href="@{/login}">
+                    Sign in
+                </a>
+
+                <a class="mobile-navigation__link"
+                   th:href="@{/register}">
+                    Create account
+                </a>
+
+            </div>
+
+            <div class="mobile-navigation__account"
+                 sec:authorize="isAuthenticated()">
+
+                <p class="mobile-navigation__heading">
+                    ACCOUNT
+                </p>
+
+                <span class="mobile-navigation__account-label">
+                    Signed in as
+                </span>
+
+                <span class="mobile-navigation__account-email"
+                      sec:authentication="name">
+                    Account email
+                </span>
+
+                <form class="mobile-navigation__logout-form"
+                      th:action="@{/logout}"
+                      method="post">
+
+                    <button class="mobile-navigation__logout"
+                            type="submit">
+                        Sign out
+                    </button>
+
+                </form>
+
+            </div>
+
+        </nav>
+
+    </details>
+
+    <!-- Desktop account controls -->
+
     <div class="workspace-header__account">
 
         <a class="button button--secondary workspace-header__sign-in"

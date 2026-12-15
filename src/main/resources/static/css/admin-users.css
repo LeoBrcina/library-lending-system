@@ -1,8 +1,4 @@
-/* Administrator user management and mobile navigation. */
-
-.admin-mobile-shortcut {
-    display: none;
-}
+/* Administrator user management. */
 
 .admin-users__table-wrapper {
     width: 100%;
@@ -39,28 +35,6 @@
 }
 
 @media (max-width: 767px) {
-
-    .admin-mobile-shortcut {
-        display: block;
-        margin-bottom: 20px;
-        padding: 16px;
-        background: var(--color-surface);
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-panel);
-    }
-
-    .admin-mobile-shortcut__label {
-        margin: 0 0 12px;
-        color: var(--color-text-secondary);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 1px;
-        text-transform: uppercase;
-    }
-
-    .admin-mobile-shortcut .button {
-        width: 100%;
-    }
 
     .admin-users__table-wrapper {
         display: none;

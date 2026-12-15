@@ -1,0 +1,177 @@
+/* Shared responsive navigation for the workspace header. */
+
+.mobile-navigation {
+    display: none;
+}
+
+.mobile-navigation__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.mobile-navigation:not([open]) > .mobile-navigation__panel {
+    display: none;
+}
+
+@media (max-width: 767px) {
+
+    .workspace-header {
+        position: relative;
+        z-index: 20;
+        overflow: visible;
+    }
+
+    /* Account controls are included in the mobile menu. */
+    .workspace-header .workspace-header__account {
+        display: none;
+    }
+
+    .mobile-navigation {
+        display: block;
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+
+    .mobile-navigation__toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid #79938b;
+        border-radius: var(--radius-control);
+        background: transparent;
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .mobile-navigation__toggle::-webkit-details-marker {
+        display: none;
+    }
+
+    .mobile-navigation__toggle:focus-visible {
+        outline: 3px solid var(--color-accent);
+        outline-offset: 3px;
+    }
+
+    .mobile-navigation__icon {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 5px;
+        width: 22px;
+        height: 22px;
+    }
+
+    .mobile-navigation__icon span {
+        display: block;
+        width: 100%;
+        height: 2px;
+        border-radius: 2px;
+        background: #ffffff;
+    }
+
+    .mobile-navigation[open] .mobile-navigation__toggle {
+        background: var(--color-primary-hover);
+    }
+
+    .mobile-navigation__panel {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: calc(100dvh - 88px);
+        overflow-y: auto;
+        padding: 20px 16px 24px;
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+        box-shadow: 0 12px 24px rgba(22, 58, 57, 0.16);
+    }
+
+    .mobile-navigation__heading {
+        margin: 0 0 8px;
+        color: var(--color-text-secondary);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+    }
+
+    .mobile-navigation__link,
+    .mobile-navigation__unavailable,
+    .mobile-navigation__logout {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 46px;
+        padding: 12px;
+        border: 0;
+        border-radius: var(--radius-control);
+        color: var(--color-primary);
+        background: transparent;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+        text-decoration: none;
+    }
+
+    .mobile-navigation__link:hover,
+    .mobile-navigation__logout:hover {
+        background: var(--color-surface-subtle);
+        text-decoration: none;
+    }
+
+    .mobile-navigation__link--active {
+        background: #e5eeea;
+        font-weight: 700;
+    }
+
+    .mobile-navigation__unavailable {
+        color: var(--color-text-secondary);
+        opacity: 0.7;
+        cursor: default;
+    }
+
+    .mobile-navigation__account {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+        margin-top: 12px;
+        padding-top: 20px;
+        border-top: 1px solid var(--color-border);
+    }
+
+    .mobile-navigation__account-label {
+        padding: 0 12px;
+        color: var(--color-text-secondary);
+        font-size: 12px;
+    }
+
+    .mobile-navigation__account-email {
+        padding: 0 12px 12px;
+        color: var(--color-text);
+        font-size: 13px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .mobile-navigation__logout-form {
+        width: 100%;
+        margin: 0;
+    }
+
+    .mobile-navigation__logout {
+        font-family: inherit;
+        cursor: pointer;
+    }
+}

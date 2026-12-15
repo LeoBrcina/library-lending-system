@@ -487,6 +487,16 @@
 - **Files:** `WebSecurityConfig.java`, `AdminUserManagementController.java`, `templates/admin/users.html`, `templates/catalog/list.html`, `templates/fragments/sidebar.html`, `templates/fragments/workspace-header.html`, `static/css/admin-users.css`, `AdminUserManagementControllerTests.java`.
 - **Verification boundary:** The ADMIN increment is locally verified, but a post-push GitHub Actions result and immediate session revocation have not been claimed.
 
+### AI-043 — Shared role-aware mobile navigation
+
+- **Date:** 2026-12-15.
+- **Task:** Replace the temporary ADMIN mobile shortcut with consistent responsive navigation for anonymous visitors and all authenticated roles.
+- **AI assistance:** Inspected the committed workspace header, desktop sidebar, CSS breakpoints, catalog and administrator templates and existing MVC tests. Proposed a native `<details>`/`<summary>` menu requiring no custom JavaScript, responsive CSS, role-dependent Thymeleaf links and reuse of the CSRF-protected sign-out form. Prepared complete file replacements and six MVC tests.
+- **Developer work:** Applied the shared header and CSS changes, removed the temporary shortcut and reported that the mobile menu worked in the browser.
+- **Verification:** Developer reported 323 tests passing with `./mvnw clean verify` after Step 23. Six new MVC tests cover role-specific rendered links and the shared header; viewport interaction was checked manually, not through MockMvc. GitHub Actions verification for this new increment is pending until push.
+- **Files:** `templates/fragments/workspace-header.html`, `static/css/mobile-navigation.css`, `static/css/library.css`, `templates/catalog/list.html`, `static/css/admin-users.css`, `MobileNavigationTests.java`.
+- **Remaining limitations:** Existing sessions are not revoked automatically when a user account is disabled. Member dashboard and circulation links cannot yet be activated because their workflows are not implemented.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -668,6 +678,15 @@
 | CI | Previous Thymeleaf commit `993d358` passed run #27; this increment awaits GitHub Actions after push. |
 | Remaining limitation | Disabled accounts cannot start new sessions, but an existing authenticated session is not automatically revoked. |
 
+### Shared mobile navigation — 2026-12-15
+
+| Area | Verified result |
+|---|---|
+| Menu | Native mobile disclosure menu and role-restricted destinations rendered through the shared header. |
+| Responsive behavior | Developer manually checked the mobile navigation and reported it working. Desktop sidebar retained. |
+| Automated tests | Six new MVC tests; developer reported 323 passing in the full `./mvnw clean verify` run. |
+| CI | Previous ADMIN increment `eafb557` passed GitHub Actions run #28; Step 23 awaits push and CI. |
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -678,10 +697,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, administrator role assignment, additional member/librarian workflows, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. ADMIN-only account listing and eligible status changes are implemented locally, while existing-session handling after deactivation and shared mobile navigation remain open.
+Circulation services, administrator role assignment, additional member/librarian workflows, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. ADMIN-only account listing, eligible status changes and shared mobile navigation are implemented; existing-session handling after deactivation remains open.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-The next focused UI checkpoint is a shared mobile navigation menu with role-specific destinations. After that, existing-session authorization following account disable must be addressed before treating account deactivation as fully secured. REST and AI integration, circulation services and outstanding M2 deliverable checks remain separately tracked.
+Shared mobile navigation is implemented and manually checked. The next security checkpoint is existing-session authorization following account disable, which must be addressed before treating account deactivation as fully secured. REST and AI integration, circulation services and outstanding M2 deliverable checks remain separately tracked.

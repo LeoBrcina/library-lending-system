@@ -49,6 +49,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-060 | Enforce LIBRARIAN or ADMIN authorization directly on catalog service write methods using Spring Security `@PreAuthorize`; keep catalog read operations publicly callable. HTTP restrictions remain in place as an additional security boundary. | `@EnableMethodSecurity` enabled. All four Book Title and five Physical Copy management methods protected. Direct service authorization tests passed for anonymous, MEMBER, LIBRARIAN and ADMIN contexts. |
 | D-061 | Use the Thymeleaf Spring Security dialect to render catalog management controls based on roles and login state. Keep lifecycle/state checks in templates, and enforce real security through HTTP and service authorization rather than hidden buttons. | Implemented `sec:authorize` and `sec:authentication` in the catalog list, shared sidebar/header and Book Title Details page. Role-visibility MVC tests passed. `canManageCatalog` remains for workspace wording; it is no longer the security check for catalog action visibility. |
 | D-062 | Restrict user-account administration to ADMIN at both HTTP and service layers. Allow listing and enabling/disabling eligible accounts; preserve roles and history; lock status updates; prohibit changes to ADMIN accounts and self-disable. | Service DTOs exclude password hashes. `/admin/users` provides CSRF-protected actions with desktop/table and mobile/card presentation. Initial listing/status tests passed. Disabling blocks new logins but does not yet revoke an existing session; session handling remains an explicit follow-up. |
+| D-063 | Use a shared native HTML `<details>`/`<summary>` mobile menu in the workspace header. Keep the desktop sidebar unchanged, render only permitted role-based links and reuse the existing logout form with CSRF protection. | Implemented shared mobile menu with anonymous account links, MEMBER catalog access, LIBRARIAN/ADMIN staff placeholders and ADMIN-only User Management; the interim mobile catalog shortcut was removed. Mobile behavior manually checked; six MVC tests added. |
 
 ## 4. Persistence and integrity
 
@@ -362,10 +363,17 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The developer manually inspected the ADMIN catalog and account management screens and reported the responsive corrections satisfactory. No claim is made that an existing session is immediately revoked when disabling an account. No database migration or production deployment occurred.
 - The prior Thymeleaf commit `993d358` passed GitHub Actions run #27; this newer ADMIN increment awaits its own CI run after push.
 
+### Shared mobile navigation — 2026-12-15
+
+- Added a native `<details>`/`<summary>` disclosure menu to the shared workspace header. The desktop sidebar and desktop account controls remain unchanged; mobile account links and logout are grouped in the menu.
+- Role-dependent links are rendered through the Thymeleaf Security dialect. Anonymous visitors see catalog, sign-in and registration; MEMBER sees catalog and sign-out; LIBRARIAN and ADMIN also see non-clickable circulation/acquisitions placeholders, while only ADMIN sees the User Management link.
+- Added `mobile-navigation.css`, imported by the shared stylesheet, and removed the temporary ADMIN catalog shortcut and its styling. No backend authorization, database model or account state rule changed.
+- Added six MVC tests for shared markup and role visibility. The developer reported satisfactory manual browser behavior and 323 tests passing after the full Maven verification. This increment awaits its own push/CI run.
+
 ### Next development work
 
 - Extend role-based security to future member, circulation and administrator-specific workflows as they are implemented.
-- Implement shared mobile navigation as a focused follow-up, then address existing authenticated sessions after account deactivation.
+- Address existing authenticated sessions after account deactivation before considering disable fully secured.
 - Implement circulation services incrementally, beginning with checkout and return rules.
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
