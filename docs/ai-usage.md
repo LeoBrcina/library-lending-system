@@ -3,7 +3,7 @@
 **Project:** P03 Library Lending System  
 **Course:** Rapid Development of Java Applications Using Programming Frameworks (2026/27)  
 **Started:** 2026-10-29  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-15
 
 ## M1 — Planning and project setup
 
@@ -411,6 +411,38 @@
 - **Files:** `README.md`, `application-demo.properties`, `V4__seed_demo_catalog.sql`, `DemoDataProvisioningService.java`, `DemoDataBootstrap.java`, `DemoDataProvisioningServiceTests.java` and `DemoDataProvisioningIntegrationTests.java`.
 - **Remaining work:** Complete service-level authorization and the actual circulation workflows. The demo loan provisioning code is for test data and does not replace the business checkout service.
 
+## M3 preparation — Service-level authorization
+
+### AI-036 — Enable method security and protect Book Title service operations
+
+- **Date:** 2026-12-15.
+- **Task:** Prevent unauthorized direct calls to Book Title administration methods, independently of the HTTP layer.
+- **AI assistance:** Inspected the committed security configuration, Book Title service and affected integration tests. Proposed enabling `@EnableMethodSecurity`, adding `@PreAuthorize` to four management operations and retaining unauthenticated access to catalog reads. Prepared test changes and a direct service authorization test class.
+- **Developer work:** Applied complete Java classes locally, executed focused and full Maven verification and reported results at each checkpoint. The developer requested full paste-ready class replacements rather than partial editing instructions; subsequent changes followed that workflow.
+- **Changes and decisions:** Only LIBRARIAN and ADMIN can call `create`, `update`, `deactivate` and `delete` through the Spring-managed Book Title service. The `findById` and `search` methods remain public. Existing HTTP restrictions, transactions and business validations were preserved.
+- **Corrections:** Propagated the security context to worker threads in the Book Title concurrency test. Two new authorization tests initially failed with a Hibernate transient-reference error when a title was deleted with category associations in the same persistence context. The tests were adjusted to flush and clear before deletion, following the existing lifecycle integration-test pattern; the production service was not modified for that error.
+- **Verification:** The developer reported 254 passing tests after enabling method security and 260 after the Book Title authorization test corrections. Anonymous and MEMBER denials, LIBRARIAN and ADMIN management operations and public read access were covered. No AI-executed local tests are claimed.
+- **Files:** `WebSecurityConfig.java`, `MethodSecurityConfigurationTests.java`, `BookTitleServiceImpl.java`, `BookTitleServiceAuthorizationTests.java` and related Book Title and catalog integration tests.
+
+### AI-037 — Complete Physical Copy service authorization
+
+- **Date:** 2026-12-15.
+- **Task:** Enforce role checks for physical-copy creation, editing, withdrawal, deletion and maintenance release at the service boundary.
+- **AI assistance:** Inspected `BookCopyServiceImpl` and the existing physical-copy integration tests. Prepared complete Java file replacements and direct role-based service tests in small increments, preserving validation, transaction and locking behavior.
+- **Developer work:** Applied and verified the withdrawal/deletion increment, then maintenance release, then creation/editing. Reported passing `./mvnw clean verify` after each increment and manually checked the resulting application workflows.
+- **Changes and decisions:** Protected five write methods using `@PreAuthorize` for LIBRARIAN and ADMIN. Left `findById` and `findByBookTitleId` publicly callable. Retained existing physical-copy lifecycle and maintenance restrictions. Existing integration tests that create or modify copies now use authenticated librarian contexts.
+- **Verification:** The developer reported 264 passing tests after withdrawal/deletion authorization, 268 after maintenance-release authorization and **274** after creation/editing authorization. The final full suite had zero failures and zero errors. Browser checks were also reported successful for public catalog access and MEMBER, LIBRARIAN and ADMIN roles. No new database migration was introduced.
+- **Files:** `BookCopyServiceImpl.java`, `BookCopyServiceAuthorizationTests.java` and the affected Physical Copy service, lifecycle, maintenance, lookup, acquisition-date, condition-policy and update integration tests.
+
+### AI-038 — Diagnose development-account login mismatch and synchronize documentation
+
+- **Date:** 2026-12-15.
+- **Task:** Diagnose rejected logins after local development-account password resets and document the verified security milestone.
+- **AI assistance:** Inspected the authentication provider, `LibraryUserDetailsService`, BCrypt configuration, login form and normal/demo datasource properties. Guided verification of the database connection, enabled accounts and password-hash matching. Proposed targeted local password resets without deleting account records.
+- **Developer work:** Tested the login flows and identified the active `demo` Spring profile as the source of the database mismatch. After switching to the normal development environment, the developer reported successful MEMBER, LIBRARIAN and ADMIN login and authorization checks. Local account passwords were reset in PostgreSQL; secret values were not supplied to the AI or stored in documentation.
+- **Findings:** Disabling the optional `library.demo-data.enabled` provisioning flag does not disable the `demo` Spring profile. The profile uses `library_lending_demo`, while development accounts such as `member@library.test` live in the normal `library_lending` database. Development provisioning creates only missing accounts and does not reset existing passwords.
+- **Documentation:** Updated the README's current security status and test count, added a decision-register checkpoint and recorded AI contributions, developer verification and the authentication troubleshooting outcome. GitHub CI for the new service authorization changes must be verified after committing.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -554,6 +586,20 @@
 | Full Maven verification | Developer reported 247 passing tests with `./mvnw clean verify`. |
 | Git | Authentication and HTTP security work committed as `a342e09`; registration changes awaiting commit. |
 
+### Catalog service authorization and browser verification — 2026-12-15
+
+| Area | Verified result |
+|---|---|
+| Method security | `@EnableMethodSecurity` verified with a protected test-only service. |
+| Book Title service | Four write operations restricted to LIBRARIAN/ADMIN; public reads preserved; direct role tests passed. |
+| Physical Copy service | Five write operations restricted to LIBRARIAN/ADMIN; two public reads preserved; direct role tests passed. |
+| Concurrency | Existing parent-row locking test continued to pass after explicit security context propagation. |
+| Business regression | Existing catalog lifecycle, validation and PostgreSQL integration tests remained passing. |
+| Full Maven verification | Developer reported 274 tests passing with `./mvnw clean verify`, zero failures and zero errors. |
+| Browser verification | Developer reported successful checks of anonymous, MEMBER, LIBRARIAN and ADMIN workflows. |
+| Login troubleshooting | Wrong database caused by active `demo` profile; normal development datasource restored expected account logins. |
+| Deployment and CI | No new production deployment or post-change GitHub Actions run claimed at this checkpoint. |
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -564,10 +610,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, service-level method authorization, administrator account management, REST API, Gemini integration, scheduling, internationalization and deployment remain pending.
+Circulation services, administrator account management, remaining role-specific access rules, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. Service-level authorization for the existing catalog management methods is implemented and verified locally.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-The next development checkpoint is service-level method authorization. Remaining M2 deliverable checks, including Figma sharing and prototype PDF verification, are tracked separately.
+The next security checkpoint is the remaining role-specific web functionality and Thymeleaf Security dialect review. Circulation services and the outstanding M2 deliverable checks are tracked separately.

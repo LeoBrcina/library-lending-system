@@ -12,6 +12,7 @@ import hr.algebra.librarylendingsystem.service.exception.BookCopyNotFoundExcepti
 import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.DuplicateInventoryCodeException;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,7 @@ public class BookCopyServiceImpl implements BookCopyService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public BookCopyDetails create(
             Long bookTitleId,
@@ -121,6 +123,7 @@ public class BookCopyServiceImpl implements BookCopyService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public BookCopyDetails update(
             Long bookTitleId,
@@ -178,6 +181,7 @@ public class BookCopyServiceImpl implements BookCopyService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public BookCopyDetails withdraw(
             Long bookTitleId,
@@ -215,6 +219,7 @@ public class BookCopyServiceImpl implements BookCopyService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public void delete(
             Long bookTitleId,
@@ -247,6 +252,7 @@ public class BookCopyServiceImpl implements BookCopyService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public BookCopyDetails releaseFromMaintenance(
             Long bookTitleId,

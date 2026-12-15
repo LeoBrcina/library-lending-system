@@ -9,6 +9,8 @@ import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyExceptio
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.UUID;
@@ -23,6 +25,7 @@ import java.util.concurrent.TimeoutException;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
+@WithMockUser(roles = "LIBRARIAN")
 class BookTitleLifecycleConcurrencyTests {
 
     @Autowired
@@ -54,7 +57,10 @@ class BookTitleLifecycleConcurrencyTests {
         CountDownLatch allowCommit = new CountDownLatch(1);
         CountDownLatch creationStarted = new CountDownLatch(1);
 
-        ExecutorService executor = Executors.newFixedThreadPool(2);
+        ExecutorService executor =
+                new DelegatingSecurityContextExecutorService(
+                        Executors.newFixedThreadPool(2)
+                );
 
         try {
             Future<?> deactivationFuture = executor.submit(() -> {

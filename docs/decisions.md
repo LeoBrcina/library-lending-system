@@ -2,7 +2,7 @@
 
 **Project:** P03 Library Lending System  
 **Course:** Rapid Development of Java Applications Using Programming Frameworks (2026/27)  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-15
 
 The professor's official assignment takes precedence over project decisions. An accepted decision does not necessarily mean that the corresponding feature has been implemented.
 
@@ -13,7 +13,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-001 | Model a public library rather than a commercial lending service. | Accepted domain. |
 | D-002 | Use a hybrid physical-lending workflow: librarians perform checkout and return; members can browse, reserve and renew online. | Catalog browsing implemented. Checkout, return, renewal and reservation services pending. |
 | D-003 | Provide a member dashboard showing active and previous loans, reservations, fine information and purchase suggestions. | M1 wireframe prepared; persistence mappings implemented; dashboard pending. |
-| D-004 | Provide three roles: `MEMBER`, `LIBRARIAN` and `ADMIN`, with different permissions. Staff may also borrow when assigned the `MEMBER` role. | Roles seeded in V3. User-role JPA mapping, repositories and integration tests implemented. Security implementation pending. |
+| D-004 | Provide three roles: `MEMBER`, `LIBRARIAN` and `ADMIN`, with different permissions. Staff may also borrow when assigned the `MEMBER` role. | Roles seeded in V3. User-role JPA mapping, repositories, login, HTTP authorization and catalog service-level authorization implemented and verified. Distinct administrator management workflows remain pending. |
 | D-005 | Track the issuing librarian and, when a loan is returned, the returning librarian. | Foreign keys created in V1. V2 requires return timestamp and returning staff to be recorded together. Loan entity and repository implemented; checkout and return services pending. |
 
 ## 2. Borrowing, renewals and fines
@@ -46,6 +46,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-057 | Use the existing responsive inventory table for physical copies, with horizontal scrolling on narrow screens. | Implemented and manually checked on mobile. A separate physical-copy card view was considered but not adopted. |
 | D-058 | Allow Book Title deactivation only when no active loans, active reservations or copies in `ON_LOAN` or `ON_HOLD` status exist. Allow permanent deletion only when no physical copies or reservation history exist. Preserve shared category records. Require confirmation and use POST for both actions. | Implemented through `BookTitleServiceImpl`, repository checks and Spring MVC/Thymeleaf workflows. Integration tests, MVC tests and manual checks passed. |
 | D-059 | Coordinate Book Title lifecycle operations and Physical Copy creation by acquiring a pessimistic lock on the parent Book Title row before checking its state. | Implemented in Book Title deactivation and deletion and Physical Copy creation. A PostgreSQL concurrency test passed. Other circulation-related locking remains future work. |
+| D-060 | Enforce LIBRARIAN or ADMIN authorization directly on catalog service write methods using Spring Security `@PreAuthorize`; keep catalog read operations publicly callable. HTTP restrictions remain in place as an additional security boundary. | `@EnableMethodSecurity` enabled. All four Book Title and five Physical Copy management methods protected. Direct service authorization tests passed for anonymous, MEMBER, LIBRARIAN and ADMIN contexts. |
 
 ## 4. Persistence and integrity
 
@@ -130,11 +131,11 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 | Requirement | Current position |
 |---|---|
-| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP authorization and public member registration implemented. Service-level method authorization pending. |
+| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP authorization, public member registration and catalog service-level authorization implemented. Remaining member/admin-specific services and security hardening pending. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Planned for LO5. |
 | AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
 | AI provider abstraction and deterministic stub tests | Planned. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service, security and registration tests implemented. Latest local verification passed 247 tests. Testcontainers, required slice tests and JaCoCo coverage work pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 274 passing tests locally on 2026-12-15. Testcontainers, required slice tests and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -305,7 +306,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The registration service checks for existing emails and translates a violation of `uq_appusers_email_lower` to `DuplicateEmailException`.
 - Successful registration redirects to login. Automatic login after registration is not implemented.
 - The developer verified registration through unit tests, MVC tests, PostgreSQL integration tests and manual browser checks.
-- The latest reported full Maven verification completed with 247 passing tests.
+- At the public-registration checkpoint, the developer reported 247 passing Maven tests.
 - The database-conflict tests simulate named constraint violations; a dedicated concurrent-registration stress test has not been performed.
 - No new Flyway migration was necessary.
 
@@ -326,9 +327,23 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The full Maven test suite passed with 251 tests after adding the demo provisioning integration test.
 - The demo database remains separate from the normal development database and future production environments.
 
+### Catalog service-level authorization — 2026-12-15
+
+- Enabled method authorization through Spring Security `@EnableMethodSecurity`. The HTTP role restrictions and CSRF protection remain unchanged.
+- Added `@PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")` to Book Title `create`, `update`, `deactivate` and `delete` and Physical Copy `create`, `update`, `withdraw`, `delete` and `releaseFromMaintenance`.
+- Kept Book Title `findById` and `search` and Physical Copy `findById` and `findByBookTitleId` callable without authentication.
+- Retained transactional business rules, database constraints, locking and repository separation. No new Flyway migration was necessary.
+- Existing service integration tests run as a librarian when they exercise management methods. The concurrent title-deactivation test uses `DelegatingSecurityContextExecutorService` to propagate the test user's security context to worker threads.
+- New service-level security tests verify unauthenticated and MEMBER denials, LIBRARIAN and ADMIN success, and public reads. A same-persistence-context title-deletion test error was corrected by flushing and clearing the `EntityManager` before deletion; production code was not changed for this test issue.
+- The developer reported full Maven verification checkpoints of 254, 260, 264, 268 and finally **274 passing tests**, with no failures or errors at the final checkpoint.
+- The developer reported manual browser checks for anonymous catalog access and MEMBER, LIBRARIAN and ADMIN roles. A login issue was traced to an unintentionally active `demo` profile, which uses the separate `library_lending_demo` datasource. Switching to the normal database restored expected behavior; no authentication-code defect was established.
+- Existing development account passwords were reset locally using BCrypt hashes in PostgreSQL. Plaintext credentials are not documented or committed, and the development provisioning process remains create-if-missing.
+- This security increment was locally verified before documentation synchronization. A new GitHub Actions run and commit are not claimed here.
+
 ### Next development work
 
-- Complete service-level method authorization before expanding protected business workflows.
+- Extend role-based security to future member, circulation and administrator-specific workflows as they are implemented.
+- Integrate the Thymeleaf Spring Security dialect when reviewing role-aware templates.
 - Implement circulation services incrementally, beginning with checkout and return rules.
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.

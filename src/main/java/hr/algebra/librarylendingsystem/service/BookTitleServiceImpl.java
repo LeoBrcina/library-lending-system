@@ -13,6 +13,7 @@ import hr.algebra.librarylendingsystem.service.dto.BookTitleDetails;
 import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +46,7 @@ public class BookTitleServiceImpl implements BookTitleService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public BookTitleDetails create(BookTitleCommand command) {
         validateCommand(command);
@@ -77,6 +79,7 @@ public class BookTitleServiceImpl implements BookTitleService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public BookTitleDetails update(
             Long id,
@@ -100,6 +103,7 @@ public class BookTitleServiceImpl implements BookTitleService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public void deactivate(Long id) {
         BookTitle title = findTitleForUpdate(id);
@@ -124,6 +128,7 @@ public class BookTitleServiceImpl implements BookTitleService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional
     public void delete(Long id) {
         BookTitle title = findTitleForUpdate(id);

@@ -1,3 +1,4 @@
+
 package hr.algebra.librarylendingsystem;
 
 import hr.algebra.librarylendingsystem.domain.Category;
@@ -10,6 +11,7 @@ import hr.algebra.librarylendingsystem.service.dto.BookTitleDetails;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -19,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
+@WithMockUser(roles = "LIBRARIAN")
 class BookTitleServiceRollbackIntegrationTests {
 
     @Autowired
