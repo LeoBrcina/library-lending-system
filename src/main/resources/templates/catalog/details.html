@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -180,7 +182,8 @@
                             </span>
 
                             <a class="button button--primary"
-                               th:if="${canManageCatalog and book.active}"
+                               sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')"
+                               th:if="${book.active}"
                                th:href="@{/catalog/{id}/copies/new(id=${book.id})}">
                                 Add Physical Copy
                             </a>
@@ -221,7 +224,8 @@
                                 <th scope="col">Condition</th>
                                 <th scope="col">Circulation Status</th>
                                 <th scope="col">Acquired</th>
-                                <th scope="col" th:if="${canManageCatalog}">
+                                <th scope="col"
+                                    sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
                                     Actions
                                 </th>
                             </tr>
@@ -253,7 +257,7 @@
                                     Not recorded
                                 </td>
 
-                                <td th:if="${canManageCatalog}">
+                                <td sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
                                     <div class="book-copy-table__actions">
 
                                         <a class="button button--secondary"
@@ -305,7 +309,7 @@
                         Back to Catalog
                     </a>
 
-                    <th:block th:if="${canManageCatalog}">
+                    <th:block sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
 
                         <a class="button button--primary"
                            th:href="@{/catalog/{id}/edit(id=${book.id})}">

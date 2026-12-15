@@ -19,7 +19,7 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration.
 
-The repository includes automated tests covering domain validation, service operations, MVC workflows, authentication, method-level authorization, registration, concurrency and PostgreSQL persistence. The developer reported 274 passing tests in the latest local `./mvnw clean verify` run on 2026-12-15. Public catalog access and MEMBER, LIBRARIAN and ADMIN browser workflows were also checked manually. The last documented successful GitHub Actions checkpoint is described separately below; CI has not yet been reverified for these uncommitted security changes.
+The repository includes automated tests covering domain validation, service operations, MVC workflows, authentication, method-level authorization, registration, concurrency and PostgreSQL persistence. The developer reported 286 passing tests in the latest local `./mvnw clean verify` run on 2026-12-15. Public catalog access and MEMBER, LIBRARIAN and ADMIN workflows were checked manually during the security review; the Thymeleaf role-visibility checks are also covered by MVC tests. GitHub Actions passed for the previously committed catalog method-authorization increment (`d3ee6afb`, run #26). The new Thymeleaf changes are locally verified but have not yet been pushed or run in CI.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
@@ -32,7 +32,7 @@ Circulation services, role-specific administrator and member workflows, REST end
 | Language | Java 25 |
 | Framework | Spring Boot 4.1.2 |
 | Web layer | Spring MVC |
-| Server-side templates | Thymeleaf |
+| Server-side templates | Thymeleaf with the Spring Security dialect |
 | Persistence | Spring Data JPA / Hibernate 7 |
 | Database | PostgreSQL 17 |
 | Database migrations | Flyway |
@@ -90,8 +90,10 @@ Implemented:
 - Enable Spring method security with `@EnableMethodSecurity` and enforce LIBRARIAN or ADMIN access on Book Title and Physical Copy service write operations.
 - Keep catalog and physical-copy read methods callable by anonymous visitors and members.
 - Test service-level access directly using anonymous, MEMBER, LIBRARIAN and ADMIN contexts.
+- Use Thymeleaf Spring Security dialect attributes (`sec:authorize` and `sec:authentication`) for role-aware catalog action buttons, shared navigation and account information.
+- Preserve title and copy lifecycle visibility conditions alongside role checks.
 
-Administrator-only account management, the Thymeleaf Spring Security dialect and additional security hardening remain planned. Role-aware controls currently use the existing template/controller implementation.
+Administrator-only account management, additional role-specific workflows and further security hardening remain planned. The dialect controls visibility; HTTP and service authorization remain the access-control boundaries.
 
 ### Member Features
 
@@ -655,7 +657,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported 274 passing tests with `./mvnw clean verify` on 2026-12-15. These include domain validation, service authorization, MVC, security, registration, concurrency and PostgreSQL integration tests.
+The developer reported 286 passing tests with `./mvnw clean verify` on 2026-12-15. These include domain validation, service authorization, Thymeleaf role-visibility MVC tests, registration, concurrency and PostgreSQL integration tests.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -730,9 +732,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified checkpoint:** The developer reported a successful GitHub Actions run after the Book Title deletion, deactivation and concurrency changes were pushed in commit `2da618f`.
-
-The associated local Maven verification completed with 181 passing tests.
+**Latest verified CI checkpoint:** GitHub Actions Java CI run #26 passed for commit [`d3ee6afb`](https://github.com/LeoBrcina/library-lending-system/commit/d3ee6afba7f57e94423c011525606235dc266dcb) on 2026-12-15, including the Build and run tests step. That committed security checkpoint had 274 tests passing locally. The subsequent Thymeleaf dialect changes have 286 passing local tests and have not yet been verified in GitHub Actions.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -843,11 +843,13 @@ Implemented:
 - Public member registration and role-aware catalog screens.
 - `@EnableMethodSecurity` and service-level `@PreAuthorize` restrictions for Book Title and Physical Copy management.
 - Direct authorization tests covering all catalog service write operations and public reads.
+- Thymeleaf Spring Security dialect for catalog action visibility, shared staff navigation, authentication-aware account header and Book Title Details copy-management controls.
+- MVC tests of rendered role visibility for anonymous visitors, MEMBER, LIBRARIAN and ADMIN, including title/copy state-dependent controls.
 
 Planned:
 
 - Remaining protected member, librarian and administrator operations, including administrator-specific account management.
-- Thymeleaf Spring Security dialect integration and further security review.
+- Further security review and role-specific functionality beyond the current catalog.
 - REST API for the Book Title and Physical Copy aggregate.
 - DTOs, validation, pagination, sorting and ProblemDetail responses.
 - OpenAPI documentation.
@@ -906,7 +908,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified. Authentication, registration, HTTP authorization and catalog service-level method authorization implemented ahead of later milestones. Final M2 deliverable review remains.
+**Milestone:** M2 core implementation verified. M3 authentication, registration, HTTP/service authorization and catalog Thymeleaf Security dialect integration implemented and locally verified. Distinct ADMIN-only functionality, REST and AI work remain. Final M2 deliverable review remains.
 
 **Implemented and verified:**
 
@@ -930,12 +932,13 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Responsive catalog and physical-copy management layouts.
 - Database-backed authentication, login, logout and CSRF protection.
 - Role-restricted management endpoints and role-aware catalog navigation.
+- Thymeleaf Security dialect on catalog list, shared sidebar, shared account header and Book Title Details management controls.
 - Service-level method authorization for all four Book Title management operations and all five Physical Copy management operations, with public service reads preserved.
 - Direct MEMBER/anonymous denial and LIBRARIAN/ADMIN authorization tests, plus a security-context-aware concurrency test.
 - Public member registration, BCrypt storage and MEMBER-only role assignment.
 - Case-insensitive email uniqueness and duplicate-registration error handling.
-- 274 passing automated tests in the developer's 2026-12-15 local Maven verification; corresponding GitHub Actions results are not yet reported.
-- GitHub Actions CI, including the previously reported successful run after commit `2da618f`.
+- 286 passing automated tests in the developer's 2026-12-15 local Maven verification; the new Thymeleaf changes are not yet committed or CI-verified.
+- GitHub Actions CI passed for the prior method-authorization commit `d3ee6afb` (run #26).
 
 **Prepared and reviewed:**
 
@@ -958,7 +961,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 **Not yet implemented:**
 
-- Administrator account management, other role-specific workflows and Thymeleaf Spring Security dialect integration.
+- Administrator account management and other distinct role-specific workflows.
 - REST API and OpenAPI.
 - Member dashboard and account management workflows.
 - Librarian checkout and return.

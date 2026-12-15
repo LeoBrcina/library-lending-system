@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 
 <header class="workspace-header"
@@ -27,16 +29,16 @@
     <div class="workspace-header__account">
 
         <a class="button button--secondary workspace-header__sign-in"
-           th:if="${signedInEmail == null}"
+           sec:authorize="isAnonymous()"
            th:href="@{/login}">
             Sign in
         </a>
 
-        <th:block th:if="${signedInEmail != null}">
+        <th:block sec:authorize="isAuthenticated()">
 
             <span class="workspace-header__email"
-                  th:text="${signedInEmail}">
-                member@library.test
+                  sec:authentication="name">
+                Account email
             </span>
 
             <form class="workspace-header__logout"

@@ -443,6 +443,20 @@
 - **Findings:** Disabling the optional `library.demo-data.enabled` provisioning flag does not disable the `demo` Spring profile. The profile uses `library_lending_demo`, while development accounts such as `member@library.test` live in the normal `library_lending` database. Development provisioning creates only missing accounts and does not reset existing passwords.
 - **Documentation:** Updated the README's current security status and test count, added a decision-register checkpoint and recorded AI contributions, developer verification and the authentication troubleshooting outcome. GitHub CI for the new service authorization changes must be verified after committing.
 
+## M3 preparation — Thymeleaf Security dialect
+
+### AI-039 — Apply role-aware template authorization to the catalog
+
+- **Date:** 2026-12-15.
+- **Task:** Meet the Thymeleaf Spring Security dialect requirement for role-specific UI controls without weakening HTTP or service-layer authorization.
+- **AI assistance:** Inspected the committed Maven dependencies, security configuration, catalog list and details templates, reusable sidebar/header fragments and existing MVC tests. Prepared complete file replacements to add `thymeleaf-extras-springsecurity6`, introduce `sec:authorize` and `sec:authentication`, and verify generated HTML across user roles and copy states.
+- **Developer work:** Applied Step 21.1 to the catalog list, Step 21.2 to the shared sidebar/header and Step 21.3 to the Book Title Details page. Executed focused and full Maven verification, manually checked catalog and shared navigation/header behavior and reported the results.
+- **Decisions:** Restricted catalog management controls to LIBRARIAN/ADMIN at render time. Retained existing conditions for active titles, copy statuses and maintenance release. Kept `canManageCatalog` for display wording. Existing HTTP and `@PreAuthorize` restrictions remain the real access-control boundaries. No new business service or database migration was introduced.
+- **Correction:** The initially supplied `BookTitleDetailsRoleVisibilityTests` class contained extra closing parentheses in chained MockMvc expectations. The developer identified the syntax error in IntelliJ; a corrected full class was supplied and the tests then passed.
+- **Verification:** The developer reported 276 full-suite tests passing after Step 21.1, 280 after Step 21.2 and **286 tests passing** after Step 21.3. The final six new Book Title Details MVC tests cover role and lifecycle-dependent action visibility. No new CI result for the Thymeleaf changes or separate manual Book Title Details check is claimed yet.
+- **Files:** `pom.xml`, `templates/catalog/list.html`, `templates/fragments/sidebar.html`, `templates/fragments/workspace-header.html`, `templates/catalog/details.html`, `CatalogRoleVisibilityTests.java` and new `BookTitleDetailsRoleVisibilityTests.java`.
+- **Next:** Synchronize documentation, commit this focused increment and verify GitHub Actions. A distinct ADMIN-only capability remains pending.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -600,6 +614,18 @@
 | Login troubleshooting | Wrong database caused by active `demo` profile; normal development datasource restored expected account logins. |
 | Deployment and CI | No new production deployment or post-change GitHub Actions run claimed at this checkpoint. |
 
+### Thymeleaf Security dialect and catalog role visibility — 2026-12-15
+
+| Area | Verified result |
+|---|---|
+| Catalog list | `sec:authorize` restricts Add Book Title; rendered output tested for anonymous, MEMBER, LIBRARIAN and ADMIN. |
+| Shared sidebar | Staff-only navigation uses `sec:authorize`; role-visibility MVC tests and developer manual checks passed. |
+| Shared account header | Login state and signed-in email rendered through the dialect; MVC tests and developer manual checks passed. |
+| Book Title Details | Catalog and copy-management controls use role checks with existing title/copy state checks; six new MVC tests passed. |
+| Correction | Java syntax error in the initially proposed new MVC test class corrected and verified by the developer. |
+| Full Maven verification | Developer reported 286 tests passing with `./mvnw clean verify`. |
+| GitHub Actions | Prior service-authorization commit `d3ee6afb` passed CI run #26; the subsequent Thymeleaf increment has not yet been pushed or CI-verified. |
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -616,4 +642,4 @@ Additional test categories, broader concurrency verification, service coverage a
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-The next security checkpoint is the remaining role-specific web functionality and Thymeleaf Security dialect review. Circulation services and the outstanding M2 deliverable checks are tracked separately.
+The next M3 security checkpoint is a distinct ADMIN-only capability with appropriate HTTP, service and UI rules. The Thymeleaf Security dialect is implemented for existing catalog controls. REST and AI integration, circulation services and outstanding M2 deliverable checks are tracked separately.

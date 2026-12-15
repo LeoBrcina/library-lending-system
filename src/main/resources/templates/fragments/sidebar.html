@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 
 <aside class="app-sidebar" th:fragment="sidebar">
@@ -32,7 +34,7 @@
                 Book Catalog
             </a>
 
-            <th:block th:if="${canManageCatalog}">
+            <th:block sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
 
                 <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
                     Circulation

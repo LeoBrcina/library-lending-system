@@ -47,6 +47,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-058 | Allow Book Title deactivation only when no active loans, active reservations or copies in `ON_LOAN` or `ON_HOLD` status exist. Allow permanent deletion only when no physical copies or reservation history exist. Preserve shared category records. Require confirmation and use POST for both actions. | Implemented through `BookTitleServiceImpl`, repository checks and Spring MVC/Thymeleaf workflows. Integration tests, MVC tests and manual checks passed. |
 | D-059 | Coordinate Book Title lifecycle operations and Physical Copy creation by acquiring a pessimistic lock on the parent Book Title row before checking its state. | Implemented in Book Title deactivation and deletion and Physical Copy creation. A PostgreSQL concurrency test passed. Other circulation-related locking remains future work. |
 | D-060 | Enforce LIBRARIAN or ADMIN authorization directly on catalog service write methods using Spring Security `@PreAuthorize`; keep catalog read operations publicly callable. HTTP restrictions remain in place as an additional security boundary. | `@EnableMethodSecurity` enabled. All four Book Title and five Physical Copy management methods protected. Direct service authorization tests passed for anonymous, MEMBER, LIBRARIAN and ADMIN contexts. |
+| D-061 | Use the Thymeleaf Spring Security dialect to render catalog management controls based on roles and login state. Keep lifecycle/state checks in templates, and enforce real security through HTTP and service authorization rather than hidden buttons. | Implemented `sec:authorize` and `sec:authentication` in the catalog list, shared sidebar/header and Book Title Details page. Role-visibility MVC tests passed. `canManageCatalog` remains for workspace wording; it is no longer the security check for catalog action visibility. |
 
 ## 4. Persistence and integrity
 
@@ -131,11 +132,11 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 | Requirement | Current position |
 |---|---|
-| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP authorization, public member registration and catalog service-level authorization implemented. Remaining member/admin-specific services and security hardening pending. |
+| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration and Thymeleaf Security dialect role visibility implemented. Distinct administrator-only operations and remaining member/admin services pending. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Planned for LO5. |
 | AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
 | AI provider abstraction and deterministic stub tests | Planned. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 274 passing tests locally on 2026-12-15. Testcontainers, required slice tests and JaCoCo coverage work pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 286 passing tests locally on 2026-12-15. Testcontainers, required slice tests and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -340,10 +341,20 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Existing development account passwords were reset locally using BCrypt hashes in PostgreSQL. Plaintext credentials are not documented or committed, and the development provisioning process remains create-if-missing.
 - This security increment was locally verified before documentation synchronization. A new GitHub Actions run and commit are not claimed here.
 
+### Thymeleaf Security dialect on catalog interfaces — 2026-12-15
+
+- Added `thymeleaf-extras-springsecurity6` through the Spring Boot-managed Maven dependency version. Existing Spring Security 7 HTTP and method restrictions were retained.
+- Used `sec:authorize` on the catalog Add Book Title control, staff-only sidebar items, Book Title Details management actions and physical-copy action columns. Added `sec:authentication="name"` and authentication-based conditions to the shared header.
+- Kept state-dependent conditions, including active-title requirements, maintenance-release eligibility and copy statuses. The `canManageCatalog` model attribute remains for display labels, not access control.
+- Extended `CatalogRoleVisibilityTests` and added `BookTitleDetailsRoleVisibilityTests` for rendered HTML checks covering anonymous visitors, MEMBER, LIBRARIAN, ADMIN and restricted book/copy statuses.
+- One initially supplied test class contained excess closing parentheses in chained MockMvc expectations. The developer identified the compilation issue, and a complete corrected class was provided.
+- Full local Maven verification was reported passing at 276, then 280, then **286 tests**. The developer also confirmed the catalog and shared navigation/header role-visibility checks manually. The book-details role/state visibility was verified by MVC tests; a separate manual browser check is not claimed.
+- The preceding catalog method-authorization increment was committed as `d3ee6afb`, with GitHub Actions run #26 passing. The subsequent Thymeleaf changes are locally verified but not yet CI-verified. No database migration or production security rule was changed.
+
 ### Next development work
 
 - Extend role-based security to future member, circulation and administrator-specific workflows as they are implemented.
-- Integrate the Thymeleaf Spring Security dialect when reviewing role-aware templates.
+- Implement a distinct ADMIN-only capability and enforce it at HTTP, service and template boundaries when the workflow is designed.
 - Implement circulation services incrementally, beginning with checkout and return rules.
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
