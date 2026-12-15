@@ -457,6 +457,36 @@
 - **Files:** `pom.xml`, `templates/catalog/list.html`, `templates/fragments/sidebar.html`, `templates/fragments/workspace-header.html`, `templates/catalog/details.html`, `CatalogRoleVisibilityTests.java` and new `BookTitleDetailsRoleVisibilityTests.java`.
 - **Next:** Synchronize documentation, commit this focused increment and verify GitHub Actions. A distinct ADMIN-only capability remains pending.
 
+## M3 preparation — ADMIN-only account management
+
+### AI-040 — ADMIN-only account listing and safe user DTOs
+
+- **Date:** 2026-12-15.
+- **Task:** Give ADMIN a genuinely distinct read-only user-management capability.
+- **AI assistance:** Inspected the committed `AppUser`, `Role`, repositories, security configuration and service patterns. Proposed an account summary DTO without password hashes, repository loading of roles, and ADMIN-only service method authorization with integration tests.
+- **Developer work:** Implemented the service and tests; reported 291 tests passing after correcting one ordering assertion.
+- **Correction:** A test incorrectly assumed Java sorting must match PostgreSQL collation. The test was changed to verify the relative order of two controlled email values; production code was unchanged.
+- **Files:** `AppUserRepository.java`, `UserAccountSummary.java`, `AdminUserService.java`, `AdminUserServiceImpl.java`, `AdminUserServiceAuthorizationTests.java`.
+
+### AI-041 — ADMIN-only account status changes
+
+- **Date:** 2026-12-15.
+- **Task:** Allow eligible accounts to be enabled and disabled without allowing privilege escalation or administrator lockout.
+- **AI assistance:** Proposed locked transactional status updates and `@PreAuthorize` protection. Added checks against disabling the current administrator and modifying any ADMIN account, plus separate not-found/invalid-operation exceptions and authorization tests.
+- **Developer work:** Applied full files and reported 300 tests passing.
+- **Limitation:** Changes to the `enabled` flag block future authentication but do not invalidate existing authenticated sessions automatically. This remains open, not verified as complete.
+- **Files:** `AppUserRepository.java`, `AdminUserService.java`, `AdminUserServiceImpl.java`, `UserAccountNotFoundException.java`, `InvalidUserAccountOperationException.java`, `AdminUserStatusServiceAuthorizationTests.java`.
+
+### AI-042 — Administrator web management and responsive layout
+
+- **Date:** 2026-12-15.
+- **Task:** Present account listing and permitted status changes through a responsive ADMIN-only web interface.
+- **AI assistance:** Reviewed the security filter chain, Thymeleaf fragments, catalog design and CSS. Proposed `/admin/**` HTTP restrictions, the `AdminUserManagementController`, a Thymeleaf list page, role-restricted navigation and MVC tests. Upon seeing screenshots that showed the entire account table missing on mobile (because existing CSS hides `.catalog-table-wrapper`), supplied dedicated mobile account cards and `admin-users.css`, and moved the interim ADMIN shortcut away from the catalog action toolbar.
+- **Developer work:** Applied the updates, tested the page visually at a 396px mobile viewport, identified the hidden account table, then reported the responsive adjustments were good. The latest full Maven verification was reported at 317 passing tests after the changes.
+- **Decision:** Preserve backend role and account-state rules; mobile cards use the existing CSRF-protected endpoints. Shared mobile navigation is deliberately deferred to a separate increment.
+- **Files:** `WebSecurityConfig.java`, `AdminUserManagementController.java`, `templates/admin/users.html`, `templates/catalog/list.html`, `templates/fragments/sidebar.html`, `templates/fragments/workspace-header.html`, `static/css/admin-users.css`, `AdminUserManagementControllerTests.java`.
+- **Verification boundary:** The ADMIN increment is locally verified, but a post-push GitHub Actions result and immediate session revocation have not been claimed.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -626,6 +656,18 @@
 | Full Maven verification | Developer reported 286 tests passing with `./mvnw clean verify`. |
 | GitHub Actions | Prior service-authorization commit `d3ee6afb` passed CI run #26; the subsequent Thymeleaf increment has not yet been pushed or CI-verified. |
 
+### ADMIN-only account management — 2026-12-15
+
+| Area | Verified result |
+|---|---|
+| Service listing | ADMIN-only, safe user DTO, roles and status; 291 tests passed after listing increment. |
+| Account state | Locked ADMIN-only enable/disable operations, ADMIN-account protection and no-op updates; 300 tests passed after this increment. |
+| HTTP and UI | ADMIN-only endpoints, CSRF-protected POST actions and role-restricted links covered by 17 MVC tests. |
+| Responsive correction | Screenshots identified a hidden mobile table; account cards and standalone mobile shortcut were added, and the developer reported the result good. |
+| Full Maven verification | Developer reported 317 tests passing with `./mvnw clean verify`. |
+| CI | Previous Thymeleaf commit `993d358` passed run #27; this increment awaits GitHub Actions after push. |
+| Remaining limitation | Disabled accounts cannot start new sessions, but an existing authenticated session is not automatically revoked. |
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -636,10 +678,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, administrator account management, remaining role-specific access rules, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. Service-level authorization for the existing catalog management methods is implemented and verified locally.
+Circulation services, administrator role assignment, additional member/librarian workflows, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. ADMIN-only account listing and eligible status changes are implemented locally, while existing-session handling after deactivation and shared mobile navigation remain open.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-The next M3 security checkpoint is a distinct ADMIN-only capability with appropriate HTTP, service and UI rules. The Thymeleaf Security dialect is implemented for existing catalog controls. REST and AI integration, circulation services and outstanding M2 deliverable checks are tracked separately.
+The next focused UI checkpoint is a shared mobile navigation menu with role-specific destinations. After that, existing-session authorization following account disable must be addressed before treating account deactivation as fully secured. REST and AI integration, circulation services and outstanding M2 deliverable checks remain separately tracked.

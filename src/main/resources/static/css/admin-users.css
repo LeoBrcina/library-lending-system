@@ -1,0 +1,142 @@
+/* Administrator user management and mobile navigation. */
+
+.admin-mobile-shortcut {
+    display: none;
+}
+
+.admin-users__table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.admin-users__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-users__actions form {
+    margin: 0;
+}
+
+.admin-users__email {
+    overflow-wrap: anywhere;
+}
+
+.admin-users__mobile-list {
+    display: none;
+}
+
+.admin-users__notice {
+    margin: 20px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.admin-users__footer {
+    margin-top: 24px;
+}
+
+@media (max-width: 767px) {
+
+    .admin-mobile-shortcut {
+        display: block;
+        margin-bottom: 20px;
+        padding: 16px;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-panel);
+    }
+
+    .admin-mobile-shortcut__label {
+        margin: 0 0 12px;
+        color: var(--color-text-secondary);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+    }
+
+    .admin-mobile-shortcut .button {
+        width: 100%;
+    }
+
+    .admin-users__table-wrapper {
+        display: none;
+    }
+
+    .admin-users__mobile-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .admin-users__card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+        padding: 20px;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-panel);
+    }
+
+    .admin-users__card-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .admin-users__card-name {
+        margin: 0;
+        color: var(--color-primary);
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-users__card-email {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-users__card-roles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .admin-users__card-roles .catalog-category {
+        margin: 0;
+    }
+
+    .admin-users__card-actions {
+        padding-top: 14px;
+        border-top: 1px solid var(--color-border);
+    }
+
+    .admin-users__card-actions form,
+    .admin-users__card-actions .button {
+        width: 100%;
+    }
+
+    .admin-users__protected {
+        color: var(--color-text-secondary);
+        font-size: 13px;
+    }
+
+    .admin-users__notice {
+        margin-top: 24px;
+    }
+
+    .admin-users__footer .button {
+        width: 100%;
+    }
+}

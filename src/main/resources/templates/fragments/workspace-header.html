@@ -11,7 +11,8 @@
         <span class="workspace-header__accent"
               aria-hidden="true"></span>
 
-        <span class="workspace-header__label">
+        <span class="workspace-header__label"
+              th:text="${activeNavigation == 'admin-users'} ? 'User administration' : 'Library catalog'">
             Library catalog
         </span>
     </div>

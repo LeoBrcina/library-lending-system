@@ -42,6 +42,9 @@ public class WebSecurityConfig {
                 .requestMatchers("/catalog/**")
                 .hasAnyRole("LIBRARIAN", "ADMIN")
 
+                .requestMatchers("/admin/**")
+                .hasRole("ADMIN")
+
                 .anyRequest()
                 .authenticated()
         );

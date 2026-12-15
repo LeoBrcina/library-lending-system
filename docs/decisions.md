@@ -13,7 +13,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-001 | Model a public library rather than a commercial lending service. | Accepted domain. |
 | D-002 | Use a hybrid physical-lending workflow: librarians perform checkout and return; members can browse, reserve and renew online. | Catalog browsing implemented. Checkout, return, renewal and reservation services pending. |
 | D-003 | Provide a member dashboard showing active and previous loans, reservations, fine information and purchase suggestions. | M1 wireframe prepared; persistence mappings implemented; dashboard pending. |
-| D-004 | Provide three roles: `MEMBER`, `LIBRARIAN` and `ADMIN`, with different permissions. Staff may also borrow when assigned the `MEMBER` role. | Roles seeded in V3. User-role JPA mapping, repositories, login, HTTP authorization and catalog service-level authorization implemented and verified. Distinct administrator management workflows remain pending. |
+| D-004 | Provide three roles: `MEMBER`, `LIBRARIAN` and `ADMIN`, with different permissions. Staff may also borrow when assigned the `MEMBER` role. | Roles seeded in V3. User-role persistence, authentication and catalog authorization implemented. ADMIN-only account listing and eligible account activation/deactivation implemented and locally verified. Other role-specific features pending. |
 | D-005 | Track the issuing librarian and, when a loan is returned, the returning librarian. | Foreign keys created in V1. V2 requires return timestamp and returning staff to be recorded together. Loan entity and repository implemented; checkout and return services pending. |
 
 ## 2. Borrowing, renewals and fines
@@ -48,6 +48,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-059 | Coordinate Book Title lifecycle operations and Physical Copy creation by acquiring a pessimistic lock on the parent Book Title row before checking its state. | Implemented in Book Title deactivation and deletion and Physical Copy creation. A PostgreSQL concurrency test passed. Other circulation-related locking remains future work. |
 | D-060 | Enforce LIBRARIAN or ADMIN authorization directly on catalog service write methods using Spring Security `@PreAuthorize`; keep catalog read operations publicly callable. HTTP restrictions remain in place as an additional security boundary. | `@EnableMethodSecurity` enabled. All four Book Title and five Physical Copy management methods protected. Direct service authorization tests passed for anonymous, MEMBER, LIBRARIAN and ADMIN contexts. |
 | D-061 | Use the Thymeleaf Spring Security dialect to render catalog management controls based on roles and login state. Keep lifecycle/state checks in templates, and enforce real security through HTTP and service authorization rather than hidden buttons. | Implemented `sec:authorize` and `sec:authentication` in the catalog list, shared sidebar/header and Book Title Details page. Role-visibility MVC tests passed. `canManageCatalog` remains for workspace wording; it is no longer the security check for catalog action visibility. |
+| D-062 | Restrict user-account administration to ADMIN at both HTTP and service layers. Allow listing and enabling/disabling eligible accounts; preserve roles and history; lock status updates; prohibit changes to ADMIN accounts and self-disable. | Service DTOs exclude password hashes. `/admin/users` provides CSRF-protected actions with desktop/table and mobile/card presentation. Initial listing/status tests passed. Disabling blocks new logins but does not yet revoke an existing session; session handling remains an explicit follow-up. |
 
 ## 4. Persistence and integrity
 
@@ -132,11 +133,11 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 | Requirement | Current position |
 |---|---|
-| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration and Thymeleaf Security dialect role visibility implemented. Distinct administrator-only operations and remaining member/admin services pending. |
+| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user listing/status management implemented. Session invalidation after disabling an account and further member/admin workflows remain. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Planned for LO5. |
 | AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
 | AI provider abstraction and deterministic stub tests | Planned. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 286 passing tests locally on 2026-12-15. Testcontainers, required slice tests and JaCoCo coverage work pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 317 passing tests locally on 2026-12-15. Testcontainers, required slice tests and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -351,10 +352,20 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Full local Maven verification was reported passing at 276, then 280, then **286 tests**. The developer also confirmed the catalog and shared navigation/header role-visibility checks manually. The book-details role/state visibility was verified by MVC tests; a separate manual browser check is not claimed.
 - The preceding catalog method-authorization increment was committed as `d3ee6afb`, with GitHub Actions run #26 passing. The subsequent Thymeleaf changes are locally verified but not yet CI-verified. No database migration or production security rule was changed.
 
+### ADMIN-only account management — 2026-12-15
+
+- Added `AdminUserService` and ADMIN-protected account listing with `UserAccountSummary` DTOs. The repository loads roles with each account and returns ordered records.
+- Added a pessimistically locked account lookup and `setAccountEnabled` method. Eligible MEMBER/LIBRARIAN accounts can be enabled or disabled while retaining their roles, profile information and related history. ADMIN accounts cannot be changed through this workflow, and self-disable is explicitly refused.
+- Added `/admin/users` with HTTP ADMIN role enforcement, `@PreAuthorize` on the service, POST-only status changes, CSRF protection and flash messages for valid or rejected operations. Missing accounts return 404.
+- Created role-aware navigation. After the developer identified that the existing catalog table is hidden by CSS on mobile, the ADMIN screen gained dedicated responsive account cards and a temporary standalone mobile shortcut. Shared mobile navigation remains the next separate increment.
+- Tests for listing authorization, status changes and MVC access were added. The developer reported 291 passing tests after the listing service, 300 after status changes and **317** after the web/responsive increment. One initial listing test compared PostgreSQL email collation with Java string sorting; it was corrected to check relative ordering without changing production code.
+- The developer manually inspected the ADMIN catalog and account management screens and reported the responsive corrections satisfactory. No claim is made that an existing session is immediately revoked when disabling an account. No database migration or production deployment occurred.
+- The prior Thymeleaf commit `993d358` passed GitHub Actions run #27; this newer ADMIN increment awaits its own CI run after push.
+
 ### Next development work
 
 - Extend role-based security to future member, circulation and administrator-specific workflows as they are implemented.
-- Implement a distinct ADMIN-only capability and enforce it at HTTP, service and template boundaries when the workflow is designed.
+- Implement shared mobile navigation as a focused follow-up, then address existing authenticated sessions after account deactivation.
 - Implement circulation services incrementally, beginning with checkout and return rules.
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
