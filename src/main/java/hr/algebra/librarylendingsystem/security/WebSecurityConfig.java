@@ -42,6 +42,47 @@ public class WebSecurityConfig {
                 ).permitAll()
 
                 .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/book-titles"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.PUT,
+                        "/api/v1/book-titles/{id}"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/book-titles/{id}/deactivate"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.DELETE,
+                        "/api/v1/book-titles/{id}"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/book-titles/{bookTitleId}/copies"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.PUT,
+                        "/api/v1/book-titles/{bookTitleId}/copies/{copyId}"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/book-titles/{bookTitleId}/copies/{copyId}/release",
+                        "/api/v1/book-titles/{bookTitleId}/copies/{copyId}/withdraw"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.DELETE,
+                        "/api/v1/book-titles/{bookTitleId}/copies/{copyId}"
+                ).hasAnyRole("LIBRARIAN", "ADMIN")
+
+                .requestMatchers(
                         HttpMethod.GET,
                         "/catalog"
                 ).permitAll()

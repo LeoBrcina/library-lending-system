@@ -19,11 +19,11 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-The developer reported 357 tests passing in the local `./mvnw clean verify` suite on 2026-12-16. Step 25 added 25 MVC tests across three read-only REST increments: Book Title search (8), Book Title details (6) and Physical Copy reads (11). The developer manually checked JSON responses, `ProblemDetail` errors and the existing catalog. GitHub Actions Java CI #30 passed for the preceding security commit (`de208e8`); Step 25 REST changes await their own push and CI run.
+The developer confirmed the local `./mvnw clean verify` suite passing after Step 26 (expected total: 460 tests). Step 25 contributed 25 read-only REST MVC tests; Step 26 added 103 REST write MVC tests (9 Book Title create, 13 title update, 18 title lifecycle, 15 copy create, 19 copy update and 29 copy lifecycle). The developer manually verified JSON creation, updates, state transitions, deletion and error responses. GitHub Actions Java CI #31 passed for the Step 25 read-only REST commit (`ffce648`); Step 26 changes await commit and CI.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, REST write operations, OpenAPI documentation, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
+Circulation services, further member/librarian workflows, role assignment, OpenAPI documentation, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -97,9 +97,9 @@ Implemented:
 
 Administrator user listing and enable/disable operations are implemented. An administrator cannot disable their own account, and accounts with the ADMIN role cannot be enabled or disabled through this workflow. Disabling an account blocks new logins and causes its existing database-authenticated sessions to be rejected and invalidated on their next HTTP request. This is per-request revocation, not immediate invalidation of every session at the moment of deactivation. Role reassignment and other role-specific workflows remain planned. Hidden controls are not substitutes for HTTP and service authorization.
 
-### Read-only REST API (Step 25)
+### Book Title and Physical Copy REST API (Steps 25–26)
 
-The first versioned REST endpoints return JSON without exposing JPA entities. They reuse the existing Book Title and Physical Copy service methods, validation, ownership checks and catalog sorting rules.
+The versioned REST endpoints return JSON without exposing JPA entities. They reuse the existing Book Title and Physical Copy service methods, validation, ownership checks and catalog sorting rules.
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
@@ -108,9 +108,23 @@ The first versioned REST endpoints return JSON without exposing JPA entities. Th
 | `GET` | `/api/v1/book-titles/{bookTitleId}/copies` | List a title's physical copies, sorted by inventory code | Public |
 | `GET` | `/api/v1/book-titles/{bookTitleId}/copies/{copyId}` | Retrieve a copy, checking ownership of the requested title | Public |
 
+The following write endpoints require an authenticated LIBRARIAN or ADMIN and a valid CSRF token. Spring Security enforces the same role restrictions again through service-level `@PreAuthorize`.
+
+| Method | Path | Purpose | Successful response |
+|---|---|---|---|
+| `POST` | `/api/v1/book-titles` | Create a Book Title | `201 Created` with JSON and `Location` |
+| `PUT` | `/api/v1/book-titles/{id}` | Update Book Title metadata | `200 OK` with JSON |
+| `POST` | `/api/v1/book-titles/{id}/deactivate` | Deactivate an eligible Book Title | `204 No Content` |
+| `DELETE` | `/api/v1/book-titles/{id}` | Permanently delete an eligible Book Title | `204 No Content` |
+| `POST` | `/api/v1/book-titles/{bookTitleId}/copies` | Create a Physical Copy | `201 Created` with JSON and `Location` |
+| `PUT` | `/api/v1/book-titles/{bookTitleId}/copies/{copyId}` | Update editable copy metadata | `200 OK` with JSON |
+| `POST` | `/api/v1/book-titles/{bookTitleId}/copies/{copyId}/release` | Release a repaired copy from maintenance | `200 OK` with JSON |
+| `POST` | `/api/v1/book-titles/{bookTitleId}/copies/{copyId}/withdraw` | Withdraw a copy from circulation | `200 OK` with JSON |
+| `DELETE` | `/api/v1/book-titles/{bookTitleId}/copies/{copyId}` | Permanently delete an eligible copy | `204 No Content` |
+
 Search parameters are `searchText`, `categoryId`, `active`, `page`, `size`, `sortBy` and `ascending`. The service enforces a page size from 1 through 100 and an allowlist of sort fields. The list response uses stable pagination metadata (`content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`); copy lists are JSON arrays.
 
-API-specific exception handling returns `application/problem+json` for invalid input (400) and missing Book Titles or Physical Copies (404). Non-positive numeric identifiers are treated as not found by the existing services; malformed nonnumeric identifiers produce 400. Public GET access is explicitly allowed, while existing CSRF, role restrictions and active-session checks remain in place. REST write endpoints and OpenAPI documentation are not yet implemented.
+API-specific exception handling returns `application/problem+json` for invalid input (400), missing Book Titles or Physical Copies (404) and conflicts (409), including duplicate inventory codes and prohibited lifecycle transitions. Non-positive numeric identifiers are treated as not found by the services; malformed nonnumeric identifiers produce 400. JSON request DTOs use Bean Validation; cross-field and lifecycle rules remain in the service layer. REST write requests use the existing form-login session and CSRF mechanism (no bearer-token authentication is implemented). Anonymous write attempts currently redirect to `/login`; this is not yet a fully API-native 401 response. OpenAPI documentation is pending.
 
 ### Member Features
 
@@ -675,7 +689,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported 357 passing tests with `./mvnw clean verify` on 2026-12-16. These include previous service, security, persistence and MVC tests, nine disabled-account session tests and 25 new read-only REST MVC tests (8 title search, 6 title details and 11 physical-copy endpoint tests).
+The developer confirmed the full `./mvnw clean verify` suite passing after the Step 26 REST write increment (expected total: 460 tests, including 25 Step 25 read-only REST MVC tests and 103 Step 26 write MVC tests). The full suite also covers existing service, security, PostgreSQL persistence, Thymeleaf MVC and disabled-account session behavior.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -750,7 +764,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** GitHub Actions Java CI run #30 passed for commit [`de208e8`](https://github.com/LeoBrcina/library-lending-system/commit/de208e85ca070a4426f6a201e328bc8cc82878c0) on 2026-12-16, including the Build and run tests step. Step 25 read-only REST changes are locally verified and await their own push and CI run.
+**Latest verified CI checkpoint:** GitHub Actions Java CI run #31 passed for commit [`ffce648`](https://github.com/LeoBrcina/library-lending-system/commit/ffce648645b160bdb7505af3a118e31e1b6b40b9) on 2026-12-16, including the Build and run tests step. Step 26 REST write changes are verified locally and await their own push and CI run.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -871,12 +885,13 @@ Implemented:
 - Per-request `ActiveAccountSessionFilter`, dedicated `LibraryUserPrincipal` and an enabled-account repository check to invalidate the current session when its database account has been disabled or removed.
 - Six filter tests and three PostgreSQL-backed MockMvc session tests covering authenticated login, administrator deactivation, old-session rejection, fresh login denial and re-enablement. Manual two-browser-session verification passed.
 - Four public, versioned GET REST endpoints for Book Title search/details and nested Physical Copy listing/details, with dedicated response DTOs, pagination metadata and scoped `ProblemDetail` error handling.
-- Twenty-five `@WebMvcTest` cases across the three REST increments, plus manual JSON/error-response and existing-catalog checks.
+- Twenty-five `@WebMvcTest` cases across the three read-only REST increments, plus manual JSON/error-response and existing-catalog checks.
+- Nine role-restricted, CSRF-protected REST write endpoints for Book Title and Physical Copy creation, updates, deactivation, maintenance release, withdrawal and deletion.
+- 103 new Step 26 write-endpoint MVC tests, plus developer manual checks of successful writes, state-conflict responses and persisted results.
 
 Planned:
 
 - Additional member, librarian and administrator workflows, including administrator role assignment.
-- REST create, update and delete operations for the Book Title and Physical Copy aggregate, using DTOs, validation, role checks and appropriate status/error responses.
 - OpenAPI documentation for read and write operations.
 - AI provider abstraction and deterministic test stub.
 - Initial Google Gemini integration.
@@ -933,7 +948,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified. M3 security, registration, role-aware UI, ADMIN user management and disabled-account session enforcement are implemented and CI-verified. Step 25 read-only REST endpoints are locally verified; REST writes, OpenAPI and AI remain. Final M2 deliverable review remains.
+**Milestone:** M2 core implementation verified. M3 security, registration, role-aware UI, ADMIN user management and disabled-account session enforcement are implemented and CI-verified. Step 25 read-only REST is CI-verified, and Step 26 REST writes are locally verified; OpenAPI and AI remain. Final M2 deliverable review remains.
 
 **Implemented and verified:**
 
@@ -966,8 +981,9 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Shared role-aware mobile navigation across workspace pages; desktop sidebar unchanged and temporary catalog ADMIN shortcut removed.
 - Database-backed account-status checks for established sessions; disabled or removed users are redirected and their current session invalidated on the next request.
 - Four public read-only REST routes for Book Title search/details and nested Physical Copy list/details, using API DTOs and `ProblemDetail` errors.
-- 357 passing automated tests in the developer's 2026-12-16 local Maven verification, including 25 new REST MVC tests. Manual REST JSON/error checks and existing-catalog verification passed.
-- GitHub Actions CI passed for security commit `de208e8` (run #30); Step 25 REST changes await their own push and CI run.
+- Nine authenticated, CSRF-protected REST write routes for Book Title and Physical Copy metadata and lifecycle operations, reusing existing business services.
+- The developer confirmed the local full Maven suite passed after Step 26 (expected 460 tests, including 103 new REST write MVC tests). Manual HTTP checks covered create, update, conflict, maintenance release, withdrawal and permanent deletion, including persistence verification.
+- GitHub Actions CI passed for Step 25 commit `ffce648` (run #31); Step 26 awaits its own CI result after push.
 
 **Prepared and reviewed:**
 
@@ -991,7 +1007,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 **Not yet implemented:**
 
 - Administrator role assignment, further role-specific workflows and optional proactive revocation of all open sessions at disable time.
-- REST create/update/delete operations and OpenAPI documentation.
+- OpenAPI documentation and any subsequent API authentication-response refinements.
 - Member dashboard and account management workflows.
 - Librarian checkout and return.
 - Loan renewal services.

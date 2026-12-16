@@ -543,7 +543,57 @@
 - **AI assistance:** Inspected `BookCopyService`, its implementation, copy DTO and not-found exceptions. Proposed two nested GET endpoints, a dedicated `BookCopyResponse`, 404 `ProblemDetail` handling and 11 MVC tests covering public access, empty inventory, missing parents/copies, wrong-parent mapping and malformed identifiers.
 - **Developer work and verification:** Applied changes and reported satisfactory API behavior and manual checks. The real parent-child ownership rule is already implemented and tested at service level; the REST MVC test mocks that exception to verify its HTTP representation.
 - **Files:** `BookCopyResponse.java`, `BookCopyApiController.java`, `ApiExceptionHandler.java`, `WebSecurityConfig.java`, `BookCopyApiControllerTests.java`.
-- **Remaining limitations:** API mutations, OpenAPI documentation and API-specific authentication/authorization responses have not yet been implemented. Step 25 remains uncommitted pending final verification and push.
+- **Remaining limitations at the time of Step 25:** API mutations, OpenAPI documentation and API-specific authentication/authorization responses were not yet implemented. Step 25 was subsequently committed as `ffce648` and passed GitHub Actions CI #31; Step 26 then implemented mutations.
+
+## M3 preparation — REST write operations
+
+### AI-049 — REST Book Title creation
+
+- **Date:** 2026-12-16.
+- **Task:** Expose authenticated Book Title creation through `POST /api/v1/book-titles`.
+- **AI assistance:** Reviewed the title command, validation form, service and security chain. Provided `BookTitleCreateRequest` with Bean Validation, controller creation mapping, `201 Created` plus `Location`, API-scoped validation/exception handling and nine MVC tests.
+- **Developer work and verification:** Implemented the endpoint, confirmed nine new tests and full local verification, manually created a temporary title using a browser session and CSRF token, checked the response and removed the temporary record.
+- **Files:** `BookTitleCreateRequest.java`, `BookTitleApiController.java`, `ApiExceptionHandler.java`, `WebSecurityConfig.java`, `BookTitleApiCreateControllerTests.java`.
+
+### AI-050 — REST Book Title update
+
+- **Date:** 2026-12-16.
+- **Task:** Add `PUT /api/v1/book-titles/{id}` without duplicating creation validation or business logic.
+- **AI assistance:** Reused the validated title request record and existing `BookTitleService.update`, added HTTP authorization and 13 MVC tests.
+- **Developer work and verification:** Reported the Maven checks passing; manually updated the disposable Book Title 8165 using actual category IDs obtained through the GET endpoint. Confirmed metadata persistence and unchanged category association through REST and the HTML interface.
+- **Files:** `BookTitleApiController.java`, `WebSecurityConfig.java`, `BookTitleApiUpdateControllerTests.java`.
+
+### AI-051 — REST Book Title lifecycle
+
+- **Date:** 2026-12-16.
+- **Task:** Provide protected REST deactivation and permanent deletion with lifecycle conflict handling.
+- **AI assistance:** Reviewed existing service safeguards and designed POST deactivation, DELETE, `204` success and `409` state-conflict mapping while preserving 400 input validation. Provided 18 MVC tests.
+- **Developer work and verification:** Confirmed the suite passing and manually deactivated/deleted the disposable title 8165. A browser-console variable-scope issue during manual testing was corrected using a standalone script; it was not a production defect.
+- **Files:** `BookTitleApiController.java`, `WebSecurityConfig.java`, `BookTitleApiLifecycleControllerTests.java`.
+
+### AI-052 — REST Physical Copy creation
+
+- **Date:** 2026-12-16.
+- **Task:** Add nested POST creation for a copy under an existing Book Title.
+- **AI assistance:** Reviewed copy condition rules, form validation, inventory uniqueness and read API. Added `BookCopyCreateRequest`, `201`/`Location`, `409` duplicate handling, POST authorization and 15 MVC tests.
+- **Developer work and verification:** Confirmed full verification passing and created Physical Copy 5183 under Title 8386 through browser-console HTTP POST; GET returned 200 and the HTML inventory displayed the new record.
+- **Files:** `BookCopyCreateRequest.java`, `BookCopyApiController.java`, `ApiExceptionHandler.java`, `WebSecurityConfig.java`, `BookCopyApiCreateControllerTests.java`.
+
+### AI-053 — REST Physical Copy update
+
+- **Date:** 2026-12-16.
+- **Task:** Expose copy metadata PUT using existing validation and title/copy ownership checks.
+- **AI assistance:** Inspected `BookCopyServiceImpl.update` and PostgreSQL integration tests. Added a PUT mapping using the existing request record, secured it and supplied 19 MVC tests.
+- **Developer work and verification:** Confirmed 431 tests passing and manually updated Copy 5183 to FAIR while preserving its ID, inventory code and AVAILABLE status. Confirmed subsequent GET and HTML persistence.
+- **Files:** `BookCopyApiController.java`, `WebSecurityConfig.java`, `BookCopyApiUpdateControllerTests.java`.
+
+### AI-054 — REST Physical Copy lifecycle
+
+- **Date:** 2026-12-16.
+- **Task:** Expose maintenance release, withdrawal and deletion as REST operations with lifecycle constraints.
+- **AI assistance:** Inspected service rules for maintenance conditions, active loans, reservation allocation and historical references. Proposed secured POST release/withdrawal and DELETE mappings, 200/204 success and 409 lifecycle conflicts, with 29 MVC tests.
+- **Developer work and verification:** Confirmed all full-suite tests passing (expected 460 total). Manually verified Copy 5183: DAMAGED to MAINTENANCE, 409 on release while damaged, GOOD while still in MAINTENANCE, 200 release to AVAILABLE, 200 withdrawal to WITHDRAWN, 204 deletion and 404 afterward. The remaining copy list was empty. These checks verified the HTTP lifecycle, not active-loan or reservation conflict cases with real data.
+- **Files:** `BookCopyApiController.java`, `WebSecurityConfig.java`, `BookCopyApiLifecycleControllerTests.java`.
 
 ## Verification summary
 
@@ -755,7 +805,20 @@
 | Errors | API-scoped 400 invalid input and 404 missing title/copy `ProblemDetail` responses. |
 | Automated tests | 25 new `@WebMvcTest` tests: 8 search, 6 details and 11 copy endpoints. The full-suite target is 357 tests after this increment. |
 | Manual checks | Developer reported JSON search/details and error responses working, with existing Thymeleaf catalog unaffected. |
-| CI | Previous security commit `de208e8` passed #30. Step 25 awaits push and CI. |
+| CI | Step 25 committed as `ffce648` and passed GitHub Actions run #31. |
+
+### REST write operations — 2026-12-16
+
+| Area | Verified result |
+|---|---|
+| Protected routes | Nine new session-authenticated, CSRF-protected Book Title and Physical Copy write routes, restricted to LIBRARIAN and ADMIN. |
+| Response contracts | 201 with Location and JSON for creation; 200 for updates/release/withdrawal; 204 for deactivation/deletion. |
+| Error handling | 400 request validation; 404 missing resources; 409 duplicate inventory or disallowed lifecycle transition, through API-scoped `ProblemDetail`. |
+| Automated tests | 103 new MVC tests (9 + 13 + 18 + 15 + 19 + 29). Developer reported full `./mvnw clean verify` success; expected total 460. |
+| Manual title checks | Created, updated, deactivated and deleted disposable Book Titles; verified persistence and 404 after deletion. |
+| Manual copy checks | Created and edited Copy 5183; verified maintenance conflict, repair/release, withdrawal, deletion and GET/list after deletion. |
+| CI | Previous Step 25 read-only REST commit `ffce648` passed run #31. Step 26 awaits push and CI. |
+| Limitations | No new loan/reservation workflow was exercised manually. REST uses session login and CSRF; OpenAPI and API-specific 401 behavior remain pending. |
 
 ## Remaining work
 
@@ -767,10 +830,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, administrator role assignment, additional member/librarian workflows, REST write operations, OpenAPI, Gemini integration, scheduling, internationalization and deployment remain pending. The read-only Book Title/Physical Copy REST API and prior security foundation are implemented and locally checked.
+Circulation services, administrator role assignment, additional member/librarian workflows, OpenAPI, Gemini integration, scheduling, internationalization and deployment remain pending. The read-and-write Book Title/Physical Copy REST API and prior security foundation are implemented and checked locally; Step 26 awaits its own CI run.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. The session filter rejects disabled users on their next request; proactive termination of every idle session is not claimed. Step 25 adds four read-only REST endpoints; REST mutations, OpenAPI and AI integration remain the next M3 tasks. Circulation services and outstanding M2 deliverable checks remain separately tracked.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. The session filter rejects disabled users on their next request; proactive termination of every idle session is not claimed. Step 25 added four public REST GET routes and Step 26 added nine protected write routes. OpenAPI and AI integration are the next M3 tasks; circulation services and outstanding M2 deliverable checks remain separately tracked.
