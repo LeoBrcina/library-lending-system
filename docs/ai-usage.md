@@ -514,8 +514,36 @@
 - **Task:** Prove that the new filter behaves correctly in a real Spring Security login session backed by PostgreSQL rather than only in a standalone unit test.
 - **AI assistance:** Reviewed the committed `AppUser`/`Role` entities, authentication provider, MVC security tests and PostgreSQL test patterns. Prepared three integration tests using BCrypt, MockMvc login, an ADMIN disable request, reuse of the original authenticated HTTP session, fresh login rejection and re-enablement.
 - **Developer work:** Added `DisabledAccountSessionIntegrationTests.java`, reported all 332 full-suite tests passing and manually verified the result using separate normal and Private Brave browser sessions. Initial manual confusion arose because two ordinary Brave windows shared the same `JSESSIONID`; isolated sessions resolved it.
-- **Verification boundary:** Integration tests and manual browser checks confirm current-session rejection on the next request and re-enabled fresh login. They do not prove immediate invalidation of every idle session at the moment of disable. CI verification of Step 24 is pending its own push.
+- **Verification boundary:** Integration tests and manual browser checks confirm current-session rejection on the next request and re-enabled fresh login. They do not prove immediate invalidation of every idle session at the moment of disable. Step 24 later passed GitHub Actions CI #30 on commit `de208e8`.
 - **Files:** `DisabledAccountSessionIntegrationTests.java`.
+
+## M3 preparation — Read-only REST API
+
+### AI-046 — Book Title search endpoint
+
+- **Date:** 2026-12-16.
+- **Task:** Introduce versioned public REST access to the searchable Book Title catalog with stable paging, filtering and JSON response DTOs.
+- **AI assistance:** Inspected the committed `BookTitleService`, catalog query service, search criteria, existing DTOs and Spring Security configuration. Proposed `GET /api/v1/book-titles`, immutable API response records, API-scoped `ProblemDetail` errors and eight MVC slice tests.
+- **Correction:** A `PageImpl` test fixture incorrectly supplied one element on the second page (size five, claimed total seven), which Spring Data adjusted to six. AI supplied a corrected two-item fixture and complete replacement test class; no production logic changed.
+- **Developer work and verification:** Implemented the endpoint and fixture correction, reported the corrected tests passing, and manually checked the JSON, invalid-page response and existing Thymeleaf catalog.
+- **Files:** `BookTitleSummaryResponse.java`, `BookTitlePageResponse.java`, `BookTitleApiController.java`, `ApiExceptionHandler.java`, `WebSecurityConfig.java`, `BookTitleApiControllerTests.java`.
+
+### AI-047 — Individual Book Title REST details
+
+- **Date:** 2026-12-16.
+- **Task:** Expose public Book Title detail retrieval by ID with proper not-found behavior.
+- **AI assistance:** Reviewed `BookTitleService.findById`, `BookTitleDetails`, `BookTitleNotFoundException` and MVC patterns. Provided `BookTitleDetailsResponse`, a new GET method, 404 `ProblemDetail` mapping, GET security rule and six MVC tests for valid, inactive, missing, negative and malformed IDs.
+- **Developer work and verification:** Applied changes and reported the endpoints and error responses working as expected.
+- **Files:** `BookTitleDetailsResponse.java`, `BookTitleApiController.java`, `ApiExceptionHandler.java`, `WebSecurityConfig.java`, `BookTitleApiDetailsControllerTests.java`.
+
+### AI-048 — Nested read-only Physical Copy REST endpoints
+
+- **Date:** 2026-12-16.
+- **Task:** Complete read-only parent-child REST access with copy listing and individual copy details under a Book Title.
+- **AI assistance:** Inspected `BookCopyService`, its implementation, copy DTO and not-found exceptions. Proposed two nested GET endpoints, a dedicated `BookCopyResponse`, 404 `ProblemDetail` handling and 11 MVC tests covering public access, empty inventory, missing parents/copies, wrong-parent mapping and malformed identifiers.
+- **Developer work and verification:** Applied changes and reported satisfactory API behavior and manual checks. The real parent-child ownership rule is already implemented and tested at service level; the REST MVC test mocks that exception to verify its HTTP representation.
+- **Files:** `BookCopyResponse.java`, `BookCopyApiController.java`, `ApiExceptionHandler.java`, `WebSecurityConfig.java`, `BookCopyApiControllerTests.java`.
+- **Remaining limitations:** API mutations, OpenAPI documentation and API-specific authentication/authorization responses have not yet been implemented. Step 25 remains uncommitted pending final verification and push.
 
 ## Verification summary
 
@@ -715,8 +743,19 @@
 | Real authenticated sessions | Three new PostgreSQL-backed MockMvc tests passed: existing-session rejection after disable, public-catalog rejection and fresh login denial/re-enablement. |
 | Manual browser check | Normal Brave and Private Brave maintained separate sessions; librarian was rejected after ADMIN disable, and a fresh login worked after enable. |
 | Full Maven verification | Developer reported 332 passing tests with `./mvnw clean verify`. |
-| CI | Previous mobile-navigation commit `ffdede1` passed GitHub Actions run #29. Step 24 awaits push and CI. |
+| CI | Step 24 committed as `de208e8` and passed GitHub Actions run #30. |
 | Scope | Revocation on the affected user's next request, not proactive invalidation of all idle sessions. |
+
+### Read-only REST API — 2026-12-16
+
+| Area | Verified result |
+|---|---|
+| Public routes | Four GET endpoints for title search/details and nested copy list/details. |
+| Response contracts | Dedicated API records; stable title search pagination; no direct JPA entity serialization. |
+| Errors | API-scoped 400 invalid input and 404 missing title/copy `ProblemDetail` responses. |
+| Automated tests | 25 new `@WebMvcTest` tests: 8 search, 6 details and 11 copy endpoints. The full-suite target is 357 tests after this increment. |
+| Manual checks | Developer reported JSON search/details and error responses working, with existing Thymeleaf catalog unaffected. |
+| CI | Previous security commit `de208e8` passed #30. Step 25 awaits push and CI. |
 
 ## Remaining work
 
@@ -728,10 +767,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, administrator role assignment, additional member/librarian workflows, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. ADMIN-only account listing, eligible status changes, shared mobile navigation and per-request session invalidation after account disable are implemented and locally verified.
+Circulation services, administrator role assignment, additional member/librarian workflows, REST write operations, OpenAPI, Gemini integration, scheduling, internationalization and deployment remain pending. The read-only Book Title/Physical Copy REST API and prior security foundation are implemented and locally checked.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and locally checked. The filter rejects existing database-authenticated sessions on their next request; proactive termination of every idle session is not claimed. Next M3 steps focus on the REST API, OpenAPI and AI integration; circulation services and outstanding M2 deliverable checks remain separately tracked.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. The session filter rejects disabled users on their next request; proactive termination of every idle session is not claimed. Step 25 adds four read-only REST endpoints; REST mutations, OpenAPI and AI integration remain the next M3 tasks. Circulation services and outstanding M2 deliverable checks remain separately tracked.

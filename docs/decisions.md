@@ -51,6 +51,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-062 | Restrict user-account administration to ADMIN at both HTTP and service layers. Allow listing and enabling/disabling eligible accounts; preserve roles and history; lock status updates; prohibit changes to ADMIN accounts and self-disable. | Service DTOs exclude password hashes. `/admin/users` provides CSRF-protected actions with desktop/table and mobile/card presentation. Listing/status tests passed. Step 24 adds per-request revocation of disabled users' existing database-authenticated sessions. |
 | D-063 | Use a shared native HTML `<details>`/`<summary>` mobile menu in the workspace header. Keep the desktop sidebar unchanged, render only permitted role-based links and reuse the existing logout form with CSRF protection. | Implemented shared mobile menu with anonymous account links, MEMBER catalog access, LIBRARIAN/ADMIN staff placeholders and ADMIN-only User Management; the interim mobile catalog shortcut was removed. Mobile behavior manually checked; six MVC tests added. |
 | D-064 | Enforce disabled-account status on each request authenticated through `LibraryUserPrincipal`. Resolve the current account-enabled flag from PostgreSQL; if absent or disabled, invalidate that HTTP session, clear authentication and redirect to login before authorization. Avoid adding session infrastructure for this requirement. | Implemented through a Spring Security chain filter placed before authorization and a lightweight repository existence check. Revocation occurs on the next request, not immediately across all sessions. Six filter tests, three real-login session integration tests, the full 332-test suite and a two-browser-session manual check passed. |
+| D-065 | Introduce the Book Title/Physical Copy API under `/api/v1` as a thin adapter around existing services. Use dedicated immutable JSON response DTOs rather than JPA entities or raw Spring Data `Page` serialization. Keep catalog reads public, restrict writes separately and scope `ProblemDetail` error handling to API controllers. | Four public GET endpoints implemented for paginated title search, title details, nested copy listing and copy details. Validation, allowed sorting, title existence and copy ownership reuse service rules. Twenty-five MVC tests and manual JSON/error checks completed; REST writes and OpenAPI pending. |
 
 ## 4. Persistence and integrity
 
@@ -136,10 +137,10 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 | Requirement | Current position |
 |---|---|
 | Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user management implemented. Disabled database-authenticated sessions are invalidated on their next request; further member/admin workflows remain. |
-| REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Planned for LO5. |
+| REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Four read-only endpoints implemented with response DTOs, search pagination/sorting, and 400/404 `ProblemDetail`; write operations and further response codes pending for LO5. |
 | AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
 | AI provider abstraction and deterministic stub tests | Planned. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 332 passing tests locally on 2026-12-16. Testcontainers, required slice tests and JaCoCo coverage work pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 357 passing tests locally on 2026-12-16, including REST MVC slices. Testcontainers, remaining required test categories and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -378,8 +379,17 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The repository check is performed on each authenticated library request. The design prioritizes immediate enforcement on the next request without proactively managing every live session. It adds a database query per authenticated request; that performance trade-off can be revisited if justified. Existing HTTP role restrictions, CSRF rules and ADMIN-account safeguards were preserved.
 - Six unit tests cover active, disabled and removed accounts, anonymous/synthetic test principals and context-path redirects. Three PostgreSQL-backed MockMvc tests verify a real login, administrator disable action, reuse of the original session, login rejection and re-enablement.
 - During implementation, a repository interface was accidentally pasted into the new principal file and one test declared a `UserDetails` result as `User`; both compilation problems were corrected without changing the intended security policy. The developer reported 329 passing tests after the filter increment and 332 after the integration tests.
-- The developer manually verified the same behavior in separate normal and Private Brave sessions after identifying that two regular windows share cookies. Disabling a librarian blocked their active session and fresh login; re-enabling restored login. No CI result for the not-yet-committed Step 24 changes is claimed.
-- The preceding shared-mobile-navigation commit `ffdede1` passed GitHub Actions run #29. No database migration or production deployment was introduced in Step 24.
+- The developer manually verified the same behavior in separate normal and Private Brave sessions after identifying that two regular windows share cookies. Disabling a librarian blocked their active session and fresh login; re-enabling restored login.
+- Step 24 was committed as `de208e8`, with GitHub Actions run #30 passing. No database migration or production deployment was introduced in Step 24.
+
+### Read-only parent-child REST API — 2026-12-16
+
+- Step 25.1 introduced `GET /api/v1/book-titles` with search, filters, bounded paging and allowed sorting via `BookTitleService.search`. Dedicated `BookTitleSummaryResponse` and `BookTitlePageResponse` records prevent exposing JPA entities or the unstable raw `Page` JSON structure. Eight MVC tests were added.
+- One pagination test initially failed because a `PageImpl` fixture declared seven total elements but supplied only one element on page index 1 with size five. Spring Data adjusted that total to six. The test data was corrected to contain two records; no production fix was required.
+- Step 25.2 added public `GET /api/v1/book-titles/{id}` via `BookTitleService.findById` and `BookTitleDetailsResponse`. The API advice maps `BookTitleNotFoundException` to a 404 `ProblemDetail`; malformed path identifiers return 400. Six MVC tests were added.
+- Step 25.3 added public nested `GET /api/v1/book-titles/{bookTitleId}/copies` and `GET /api/v1/book-titles/{bookTitleId}/copies/{copyId}` via `BookCopyService`, with `BookCopyResponse`. `BookCopyNotFoundException` maps to 404. Copy-parent ownership remains enforced by the service; the MVC layer checks the response mapping, not the database rule independently. Eleven MVC tests were added.
+- `WebSecurityConfig` explicitly permits these four GET routes. Other security, CSRF, session-revocation and web UI behavior is preserved. The developer confirmed the JSON endpoints, negative/malformed identifier errors and existing catalog behavior manually. The local full-suite test target is 357 tests after adding 25 API MVC tests.
+- No database migrations or service/repository changes were required. REST mutations, OpenAPI and API-specific authentication error semantics are pending. CI for Step 25 awaits push.
 
 ### Next development work
 
@@ -389,7 +399,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
 - Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
-- Continue planned REST, AI, scheduling, internationalization, testing and deployment requirements.
+- Implement REST write operations and OpenAPI documentation, then continue AI, scheduling, internationalization, testing and deployment requirements.
 
 ## 9. Change management
 

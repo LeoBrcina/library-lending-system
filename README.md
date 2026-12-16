@@ -19,11 +19,11 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-The repository includes automated tests covering domain validation, service operations, MVC workflows, authentication, method-level authorization, registration, concurrency and PostgreSQL persistence. The developer confirmed the full 332-test local `./mvnw clean verify` suite passing on 2026-12-16, including Step 24 session-filter tests and real authentication/session integration tests. A separate normal/private-browser check confirmed that disabling an account rejects its existing session on the next request, blocks new logins and permits a fresh login after re-enabling. GitHub Actions Java CI #29 passed for the preceding mobile-navigation commit (`ffdede1`); the Step 24 changes await commit and CI.
+The developer reported 357 tests passing in the local `./mvnw clean verify` suite on 2026-12-16. Step 25 added 25 MVC tests across three read-only REST increments: Book Title search (8), Book Title details (6) and Physical Copy reads (11). The developer manually checked JSON responses, `ProblemDetail` errors and the existing catalog. GitHub Actions Java CI #30 passed for the preceding security commit (`de208e8`); Step 25 REST changes await their own push and CI run.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, REST endpoints, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are now rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
+Circulation services, further member/librarian workflows, role assignment, REST write operations, OpenAPI documentation, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -96,6 +96,21 @@ Implemented:
 - On every request authenticated with a database-backed `LibraryUserPrincipal`, check that the account is still enabled. If disabled or missing, clear authentication, invalidate that HTTP session and redirect to `/login?error` before protected functionality executes.
 
 Administrator user listing and enable/disable operations are implemented. An administrator cannot disable their own account, and accounts with the ADMIN role cannot be enabled or disabled through this workflow. Disabling an account blocks new logins and causes its existing database-authenticated sessions to be rejected and invalidated on their next HTTP request. This is per-request revocation, not immediate invalidation of every session at the moment of deactivation. Role reassignment and other role-specific workflows remain planned. Hidden controls are not substitutes for HTTP and service authorization.
+
+### Read-only REST API (Step 25)
+
+The first versioned REST endpoints return JSON without exposing JPA entities. They reuse the existing Book Title and Physical Copy service methods, validation, ownership checks and catalog sorting rules.
+
+| Method | Path | Purpose | Access |
+|---|---|---|---|
+| `GET` | `/api/v1/book-titles` | Search/filter titles with page, size and allowed sort fields | Public |
+| `GET` | `/api/v1/book-titles/{id}` | Retrieve title metadata and category identifiers | Public |
+| `GET` | `/api/v1/book-titles/{bookTitleId}/copies` | List a title's physical copies, sorted by inventory code | Public |
+| `GET` | `/api/v1/book-titles/{bookTitleId}/copies/{copyId}` | Retrieve a copy, checking ownership of the requested title | Public |
+
+Search parameters are `searchText`, `categoryId`, `active`, `page`, `size`, `sortBy` and `ascending`. The service enforces a page size from 1 through 100 and an allowlist of sort fields. The list response uses stable pagination metadata (`content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`); copy lists are JSON arrays.
+
+API-specific exception handling returns `application/problem+json` for invalid input (400) and missing Book Titles or Physical Copies (404). Non-positive numeric identifiers are treated as not found by the existing services; malformed nonnumeric identifiers produce 400. Public GET access is explicitly allowed, while existing CSRF, role restrictions and active-session checks remain in place. REST write endpoints and OpenAPI documentation are not yet implemented.
 
 ### Member Features
 
@@ -660,7 +675,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported 332 passing tests with `./mvnw clean verify` on 2026-12-16. These include domain validation, catalog and ADMIN service authorization, Thymeleaf and mobile-navigation MVC tests, registration, concurrency, PostgreSQL integration and nine new disabled-account session tests (six filter tests and three authenticated-session integration tests).
+The developer reported 357 passing tests with `./mvnw clean verify` on 2026-12-16. These include previous service, security, persistence and MVC tests, nine disabled-account session tests and 25 new read-only REST MVC tests (8 title search, 6 title details and 11 physical-copy endpoint tests).
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -735,7 +750,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** GitHub Actions Java CI run #29 passed for commit [`ffdede1`](https://github.com/LeoBrcina/library-lending-system/commit/ffdede1d98b22a3321cbb5f6c2af3cf43dec7c82) on 2026-12-15, including the Build and run tests step. Step 24 disabled-account session enforcement is verified locally and awaits its own push and CI run.
+**Latest verified CI checkpoint:** GitHub Actions Java CI run #30 passed for commit [`de208e8`](https://github.com/LeoBrcina/library-lending-system/commit/de208e85ca070a4426f6a201e328bc8cc82878c0) on 2026-12-16, including the Build and run tests step. Step 25 read-only REST changes are locally verified and await their own push and CI run.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -855,13 +870,14 @@ Implemented:
 - Six MVC tests for mobile-menu markup and role-dependent destinations, plus manual browser verification of the responsive behavior.
 - Per-request `ActiveAccountSessionFilter`, dedicated `LibraryUserPrincipal` and an enabled-account repository check to invalidate the current session when its database account has been disabled or removed.
 - Six filter tests and three PostgreSQL-backed MockMvc session tests covering authenticated login, administrator deactivation, old-session rejection, fresh login denial and re-enablement. Manual two-browser-session verification passed.
+- Four public, versioned GET REST endpoints for Book Title search/details and nested Physical Copy listing/details, with dedicated response DTOs, pagination metadata and scoped `ProblemDetail` error handling.
+- Twenty-five `@WebMvcTest` cases across the three REST increments, plus manual JSON/error-response and existing-catalog checks.
 
 Planned:
 
 - Additional member, librarian and administrator workflows, including administrator role assignment.
-- REST API for the Book Title and Physical Copy aggregate.
-- DTOs, validation, pagination, sorting and ProblemDetail responses.
-- OpenAPI documentation.
+- REST create, update and delete operations for the Book Title and Physical Copy aggregate, using DTOs, validation, role checks and appropriate status/error responses.
+- OpenAPI documentation for read and write operations.
 - AI provider abstraction and deterministic test stub.
 - Initial Google Gemini integration.
 - AI-assisted purchase suggestion review.
@@ -917,7 +933,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified. M3 authentication, registration, catalog HTTP/service authorization, Thymeleaf Security dialect, distinct ADMIN-only user management, shared mobile navigation and disabled-account session enforcement implemented and locally verified. REST and AI remain. Final M2 deliverable review remains.
+**Milestone:** M2 core implementation verified. M3 security, registration, role-aware UI, ADMIN user management and disabled-account session enforcement are implemented and CI-verified. Step 25 read-only REST endpoints are locally verified; REST writes, OpenAPI and AI remain. Final M2 deliverable review remains.
 
 **Implemented and verified:**
 
@@ -949,8 +965,9 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - ADMIN-only account summaries, locked status updates, protection of administrator accounts and CSRF-protected management screens, with desktop/mobile presentations.
 - Shared role-aware mobile navigation across workspace pages; desktop sidebar unchanged and temporary catalog ADMIN shortcut removed.
 - Database-backed account-status checks for established sessions; disabled or removed users are redirected and their current session invalidated on the next request.
-- 332 passing automated tests in the developer's 2026-12-16 local Maven verification, including six filter tests and three session integration tests. A normal/private-browser manual security check passed.
-- GitHub Actions CI passed for the shared-mobile-navigation commit `ffdede1` (run #29); Step 24 awaits CI after push.
+- Four public read-only REST routes for Book Title search/details and nested Physical Copy list/details, using API DTOs and `ProblemDetail` errors.
+- 357 passing automated tests in the developer's 2026-12-16 local Maven verification, including 25 new REST MVC tests. Manual REST JSON/error checks and existing-catalog verification passed.
+- GitHub Actions CI passed for security commit `de208e8` (run #30); Step 25 REST changes await their own push and CI run.
 
 **Prepared and reviewed:**
 
@@ -974,7 +991,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 **Not yet implemented:**
 
 - Administrator role assignment, further role-specific workflows and optional proactive revocation of all open sessions at disable time.
-- REST API and OpenAPI.
+- REST create/update/delete operations and OpenAPI documentation.
 - Member dashboard and account management workflows.
 - Librarian checkout and return.
 - Loan renewal services.

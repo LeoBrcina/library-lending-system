@@ -35,6 +35,14 @@ public class WebSecurityConfig {
 
                 .requestMatchers(
                         HttpMethod.GET,
+                        "/api/v1/book-titles",
+                        "/api/v1/book-titles/{id}",
+                        "/api/v1/book-titles/{bookTitleId}/copies",
+                        "/api/v1/book-titles/{bookTitleId}/copies/{copyId}"
+                ).permitAll()
+
+                .requestMatchers(
+                        HttpMethod.GET,
                         "/catalog"
                 ).permitAll()
 
