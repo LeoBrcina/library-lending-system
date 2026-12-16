@@ -17,6 +17,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByEmailIgnoreCaseAndEnabledTrue(String email);
+
     @EntityGraph(attributePaths = "roles")
     Optional<AppUser> findWithRolesByEmailIgnoreCase(String email);
 

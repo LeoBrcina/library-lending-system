@@ -2,12 +2,13 @@ package hr.algebra.librarylendingsystem.security;
 
 import hr.algebra.librarylendingsystem.domain.AppUser;
 import hr.algebra.librarylendingsystem.repository.AppUserRepository;
-import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -46,15 +47,18 @@ public class LibraryUserDetailsService implements UserDetailsService {
             );
         }
 
-        String[] authorities = appUser.getRoles()
+        List<SimpleGrantedAuthority> authorities = appUser.getRoles()
                 .stream()
-                .map(role -> "ROLE_" + role.getName())
-                .toArray(String[]::new);
+                .map(role -> new SimpleGrantedAuthority(
+                        "ROLE_" + role.getName()
+                ))
+                .toList();
 
-        return User.withUsername(appUser.getEmail())
-                .password(appUser.getPasswordHash())
-                .authorities(authorities)
-                .disabled(!appUser.isEnabled())
-                .build();
+        return new LibraryUserPrincipal(
+                appUser.getEmail(),
+                appUser.getPasswordHash(),
+                appUser.isEnabled(),
+                authorities
+        );
     }
 }

@@ -19,11 +19,11 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-The repository includes automated tests covering domain validation, service operations, MVC workflows, authentication, method-level authorization, registration, concurrency and PostgreSQL persistence. The developer reported 323 passing tests in the latest local `./mvnw clean verify` run on 2026-12-15, including six shared-mobile-navigation MVC tests and ADMIN-only service/MVC authorization tests. The shared mobile menu was manually checked in the browser. GitHub Actions Java CI #28 passed for the committed ADMIN increment (`eafb557`); the newer navigation changes await their own post-push CI run.
+The repository includes automated tests covering domain validation, service operations, MVC workflows, authentication, method-level authorization, registration, concurrency and PostgreSQL persistence. The developer confirmed the full 332-test local `./mvnw clean verify` suite passing on 2026-12-16, including Step 24 session-filter tests and real authentication/session integration tests. A separate normal/private-browser check confirmed that disabling an account rejects its existing session on the next request, blocks new logins and permits a fresh login after re-enabling. GitHub Actions Java CI #29 passed for the preceding mobile-navigation commit (`ffdede1`); the Step 24 changes await commit and CI.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, REST endpoints, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Existing-session handling after account deactivation remains an open security checkpoint.
+Circulation services, further member/librarian workflows, role assignment, REST endpoints, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are now rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -93,8 +93,9 @@ Implemented:
 - Use Thymeleaf Spring Security dialect attributes (`sec:authorize` and `sec:authentication`) for role-aware catalog action buttons, shared navigation and account information.
 - Preserve title and copy lifecycle visibility conditions alongside role checks.
 - Restrict `/admin/**` endpoints and `AdminUserService` methods to ADMIN. Provide role-aware ADMIN navigation and CSRF-protected account actions.
+- On every request authenticated with a database-backed `LibraryUserPrincipal`, check that the account is still enabled. If disabled or missing, clear authentication, invalidate that HTTP session and redirect to `/login?error` before protected functionality executes.
 
-Administrator user listing and enable/disable operations are implemented. An administrator cannot disable their own account, and accounts with the ADMIN role cannot be enabled or disabled through this workflow. Disabling an account prevents future authentication but does not yet revoke an already-authenticated session. Role reassignment and other role-specific workflows remain planned. Hidden controls are not substitutes for HTTP and service authorization.
+Administrator user listing and enable/disable operations are implemented. An administrator cannot disable their own account, and accounts with the ADMIN role cannot be enabled or disabled through this workflow. Disabling an account blocks new logins and causes its existing database-authenticated sessions to be rejected and invalidated on their next HTTP request. This is per-request revocation, not immediate invalidation of every session at the moment of deactivation. Role reassignment and other role-specific workflows remain planned. Hidden controls are not substitutes for HTTP and service authorization.
 
 ### Member Features
 
@@ -141,7 +142,7 @@ Implemented:
 - Restrict account administration at both the HTTP filter chain and the service boundary. Use database row locking for account status updates.
 - Present a desktop account table and dedicated mobile account cards with account actions. Shared role-aware mobile navigation replaces the earlier ADMIN-only catalog shortcut.
 
-Planned: administrator role assignment, existing-session invalidation after disabling an account, and additional account administration features. Existing active sessions are not yet revoked automatically when a user is disabled.
+Planned: administrator role assignment and additional account administration features. The implemented filter revokes each database-authenticated session when it next sends a request; it does not proactively locate and invalidate all open sessions at disable time.
 
 ### AI-Assisted Purchase Suggestions
 
@@ -659,7 +660,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported 323 passing tests with `./mvnw clean verify` on 2026-12-15. These include domain validation, catalog and ADMIN service authorization, Thymeleaf, administrator and mobile-navigation MVC tests, registration, concurrency and PostgreSQL integration tests.
+The developer reported 332 passing tests with `./mvnw clean verify` on 2026-12-16. These include domain validation, catalog and ADMIN service authorization, Thymeleaf and mobile-navigation MVC tests, registration, concurrency, PostgreSQL integration and nine new disabled-account session tests (six filter tests and three authenticated-session integration tests).
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -734,7 +735,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** GitHub Actions Java CI run #28 passed for commit [`eafb557`](https://github.com/LeoBrcina/library-lending-system/commit/eafb557057a6e050a133ef97462b2b191a6a54f8) on 2026-12-15, including the Build and run tests step. The subsequent shared mobile navigation changes are verified locally but await push and CI verification.
+**Latest verified CI checkpoint:** GitHub Actions Java CI run #29 passed for commit [`ffdede1`](https://github.com/LeoBrcina/library-lending-system/commit/ffdede1d98b22a3321cbb5f6c2af3cf43dec7c82) on 2026-12-15, including the Build and run tests step. Step 24 disabled-account session enforcement is verified locally and awaits its own push and CI run.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -852,11 +853,12 @@ Implemented:
 - Service and MVC tests for anonymous, MEMBER, LIBRARIAN and ADMIN access, account-state rules and response behavior.
 - Shared mobile header navigation using native `<details>`/`<summary>`, role-restricted links, anonymous sign-in/registration and authenticated sign-out; the desktop sidebar remains unchanged.
 - Six MVC tests for mobile-menu markup and role-dependent destinations, plus manual browser verification of the responsive behavior.
+- Per-request `ActiveAccountSessionFilter`, dedicated `LibraryUserPrincipal` and an enabled-account repository check to invalidate the current session when its database account has been disabled or removed.
+- Six filter tests and three PostgreSQL-backed MockMvc session tests covering authenticated login, administrator deactivation, old-session rejection, fresh login denial and re-enablement. Manual two-browser-session verification passed.
 
 Planned:
 
 - Additional member, librarian and administrator workflows, including administrator role assignment.
-- Session invalidation or per-request account-status enforcement for accounts disabled while signed in.
 - REST API for the Book Title and Physical Copy aggregate.
 - DTOs, validation, pagination, sorting and ProblemDetail responses.
 - OpenAPI documentation.
@@ -915,7 +917,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified. M3 authentication, registration, catalog HTTP/service authorization, Thymeleaf Security dialect, distinct ADMIN-only user management and shared mobile navigation implemented and locally verified. Existing-session deactivation security, REST and AI remain. Final M2 deliverable review remains.
+**Milestone:** M2 core implementation verified. M3 authentication, registration, catalog HTTP/service authorization, Thymeleaf Security dialect, distinct ADMIN-only user management, shared mobile navigation and disabled-account session enforcement implemented and locally verified. REST and AI remain. Final M2 deliverable review remains.
 
 **Implemented and verified:**
 
@@ -946,8 +948,9 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Case-insensitive email uniqueness and duplicate-registration error handling.
 - ADMIN-only account summaries, locked status updates, protection of administrator accounts and CSRF-protected management screens, with desktop/mobile presentations.
 - Shared role-aware mobile navigation across workspace pages; desktop sidebar unchanged and temporary catalog ADMIN shortcut removed.
-- 323 passing automated tests in the developer's 2026-12-15 local Maven verification, including six new mobile-navigation MVC tests.
-- GitHub Actions CI passed for the committed ADMIN increment `eafb557` (run #28); the new mobile-navigation increment awaits CI after push.
+- Database-backed account-status checks for established sessions; disabled or removed users are redirected and their current session invalidated on the next request.
+- 332 passing automated tests in the developer's 2026-12-16 local Maven verification, including six filter tests and three session integration tests. A normal/private-browser manual security check passed.
+- GitHub Actions CI passed for the shared-mobile-navigation commit `ffdede1` (run #29); Step 24 awaits CI after push.
 
 **Prepared and reviewed:**
 
@@ -970,7 +973,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 **Not yet implemented:**
 
-- Administrator role assignment, session termination for disabled accounts and further role-specific workflows.
+- Administrator role assignment, further role-specific workflows and optional proactive revocation of all open sessions at disable time.
 - REST API and OpenAPI.
 - Member dashboard and account management workflows.
 - Librarian checkout and return.

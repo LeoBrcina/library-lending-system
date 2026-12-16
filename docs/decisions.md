@@ -2,7 +2,7 @@
 
 **Project:** P03 Library Lending System  
 **Course:** Rapid Development of Java Applications Using Programming Frameworks (2026/27)  
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 The professor's official assignment takes precedence over project decisions. An accepted decision does not necessarily mean that the corresponding feature has been implemented.
 
@@ -48,8 +48,9 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-059 | Coordinate Book Title lifecycle operations and Physical Copy creation by acquiring a pessimistic lock on the parent Book Title row before checking its state. | Implemented in Book Title deactivation and deletion and Physical Copy creation. A PostgreSQL concurrency test passed. Other circulation-related locking remains future work. |
 | D-060 | Enforce LIBRARIAN or ADMIN authorization directly on catalog service write methods using Spring Security `@PreAuthorize`; keep catalog read operations publicly callable. HTTP restrictions remain in place as an additional security boundary. | `@EnableMethodSecurity` enabled. All four Book Title and five Physical Copy management methods protected. Direct service authorization tests passed for anonymous, MEMBER, LIBRARIAN and ADMIN contexts. |
 | D-061 | Use the Thymeleaf Spring Security dialect to render catalog management controls based on roles and login state. Keep lifecycle/state checks in templates, and enforce real security through HTTP and service authorization rather than hidden buttons. | Implemented `sec:authorize` and `sec:authentication` in the catalog list, shared sidebar/header and Book Title Details page. Role-visibility MVC tests passed. `canManageCatalog` remains for workspace wording; it is no longer the security check for catalog action visibility. |
-| D-062 | Restrict user-account administration to ADMIN at both HTTP and service layers. Allow listing and enabling/disabling eligible accounts; preserve roles and history; lock status updates; prohibit changes to ADMIN accounts and self-disable. | Service DTOs exclude password hashes. `/admin/users` provides CSRF-protected actions with desktop/table and mobile/card presentation. Initial listing/status tests passed. Disabling blocks new logins but does not yet revoke an existing session; session handling remains an explicit follow-up. |
+| D-062 | Restrict user-account administration to ADMIN at both HTTP and service layers. Allow listing and enabling/disabling eligible accounts; preserve roles and history; lock status updates; prohibit changes to ADMIN accounts and self-disable. | Service DTOs exclude password hashes. `/admin/users` provides CSRF-protected actions with desktop/table and mobile/card presentation. Listing/status tests passed. Step 24 adds per-request revocation of disabled users' existing database-authenticated sessions. |
 | D-063 | Use a shared native HTML `<details>`/`<summary>` mobile menu in the workspace header. Keep the desktop sidebar unchanged, render only permitted role-based links and reuse the existing logout form with CSRF protection. | Implemented shared mobile menu with anonymous account links, MEMBER catalog access, LIBRARIAN/ADMIN staff placeholders and ADMIN-only User Management; the interim mobile catalog shortcut was removed. Mobile behavior manually checked; six MVC tests added. |
+| D-064 | Enforce disabled-account status on each request authenticated through `LibraryUserPrincipal`. Resolve the current account-enabled flag from PostgreSQL; if absent or disabled, invalidate that HTTP session, clear authentication and redirect to login before authorization. Avoid adding session infrastructure for this requirement. | Implemented through a Spring Security chain filter placed before authorization and a lightweight repository existence check. Revocation occurs on the next request, not immediately across all sessions. Six filter tests, three real-login session integration tests, the full 332-test suite and a two-browser-session manual check passed. |
 
 ## 4. Persistence and integrity
 
@@ -134,11 +135,11 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 | Requirement | Current position |
 |---|---|
-| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user listing/status management implemented. Session invalidation after disabling an account and further member/admin workflows remain. |
+| Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user management implemented. Disabled database-authenticated sessions are invalidated on their next request; further member/admin workflows remain. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Planned for LO5. |
 | AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
 | AI provider abstraction and deterministic stub tests | Planned. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 317 passing tests locally on 2026-12-15. Testcontainers, required slice tests and JaCoCo coverage work pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer reported 332 passing tests locally on 2026-12-16. Testcontainers, required slice tests and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -370,10 +371,20 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Added `mobile-navigation.css`, imported by the shared stylesheet, and removed the temporary ADMIN catalog shortcut and its styling. No backend authorization, database model or account state rule changed.
 - Added six MVC tests for shared markup and role visibility. The developer reported satisfactory manual browser behavior and 323 tests passing after the full Maven verification. This increment awaits its own push/CI run.
 
+### Disabled-account session enforcement — 2026-12-16
+
+- Introduced `LibraryUserPrincipal` returned by `LibraryUserDetailsService`. This distinguishes actual database-authenticated library sessions from synthetic test principals used by existing MVC tests.
+- Added an enabled-account lookup to `AppUserRepository` and an `ActiveAccountSessionFilter` to the Spring Security chain before authorization. Each request from a database-backed principal checks account state. A missing or disabled account causes `SecurityContextLogoutHandler` to clear authentication and invalidate the current HTTP session, followed by `/login?error`.
+- The repository check is performed on each authenticated library request. The design prioritizes immediate enforcement on the next request without proactively managing every live session. It adds a database query per authenticated request; that performance trade-off can be revisited if justified. Existing HTTP role restrictions, CSRF rules and ADMIN-account safeguards were preserved.
+- Six unit tests cover active, disabled and removed accounts, anonymous/synthetic test principals and context-path redirects. Three PostgreSQL-backed MockMvc tests verify a real login, administrator disable action, reuse of the original session, login rejection and re-enablement.
+- During implementation, a repository interface was accidentally pasted into the new principal file and one test declared a `UserDetails` result as `User`; both compilation problems were corrected without changing the intended security policy. The developer reported 329 passing tests after the filter increment and 332 after the integration tests.
+- The developer manually verified the same behavior in separate normal and Private Brave sessions after identifying that two regular windows share cookies. Disabling a librarian blocked their active session and fresh login; re-enabling restored login. No CI result for the not-yet-committed Step 24 changes is claimed.
+- The preceding shared-mobile-navigation commit `ffdede1` passed GitHub Actions run #29. No database migration or production deployment was introduced in Step 24.
+
 ### Next development work
 
 - Extend role-based security to future member, circulation and administrator-specific workflows as they are implemented.
-- Address existing authenticated sessions after account deactivation before considering disable fully secured.
+- Review security changes when introducing additional authentication mechanisms; the new session filter covers database-backed library principals and revokes their access on the next request.
 - Implement circulation services incrementally, beginning with checkout and return rules.
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.

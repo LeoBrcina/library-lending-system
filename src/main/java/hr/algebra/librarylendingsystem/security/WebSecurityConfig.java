@@ -1,5 +1,7 @@
 package hr.algebra.librarylendingsystem.security;
 
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -7,6 +9,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -15,7 +18,8 @@ public class WebSecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
+            HttpSecurity http,
+            ObjectProvider<AppUserRepository> appUserRepository
     ) throws Exception {
 
         http.authorizeHttpRequests(authorize -> authorize
@@ -61,6 +65,11 @@ public class WebSecurityConfig {
                 .invalidateHttpSession(true)
                 .clearAuthentication(true)
                 .permitAll()
+        );
+
+        http.addFilterBefore(
+                new ActiveAccountSessionFilter(appUserRepository),
+                AuthorizationFilter.class
         );
 
         return http.build();

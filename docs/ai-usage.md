@@ -3,7 +3,7 @@
 **Project:** P03 Library Lending System  
 **Course:** Rapid Development of Java Applications Using Programming Frameworks (2026/27)  
 **Started:** 2026-10-29  
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 ## M1 — Planning and project setup
 
@@ -438,7 +438,7 @@
 
 - **Date:** 2026-12-15.
 - **Task:** Diagnose rejected logins after local development-account password resets and document the verified security milestone.
-- **AI assistance:** Inspected the authentication provider, `LibraryUserDetailsService`, BCrypt configuration, login form and normal/demo datasource properties. Guided verification of the database connection, enabled accounts and password-hash matching. Proposed targeted local password resets without deleting account records.
+- **AI assistance:** Inspected the authentication provider, `e`, BCrypt configuration, login form and normal/demo datasource properties. Guided verification of the database connection, enabled accounts and password-hash matching. Proposed targeted local password resets without deleting account records.
 - **Developer work:** Tested the login flows and identified the active `demo` Spring profile as the source of the database mismatch. After switching to the normal development environment, the developer reported successful MEMBER, LIBRARIAN and ADMIN login and authorization checks. Local account passwords were reset in PostgreSQL; secret values were not supplied to the AI or stored in documentation.
 - **Findings:** Disabling the optional `library.demo-data.enabled` provisioning flag does not disable the `demo` Spring profile. The profile uses `library_lending_demo`, while development accounts such as `member@library.test` live in the normal `library_lending` database. Development provisioning creates only missing accounts and does not reset existing passwords.
 - **Documentation:** Updated the README's current security status and test count, added a decision-register checkpoint and recorded AI contributions, developer verification and the authentication troubleshooting outcome. GitHub CI for the new service authorization changes must be verified after committing.
@@ -496,6 +496,26 @@
 - **Verification:** Developer reported 323 tests passing with `./mvnw clean verify` after Step 23. Six new MVC tests cover role-specific rendered links and the shared header; viewport interaction was checked manually, not through MockMvc. GitHub Actions verification for this new increment is pending until push.
 - **Files:** `templates/fragments/workspace-header.html`, `static/css/mobile-navigation.css`, `static/css/library.css`, `templates/catalog/list.html`, `static/css/admin-users.css`, `MobileNavigationTests.java`.
 - **Remaining limitations:** Existing sessions are not revoked automatically when a user account is disabled. Member dashboard and circulation links cannot yet be activated because their workflows are not implemented.
+
+## M3 preparation — Disabled-account session enforcement
+
+### AI-044 — Reject disabled accounts on the next authenticated request
+
+- **Date:** 2026-12-16.
+- **Task:** Prevent an account disabled by ADMIN from continuing to use a previously authenticated server-side session.
+- **AI assistance:** Inspected the committed `WebSecurityConfig`, `LibraryUserDetailsService`, account repository and ADMIN status service. Proposed a dedicated database-authenticated `LibraryUserPrincipal`, an enabled-account existence check and a Spring Security filter that performs logout and session invalidation before authorization. Provided full code and six focused filter tests.
+- **Developer work:** Applied the implementation, corrected a source-file paste error and a Spring Security `UserDetails` variable type mismatch, then reported 329 passing tests.
+- **Decision:** Preserve existing authentication, CSRF, role checks and ADMIN-account protections. Check active database-backed user status on each authenticated request rather than building a session registry. Actual sessions are invalidated on their next request, not proactively at disable time.
+- **Files:** `AppUserRepository.java`, new `LibraryUserPrincipal.java`, `LibraryUserDetailsService.java`, new `ActiveAccountSessionFilter.java`, `WebSecurityConfig.java`, new `ActiveAccountSessionFilterTests.java`.
+
+### AI-045 — Verify login–disable–reuse-session lifecycle
+
+- **Date:** 2026-12-16.
+- **Task:** Prove that the new filter behaves correctly in a real Spring Security login session backed by PostgreSQL rather than only in a standalone unit test.
+- **AI assistance:** Reviewed the committed `AppUser`/`Role` entities, authentication provider, MVC security tests and PostgreSQL test patterns. Prepared three integration tests using BCrypt, MockMvc login, an ADMIN disable request, reuse of the original authenticated HTTP session, fresh login rejection and re-enablement.
+- **Developer work:** Added `DisabledAccountSessionIntegrationTests.java`, reported all 332 full-suite tests passing and manually verified the result using separate normal and Private Brave browser sessions. Initial manual confusion arose because two ordinary Brave windows shared the same `JSESSIONID`; isolated sessions resolved it.
+- **Verification boundary:** Integration tests and manual browser checks confirm current-session rejection on the next request and re-enabled fresh login. They do not prove immediate invalidation of every idle session at the moment of disable. CI verification of Step 24 is pending its own push.
+- **Files:** `DisabledAccountSessionIntegrationTests.java`.
 
 ## Verification summary
 
@@ -687,6 +707,17 @@
 | Automated tests | Six new MVC tests; developer reported 323 passing in the full `./mvnw clean verify` run. |
 | CI | Previous ADMIN increment `eafb557` passed GitHub Actions run #28; Step 23 awaits push and CI. |
 
+### Disabled-account session enforcement — 2026-12-16
+
+| Area | Verified result |
+|---|---|
+| Filter unit tests | Six new tests passed; developer reported 329 tests in the full suite after Step 24.1. |
+| Real authenticated sessions | Three new PostgreSQL-backed MockMvc tests passed: existing-session rejection after disable, public-catalog rejection and fresh login denial/re-enablement. |
+| Manual browser check | Normal Brave and Private Brave maintained separate sessions; librarian was rejected after ADMIN disable, and a fresh login worked after enable. |
+| Full Maven verification | Developer reported 332 passing tests with `./mvnw clean verify`. |
+| CI | Previous mobile-navigation commit `ffdede1` passed GitHub Actions run #29. Step 24 awaits push and CI. |
+| Scope | Revocation on the affected user's next request, not proactive invalidation of all idle sessions. |
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -697,10 +728,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, administrator role assignment, additional member/librarian workflows, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. ADMIN-only account listing, eligible status changes and shared mobile navigation are implemented; existing-session handling after deactivation remains open.
+Circulation services, administrator role assignment, additional member/librarian workflows, REST API, Gemini integration, scheduling, internationalization and deployment remain pending. ADMIN-only account listing, eligible status changes, shared mobile navigation and per-request session invalidation after account disable are implemented and locally verified.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation is implemented and manually checked. The next security checkpoint is existing-session authorization following account disable, which must be addressed before treating account deactivation as fully secured. REST and AI integration, circulation services and outstanding M2 deliverable checks remain separately tracked.
+Shared mobile navigation and disabled-account session enforcement are implemented and locally checked. The filter rejects existing database-authenticated sessions on their next request; proactive termination of every idle session is not claimed. Next M3 steps focus on the REST API, OpenAPI and AI integration; circulation services and outstanding M2 deliverable checks remain separately tracked.
