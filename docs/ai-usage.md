@@ -595,6 +595,25 @@
 - **Developer work and verification:** Confirmed all full-suite tests passing (expected 460 total). Manually verified Copy 5183: DAMAGED to MAINTENANCE, 409 on release while damaged, GOOD while still in MAINTENANCE, 200 release to AVAILABLE, 200 withdrawal to WITHDRAWN, 204 deletion and 404 afterward. The remaining copy list was empty. These checks verified the HTTP lifecycle, not active-loan or reservation conflict cases with real data.
 - **Files:** `BookCopyApiController.java`, `WebSecurityConfig.java`, `BookCopyApiLifecycleControllerTests.java`.
 
+## M3 preparation — OpenAPI and Swagger UI
+
+### AI-055 — Springdoc integration and baseline OpenAPI verification
+
+- **Date:** 2026-12-17.
+- **Task:** Expose generated OpenAPI JSON and Swagger UI for the verified REST API without changing business behavior.
+- **AI assistance:** Inspected the committed Maven configuration, Spring Security filter chain and REST controllers. Selected Springdoc OpenAPI 3.3.0 for Spring Boot 4.1.2; proposed the dependency, API-only scan filters, public documentation GET security matchers and four integration tests for routes, Swagger assets and unchanged anonymous write restrictions.
+- **Developer work and verification:** Applied changes, reviewed Swagger UI and the generated OpenAPI JSON showing seven paths and 13 operations, and reported all 464 tests passing locally. The first generated schema had generic tags, default API metadata and some incorrect inferred success statuses; those were reserved for Step 27.2.
+- **Files:** `pom.xml`, `application.properties`, `WebSecurityConfig.java`, `OpenApiIntegrationTests.java`.
+
+### AI-056 — Accurate OpenAPI contracts, schemas and session/CSRF documentation
+
+- **Date:** 2026-12-17.
+- **Task:** Document the existing 13 REST operations precisely, without inventing JWT authentication or changing request handling.
+- **AI assistance:** Reviewed the generated specification, controller return codes, request/response records and existing Bean Validation/service constraints. Proposed `OpenApiConfig` and OpenAPI annotations for API title/version, tags, operation IDs, parameters, real HTTP statuses, DTO examples, copy condition/status values and `JSESSIONID`/`X-CSRF-TOKEN` requirements. Extended the OpenAPI integration suite from four tests to nine.
+- **Developer work and verification:** Applied the documentation changes, reported an authenticated CSRF-protected Physical Copy POST working in Swagger UI and confirmed the full `./mvnw clean verify` suite passing with 469 tests. The AI did not run the developer's local Maven suite independently.
+- **Files:** `OpenApiConfig.java`, `BookTitleCreateRequest.java`, `BookCopyCreateRequest.java`, `BookCopyResponse.java`, `BookTitleApiController.java`, `BookCopyApiController.java`, `OpenApiIntegrationTests.java`.
+- **Limitations:** Swagger UI continues to rely on existing form login/session and CSRF. Anonymous writes redirect to `/login` rather than returning an API-specific 401. Step 27 CI remains pending until commit and push.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -817,8 +836,20 @@
 | Automated tests | 103 new MVC tests (9 + 13 + 18 + 15 + 19 + 29). Developer reported full `./mvnw clean verify` success; expected total 460. |
 | Manual title checks | Created, updated, deactivated and deleted disposable Book Titles; verified persistence and 404 after deletion. |
 | Manual copy checks | Created and edited Copy 5183; verified maintenance conflict, repair/release, withdrawal, deletion and GET/list after deletion. |
-| CI | Previous Step 25 read-only REST commit `ffce648` passed run #31. Step 26 awaits push and CI. |
-| Limitations | No new loan/reservation workflow was exercised manually. REST uses session login and CSRF; OpenAPI and API-specific 401 behavior remain pending. |
+| CI | Step 26 committed as `a41ea89` and passed GitHub Actions Java CI #32. |
+| Limitations | No new loan/reservation workflow was exercised manually. REST uses session login and CSRF; API-specific 401 behavior remains pending. |
+
+### OpenAPI and Swagger UI — 2026-12-17
+
+| Area | Verified result |
+|---|---|
+| Generated specification | OpenAPI 3.1; seven `/api/v1` paths and 13 operations, excluding Thymeleaf and administration routes. |
+| Swagger UI | Loaded in the developer's browser; public documentation and generated configuration endpoints verified. |
+| Contract quality | API title/version, controller tags, accurate success/error responses, parameters, schema descriptions and allowed condition/status values documented. |
+| Security documentation | `JSESSIONID` session cookie, `X-CSRF-TOKEN` header, LIBRARIAN/ADMIN write requirements and existing 302/403 behavior; no JWT claim. |
+| Automated tests | Nine OpenAPI integration tests in the final suite (four from Step 27.1 and five more from Step 27.2); developer confirmed 469 passing locally. |
+| Manual interaction | Developer used authenticated Swagger UI with a real CSRF token to create a disposable Physical Copy through POST successfully. |
+| CI | Previous Step 26 commit `a41ea89` passed run #32. Step 27 awaits its own push and CI. |
 
 ## Remaining work
 
@@ -830,10 +861,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
 
-Circulation services, administrator role assignment, additional member/librarian workflows, OpenAPI, Gemini integration, scheduling, internationalization and deployment remain pending. The read-and-write Book Title/Physical Copy REST API and prior security foundation are implemented and checked locally; Step 26 awaits its own CI run.
+Circulation services, administrator role assignment, additional member/librarian workflows, Gemini integration, scheduling, internationalization and deployment remain pending. The read-and-write Book Title/Physical Copy REST API has passed Step 26 CI #32. OpenAPI/Swagger UI is locally verified with 469 tests; Step 27 awaits its own CI run.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. The session filter rejects disabled users on their next request; proactive termination of every idle session is not claimed. Step 25 added four public REST GET routes and Step 26 added nine protected write routes. OpenAPI and AI integration are the next M3 tasks; circulation services and outstanding M2 deliverable checks remain separately tracked.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. The session filter rejects disabled users on their next request; proactive termination of every idle session is not claimed. Step 25 added four public REST GET routes and Step 26 added nine protected write routes. Step 27 documents all 13 REST operations through OpenAPI and Swagger UI; AI integration is a subsequent M3 task; circulation services and outstanding M2 deliverable checks remain separately tracked.

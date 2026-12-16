@@ -19,11 +19,11 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-The developer confirmed the local `./mvnw clean verify` suite passing after Step 26 (expected total: 460 tests). Step 25 contributed 25 read-only REST MVC tests; Step 26 added 103 REST write MVC tests (9 Book Title create, 13 title update, 18 title lifecycle, 15 copy create, 19 copy update and 29 copy lifecycle). The developer manually verified JSON creation, updates, state transitions, deletion and error responses. GitHub Actions Java CI #31 passed for the Step 25 read-only REST commit (`ffce648`); Step 26 changes await commit and CI.
+The developer reported 469 passing tests in the local `./mvnw clean verify` suite after Step 27. Step 25 contributed 25 read-only REST MVC tests; Step 26 added 103 REST write MVC tests; Step 27 added nine OpenAPI integration tests (four initial tests plus five documentation checks). The developer verified Swagger UI, generated documentation for all 13 operations and an authenticated, CSRF-protected copy creation through Swagger UI. Step 26 was committed as `a41ea89` and passed GitHub Actions Java CI #32; Step 27 awaits commit and CI.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, OpenAPI documentation, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
+Circulation services, further member/librarian workflows, role assignment, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -40,6 +40,7 @@ Circulation services, further member/librarian workflows, role assignment, OpenA
 | Security | Spring Security 7, form login, BCrypt, CSRF, HTTP authorization and `@PreAuthorize` method security |
 | Build tool | Maven Wrapper 3.10.0 |
 | Testing | JUnit 6 and Spring Boot testing |
+| API documentation | Springdoc OpenAPI 3.3.0, OpenAPI 3.1 and Swagger UI |
 | Continuous integration | GitHub Actions |
 | Local development | Docker Compose, IntelliJ IDEA |
 | AI provider | Google Gemini API (selected, not integrated) |
@@ -124,7 +125,9 @@ The following write endpoints require an authenticated LIBRARIAN or ADMIN and a 
 
 Search parameters are `searchText`, `categoryId`, `active`, `page`, `size`, `sortBy` and `ascending`. The service enforces a page size from 1 through 100 and an allowlist of sort fields. The list response uses stable pagination metadata (`content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`); copy lists are JSON arrays.
 
-API-specific exception handling returns `application/problem+json` for invalid input (400), missing Book Titles or Physical Copies (404) and conflicts (409), including duplicate inventory codes and prohibited lifecycle transitions. Non-positive numeric identifiers are treated as not found by the services; malformed nonnumeric identifiers produce 400. JSON request DTOs use Bean Validation; cross-field and lifecycle rules remain in the service layer. REST write requests use the existing form-login session and CSRF mechanism (no bearer-token authentication is implemented). Anonymous write attempts currently redirect to `/login`; this is not yet a fully API-native 401 response. OpenAPI documentation is pending.
+API-specific exception handling returns `application/problem+json` for invalid input (400), missing Book Titles or Physical Copies (404) and conflicts (409), including duplicate inventory codes and prohibited lifecycle transitions. Non-positive numeric identifiers are treated as not found by the services; malformed nonnumeric identifiers produce 400. JSON request DTOs use Bean Validation; cross-field and lifecycle rules remain in the service layer. REST write requests use the existing form-login session and CSRF mechanism (no bearer-token authentication is implemented). Anonymous write attempts currently redirect to `/login`; this is not yet a fully API-native 401 response.
+
+**OpenAPI and Swagger UI (Step 27):** Springdoc OpenAPI 3.3.0 generates OpenAPI 3.1 documentation for the 13 REST operations on seven paths, excluding Thymeleaf and administration routes. The Swagger UI is available at `/swagger-ui.html`; JSON at `/v3/api-docs` and YAML at `/v3/api-docs.yaml`. Documentation is publicly readable. The specification provides API identity/version 1.0.0, Book Titles and Physical Copies groups, request schema descriptions, allowed conditions/statuses, accurate success and error codes and a session-cookie security scheme. Protected operations document the `X-CSRF-TOKEN` header, LIBRARIAN/ADMIN authorization and the existing login redirect behavior. The API uses `JSESSIONID`, not JWT; Swagger UI does not bypass login, roles or CSRF. The developer verified an authenticated POST for Physical Copy creation from Swagger UI.
 
 ### Member Features
 
@@ -689,7 +692,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer confirmed the full `./mvnw clean verify` suite passing after the Step 26 REST write increment (expected total: 460 tests, including 25 Step 25 read-only REST MVC tests and 103 Step 26 write MVC tests). The full suite also covers existing service, security, PostgreSQL persistence, Thymeleaf MVC and disabled-account session behavior.
+The developer confirmed the full `./mvnw clean verify` suite passing after Step 27 with 469 tests, including nine OpenAPI integration tests (four from Step 27.1 and five added in Step 27.2). The suite also covers 25 read-only REST MVC tests, 103 REST write MVC tests, existing service/security logic, PostgreSQL persistence, Thymeleaf MVC and disabled-account session behavior.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -764,7 +767,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** GitHub Actions Java CI run #31 passed for commit [`ffce648`](https://github.com/LeoBrcina/library-lending-system/commit/ffce648645b160bdb7505af3a118e31e1b6b40b9) on 2026-12-16, including the Build and run tests step. Step 26 REST write changes are verified locally and await their own push and CI run.
+**Latest verified CI checkpoint:** [GitHub Actions Java CI #32](https://github.com/LeoBrcina/library-lending-system/actions/runs/49886332478) passed for Step 26 commit [`a41ea89`](https://github.com/LeoBrcina/library-lending-system/commit/a41ea893c70e9e337db6c700b6a275d0043994e8) on 2026-12-16. Step 27 OpenAPI changes have passed local verification (469 tests) and await commit and GitHub Actions.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -888,11 +891,12 @@ Implemented:
 - Twenty-five `@WebMvcTest` cases across the three read-only REST increments, plus manual JSON/error-response and existing-catalog checks.
 - Nine role-restricted, CSRF-protected REST write endpoints for Book Title and Physical Copy creation, updates, deactivation, maintenance release, withdrawal and deletion.
 - 103 new Step 26 write-endpoint MVC tests, plus developer manual checks of successful writes, state-conflict responses and persisted results.
+- Springdoc OpenAPI 3.3.0 integration with public Swagger UI and generated OpenAPI 3.1 JSON/YAML restricted to `/api/v1/**`.
+- Detailed documentation of all 13 API operations, response statuses, validation, roles, session cookies and CSRF; nine OpenAPI integration tests and a successful authenticated Swagger UI copy-creation check.
 
 Planned:
 
 - Additional member, librarian and administrator workflows, including administrator role assignment.
-- OpenAPI documentation for read and write operations.
 - AI provider abstraction and deterministic test stub.
 - Initial Google Gemini integration.
 - AI-assisted purchase suggestion review.
@@ -948,7 +952,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified. M3 security, registration, role-aware UI, ADMIN user management and disabled-account session enforcement are implemented and CI-verified. Step 25 read-only REST is CI-verified, and Step 26 REST writes are locally verified; OpenAPI and AI remain. Final M2 deliverable review remains.
+**Milestone:** M2 core implementation verified. M3 security, registration, role-aware UI, ADMIN user management and disabled-account session enforcement are implemented. Steps 25 and 26 REST endpoints are CI-verified; Step 27 OpenAPI is locally verified (469 tests), pending its own commit and CI. AI integration remains. Final M2 deliverable review remains.
 
 **Implemented and verified:**
 
@@ -982,8 +986,9 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Database-backed account-status checks for established sessions; disabled or removed users are redirected and their current session invalidated on the next request.
 - Four public read-only REST routes for Book Title search/details and nested Physical Copy list/details, using API DTOs and `ProblemDetail` errors.
 - Nine authenticated, CSRF-protected REST write routes for Book Title and Physical Copy metadata and lifecycle operations, reusing existing business services.
-- The developer confirmed the local full Maven suite passed after Step 26 (expected 460 tests, including 103 new REST write MVC tests). Manual HTTP checks covered create, update, conflict, maintenance release, withdrawal and permanent deletion, including persistence verification.
-- GitHub Actions CI passed for Step 25 commit `ffce648` (run #31); Step 26 awaits its own CI result after push.
+- Springdoc OpenAPI 3.3.0 and Swagger UI document the 13 operations on seven `/api/v1` paths, using precise statuses, input schema constraints and session/CSRF requirements.
+- The developer confirmed 469 passing local tests after Step 27, including nine OpenAPI integration tests. Manual verification covered Swagger UI, generated specification and an authenticated CSRF-protected copy-creation request; previous REST lifecycle checks remain valid.
+- GitHub Actions CI passed for Step 26 commit `a41ea89` (run #32); Step 27 is locally verified and awaits CI after push.
 
 **Prepared and reviewed:**
 
@@ -1007,7 +1012,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 **Not yet implemented:**
 
 - Administrator role assignment, further role-specific workflows and optional proactive revocation of all open sessions at disable time.
-- OpenAPI documentation and any subsequent API authentication-response refinements.
+- API-native unauthenticated-response handling (currently login redirects), if required in a future security refinement.
 - Member dashboard and account management workflows.
 - Librarian checkout and return.
 - Loan renewal services.

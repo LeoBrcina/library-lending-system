@@ -5,9 +5,21 @@ import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyCreateRequest;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +34,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.URI;
 import java.util.List;
 
+@Tag(
+        name = "Physical Copies",
+        description = "Public inventory reads and staff-managed copy lifecycle"
+)
 @RestController
 @RequestMapping("/api/v1/book-titles/{bookTitleId}/copies")
 public class BookCopyApiController {
@@ -34,8 +50,47 @@ public class BookCopyApiController {
         this.bookCopyService = bookCopyService;
     }
 
+    @Operation(
+            operationId = "listBookCopies",
+            summary = "List Physical Copies",
+            description = """
+                    Public list of all Physical Copies belonging to the
+                    specified Book Title, sorted by inventory code.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Physical Copies belonging to the Book Title",
+                    content = @Content(
+                            mediaType = "application/json",
+                            array = @ArraySchema(
+                                    schema = @Schema(
+                                            implementation = BookCopyResponse.class
+                                    )
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Malformed Book Title identifier",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Book Title not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            )
+    })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public List<BookCopyResponse> findAll(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId
     ) {
         return bookCopyService.findByBookTitleId(bookTitleId)
@@ -44,12 +99,53 @@ public class BookCopyApiController {
                 .toList();
     }
 
+    @Operation(
+            operationId = "getBookCopy",
+            summary = "Get Physical Copy details",
+            description = """
+                    Public retrieval of a Physical Copy.
+
+                    The copy must belong to the requested parent
+                    Book Title. A different parent produces HTTP 404.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Physical Copy details",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = BookCopyResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Malformed identifier",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Book Title or Physical Copy not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            )
+    })
     @GetMapping(
             value = "/{copyId}",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public BookCopyResponse findById(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId,
+
+            @Parameter(description = "Physical Copy identifier", example = "21")
             @PathVariable Long copyId
     ) {
         return BookCopyResponse.from(
@@ -57,11 +153,81 @@ public class BookCopyApiController {
         );
     }
 
+    @Operation(
+            operationId = "createBookCopy",
+            summary = "Create a Physical Copy",
+            description = """
+                    Adds a new Physical Copy to an active Book Title.
+
+                    Inventory codes must be unique.
+
+                    NEW, GOOD and FAIR copies initially become AVAILABLE.
+                    POOR and DAMAGED copies initially enter MAINTENANCE.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    """,
+            security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(
+                    name = "X-CSRF-TOKEN",
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = "CSRF token from the authenticated session"
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Physical Copy created",
+                    headers = @Header(
+                            name = "Location",
+                            description = "URI of the newly created Physical Copy"
+                    ),
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = BookCopyResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid copy data or inactive parent Book Title",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Book Title not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Inventory code already exists",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "302",
+                    description = "Unauthenticated request redirected to login"
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Insufficient role or invalid/missing CSRF token"
+            )
+    })
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<BookCopyResponse> create(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId,
             @Valid @RequestBody BookCopyCreateRequest request
     ) {
@@ -82,14 +248,85 @@ public class BookCopyApiController {
                 .body(BookCopyResponse.from(created));
     }
 
+    @Operation(
+            operationId = "updateBookCopy",
+            summary = "Update Physical Copy metadata",
+            description = """
+                    Updates an AVAILABLE or MAINTENANCE Physical Copy.
+
+                    Copies on loan, on hold or withdrawn cannot be edited.
+                    Active loans and reservation allocations also block updates.
+
+                    Changing condition to POOR or DAMAGED moves the copy
+                    into MAINTENANCE. Changing the condition back to
+                    GOOD does not automatically release it.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    """,
+            security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(
+                    name = "X-CSRF-TOKEN",
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = "CSRF token from the authenticated session"
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Updated Physical Copy details",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = BookCopyResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid data or copy state prevents editing",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Parent Book Title or Physical Copy not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Inventory code already exists",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "302",
+                    description = "Unauthenticated request redirected to login"
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Insufficient role or invalid/missing CSRF token"
+            )
+    })
     @PutMapping(
             value = "/{copyId}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public BookCopyResponse update(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId,
+
+            @Parameter(description = "Physical Copy identifier", example = "21")
             @PathVariable Long copyId,
+
             @Valid @RequestBody BookCopyCreateRequest request
     ) {
         BookCopyDetails updated = bookCopyService.update(
@@ -101,12 +338,79 @@ public class BookCopyApiController {
         return BookCopyResponse.from(updated);
     }
 
+    @Operation(
+            operationId = "releaseBookCopy",
+            summary = "Release a copy from maintenance",
+            description = """
+                    Returns a repaired MAINTENANCE copy to AVAILABLE.
+
+                    The copy must be in NEW, GOOD or FAIR condition.
+                    Release is blocked for inactive parent titles,
+                    active loans, allocations or waiting reservations.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    """,
+            security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(
+                    name = "X-CSRF-TOKEN",
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = "CSRF token from the authenticated session"
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Copy released and now available",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = BookCopyResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Malformed identifier",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Parent Book Title or Physical Copy not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Maintenance release is not permitted",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "302",
+                    description = "Unauthenticated request redirected to login"
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Insufficient role or invalid/missing CSRF token"
+            )
+    })
     @PostMapping(
             value = "/{copyId}/release",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public BookCopyResponse releaseFromMaintenance(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId,
+
+            @Parameter(description = "Physical Copy identifier", example = "21")
             @PathVariable Long copyId
     ) {
         try {
@@ -125,12 +429,81 @@ public class BookCopyApiController {
         }
     }
 
+    @Operation(
+            operationId = "withdrawBookCopy",
+            summary = "Withdraw a Physical Copy",
+            description = """
+                    Marks a copy WITHDRAWN and removes it from circulation.
+
+                    Withdrawal is blocked if active loans, active
+                    reservation allocations or protected circulation
+                    statuses are present.
+
+                    An already withdrawn copy remains WITHDRAWN.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    """,
+            security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(
+                    name = "X-CSRF-TOKEN",
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = "CSRF token from the authenticated session"
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Withdrawn Physical Copy details",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = BookCopyResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Malformed identifier",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Parent Book Title or Physical Copy not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Active circulation prevents withdrawal",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "302",
+                    description = "Unauthenticated request redirected to login"
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Insufficient role or invalid/missing CSRF token"
+            )
+    })
     @PostMapping(
             value = "/{copyId}/withdraw",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public BookCopyResponse withdraw(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId,
+
+            @Parameter(description = "Physical Copy identifier", example = "21")
             @PathVariable Long copyId
     ) {
         try {
@@ -149,9 +522,72 @@ public class BookCopyApiController {
         }
     }
 
+    @Operation(
+            operationId = "deleteBookCopy",
+            summary = "Permanently delete a Physical Copy",
+            description = """
+                    Permanently deletes an eligible Physical Copy.
+
+                    A copy cannot be deleted while on loan or on hold,
+                    or when it has loan or reservation history.
+
+                    Withdraw the copy instead when history must remain.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    """,
+            security = @SecurityRequirement(name = "sessionCookie"),
+            parameters = @Parameter(
+                    name = "X-CSRF-TOKEN",
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = "CSRF token from the authenticated session"
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Physical Copy permanently deleted",
+                    content = @Content
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Malformed identifier",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Parent Book Title or Physical Copy not found",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Circulation status or historical records prevent deletion",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "302",
+                    description = "Unauthenticated request redirected to login"
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Insufficient role or invalid/missing CSRF token"
+            )
+    })
     @DeleteMapping("/{copyId}")
     public ResponseEntity<Void> delete(
+            @Parameter(description = "Parent Book Title identifier", example = "10")
             @PathVariable Long bookTitleId,
+
+            @Parameter(description = "Physical Copy identifier", example = "21")
             @PathVariable Long copyId
     ) {
         try {

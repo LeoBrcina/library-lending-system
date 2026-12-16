@@ -35,6 +35,15 @@ public class WebSecurityConfig {
 
                 .requestMatchers(
                         HttpMethod.GET,
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**",
+                        "/v3/api-docs.yaml"
+                ).permitAll()
+
+                .requestMatchers(
+                        HttpMethod.GET,
                         "/api/v1/book-titles",
                         "/api/v1/book-titles/{id}",
                         "/api/v1/book-titles/{bookTitleId}/copies",
