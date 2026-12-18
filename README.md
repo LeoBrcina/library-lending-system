@@ -19,7 +19,7 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-The developer reported 469 passing tests in the local `./mvnw clean verify` suite after Step 27. Step 25 contributed 25 read-only REST MVC tests; Step 26 added 103 REST write MVC tests; Step 27 added nine OpenAPI integration tests (four initial tests plus five documentation checks). The developer verified Swagger UI, generated documentation for all 13 operations and an authenticated, CSRF-protected copy creation through Swagger UI. Step 26 was committed as `a41ea89` and passed GitHub Actions Java CI #32; Step 27 awaits commit and CI.
+The developer reported passing focused tests and the full `./mvnw clean verify` suite after Step 28.1a (expected total: 487 tests). Step 28.1a added 12 mocked service unit tests and six PostgreSQL-backed service/method-security integration tests. The new transactional submission service validates member input, resolves the authenticated and enabled database account, and persists the suggestion as PENDING; no UI, API endpoint or AI provider is connected yet. Step 27 OpenAPI was committed as `3769b33` and passed GitHub Actions Java CI #33. Step 28.1a awaits commit and CI.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
@@ -141,7 +141,7 @@ Planned:
 - Submit book purchase suggestions.
 - View purchase suggestion history and review decisions.
 
-The database mappings and repositories supporting users, loans, reservations, fines and purchase suggestions have been implemented. Member-facing application services and interfaces remain pending.
+Database mappings and repositories support users, loans, reservations, fines and purchase suggestions. Step 28.1a implemented the protected member purchase-suggestion submission service; member-facing submission and history screens, REST access, review and AI processing remain pending.
 
 ### Librarian Features
 
@@ -191,6 +191,8 @@ The planned AI workflow will:
 AI recommendations will be advisory. Purchase decisions will remain under human control.
 
 The persistence layer currently includes `PurchaseSuggestion` and `AiSuggestionResult` entities with their repositories and integration tests.
+
+Step 28.1a adds `PurchaseSuggestionService.submit`, a validated service command and an immutable result DTO. Submission is limited to authenticated users with MEMBER authority, uses the database account associated with the security principal, rejects disabled/missing accounts and initially records PENDING. Suggested titles allow up to 255 characters and descriptions up to 4,000. The developer verified 12 unit tests and six Spring/PostgreSQL method-security integration tests; the service is not yet exposed through an endpoint or screen.
 
 AI recommendations are stored separately from the librarian's review information. Multiple analysis results can be associated with the same purchase suggestion.
 
@@ -692,7 +694,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer confirmed the full `./mvnw clean verify` suite passing after Step 27 with 469 tests, including nine OpenAPI integration tests (four from Step 27.1 and five added in Step 27.2). The suite also covers 25 read-only REST MVC tests, 103 REST write MVC tests, existing service/security logic, PostgreSQL persistence, Thymeleaf MVC and disabled-account session behavior.
+The developer confirmed `./mvnw clean verify` passing after Step 28.1a (expected 487 tests, up from 469). Step 28.1a adds 12 Mockito service tests and six PostgreSQL-backed service/method-security integration tests. Earlier coverage includes nine OpenAPI integration tests, 25 read-only REST MVC tests and 103 REST write MVC tests. A measured JaCoCo coverage percentage has not yet been established.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -767,7 +769,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** [GitHub Actions Java CI #32](https://github.com/LeoBrcina/library-lending-system/actions/runs/49886332478) passed for Step 26 commit [`a41ea89`](https://github.com/LeoBrcina/library-lending-system/commit/a41ea893c70e9e337db6c700b6a275d0043994e8) on 2026-12-16. Step 27 OpenAPI changes have passed local verification (469 tests) and await commit and GitHub Actions.
+**Latest verified CI checkpoint:** [GitHub Actions Java CI #33](https://github.com/LeoBrcina/library-lending-system/actions/runs/49928465317) passed for Step 27 commit [`3769b33`](https://github.com/LeoBrcina/library-lending-system/commit/3769b3347573117c46f789c8440b2707ad372933). Step 28.1a has passed the developer's local focused/full Maven verification and awaits commit and CI.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -893,6 +895,7 @@ Implemented:
 - 103 new Step 26 write-endpoint MVC tests, plus developer manual checks of successful writes, state-conflict responses and persisted results.
 - Springdoc OpenAPI 3.3.0 integration with public Swagger UI and generated OpenAPI 3.1 JSON/YAML restricted to `/api/v1/**`.
 - Detailed documentation of all 13 API operations, response statuses, validation, roles, session cookies and CSRF; nine OpenAPI integration tests and a successful authenticated Swagger UI copy-creation check.
+- Step 28.1a member purchase-suggestion submission service with MEMBER-only `@PreAuthorize`, authenticated account lookup, enabled-account enforcement, validated title/description, PENDING persistence and 18 focused tests (12 unit, six Spring/PostgreSQL integration). Member UI, REST endpoint and AI execution are later increments.
 
 Planned:
 
@@ -952,7 +955,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified. M3 security, registration, role-aware UI, ADMIN user management and disabled-account session enforcement are implemented. Steps 25 and 26 REST endpoints are CI-verified; Step 27 OpenAPI is locally verified (469 tests), pending its own commit and CI. AI integration remains. Final M2 deliverable review remains.
+**Milestone:** M2 core implementation verified, with the Figma share link and prototype flow previously checked by the developer and final PDF review deferred. M3 security, REST/OpenAPI and Step 28.1a purchase-suggestion submission service are implemented. Step 27 passed CI #33; Step 28.1a passed local focused/full Maven verification and awaits its own CI. AI provider, member screens, endpoints and librarian review remain pending.
 
 **Implemented and verified:**
 
@@ -987,8 +990,9 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Four public read-only REST routes for Book Title search/details and nested Physical Copy list/details, using API DTOs and `ProblemDetail` errors.
 - Nine authenticated, CSRF-protected REST write routes for Book Title and Physical Copy metadata and lifecycle operations, reusing existing business services.
 - Springdoc OpenAPI 3.3.0 and Swagger UI document the 13 operations on seven `/api/v1` paths, using precise statuses, input schema constraints and session/CSRF requirements.
-- The developer confirmed 469 passing local tests after Step 27, including nine OpenAPI integration tests. Manual verification covered Swagger UI, generated specification and an authenticated CSRF-protected copy-creation request; previous REST lifecycle checks remain valid.
-- GitHub Actions CI passed for Step 26 commit `a41ea89` (run #32); Step 27 is locally verified and awaits CI after push.
+- Member purchase-suggestion submission service, input/result DTOs, domain-specific validation exception and MEMBER-only service authorization; authenticated database account validation and PENDING persistence verified locally.
+- The developer reported passing local Maven verification after Step 28.1a (expected total 487 tests), including 18 new purchase-suggestion tests. Step 27 OpenAPI remains verified with nine dedicated integration tests and a successful authenticated CSRF-protected Swagger UI POST.
+- GitHub Actions Java CI #33 passed for Step 27 commit `3769b33`; Step 28.1a is locally verified, pending its own commit and CI.
 
 **Prepared and reviewed:**
 
@@ -1004,7 +1008,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 **Remaining M2 checks:**
 
-- Verify Figma prototype sharing permissions.
+- Figma share link and clickable prototype flow were previously verified by the developer; final access confirmation can be repeated before submission.
 - Complete final prototype PDF visual verification.
 - Confirm milestone submission readiness.
 - Synchronize documentation with the verified implementation.
@@ -1018,7 +1022,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Loan renewal services.
 - Reservation allocation and expiration.
 - Overdue fine calculation and reconciliation.
-- Purchase suggestion submission and review services.
+- Purchase suggestion submission screen and API, member history and librarian review service (the underlying member submission service is locally verified).
 - Live Google Gemini integration and evaluation.
 - Scheduled processing.
 - Internationalization.

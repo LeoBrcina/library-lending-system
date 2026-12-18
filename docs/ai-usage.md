@@ -612,7 +612,18 @@
 - **AI assistance:** Reviewed the generated specification, controller return codes, request/response records and existing Bean Validation/service constraints. Proposed `OpenApiConfig` and OpenAPI annotations for API title/version, tags, operation IDs, parameters, real HTTP statuses, DTO examples, copy condition/status values and `JSESSIONID`/`X-CSRF-TOKEN` requirements. Extended the OpenAPI integration suite from four tests to nine.
 - **Developer work and verification:** Applied the documentation changes, reported an authenticated CSRF-protected Physical Copy POST working in Swagger UI and confirmed the full `./mvnw clean verify` suite passing with 469 tests. The AI did not run the developer's local Maven suite independently.
 - **Files:** `OpenApiConfig.java`, `BookTitleCreateRequest.java`, `BookCopyCreateRequest.java`, `BookCopyResponse.java`, `BookTitleApiController.java`, `BookCopyApiController.java`, `OpenApiIntegrationTests.java`.
-- **Limitations:** Swagger UI continues to rely on existing form login/session and CSRF. Anonymous writes redirect to `/login` rather than returning an API-specific 401. Step 27 CI remains pending until commit and push.
+- **Limitations:** Swagger UI continues to rely on form login/session and CSRF. Anonymous writes redirect to `/login` rather than returning an API-specific 401. Step 27 commit `3769b33` passed GitHub Actions Java CI #33.
+
+## M3 — AI-assisted purchase suggestions
+
+### AI-057 — Implement member purchase-suggestion submission service
+
+- **Date:** 2026-12-18.
+- **Task:** Begin Step 28.1a with a secure, validated service for member purchase suggestions, independently of any AI provider or web interface.
+- **AI assistance:** Inspected the committed PurchaseSuggestion entity, repositories, account model, Spring Security setup and existing service/test conventions. Proposed a member-only transactional service, immutable command/result DTOs, domain exception, 255-character title and 4,000-character description limits, authenticated account resolution, and 12 Mockito unit plus six PostgreSQL/Spring integration tests.
+- **Developer work and verification:** Applied seven new Java files and reported passing focused tests and full `./mvnw clean verify` (expected total 487, including 18 new tests). Results are developer-reported; the AI did not execute the local suite.
+- **Files:** `PurchaseSuggestionCommand.java`, `PurchaseSuggestionSubmission.java`, `InvalidPurchaseSuggestionException.java`, `PurchaseSuggestionService.java`, `PurchaseSuggestionServiceImpl.java`, `PurchaseSuggestionServiceTests.java`, `PurchaseSuggestionSubmissionIntegrationTests.java`.
+- **Scope and limitations:** No web form or REST route, Gemini API, deterministic AI stub, librarian approval/rejection logic or database migration was introduced. Step 28.1a CI verification awaits commit/push.
 
 ## Verification summary
 
@@ -849,7 +860,16 @@
 | Security documentation | `JSESSIONID` session cookie, `X-CSRF-TOKEN` header, LIBRARIAN/ADMIN write requirements and existing 302/403 behavior; no JWT claim. |
 | Automated tests | Nine OpenAPI integration tests in the final suite (four from Step 27.1 and five more from Step 27.2); developer confirmed 469 passing locally. |
 | Manual interaction | Developer used authenticated Swagger UI with a real CSRF token to create a disposable Physical Copy through POST successfully. |
-| CI | Previous Step 26 commit `a41ea89` passed run #32. Step 27 awaits its own push and CI. |
+| CI | Step 27 commit `3769b33` passed GitHub Actions Java CI #33. |
+
+### Purchase suggestion submission — 2026-12-18
+
+| Area | Verified result |
+|---|---|
+| Authenticated submission | Service resolves the current MEMBER account from database email and requires it to be enabled; membership is not accepted from client input. |
+| Validation and persistence | Required title and description have bounded lengths, are trimmed, and persist as PENDING using the existing schema. |
+| Tests | Developer reported 12 Mockito unit tests, six Spring/PostgreSQL integration/method-security tests and full Maven verification passing; expected total 487. |
+| CI | Pending Step 28.1a commit and push. Prior Step 27 passed CI #33. |
 
 ## Remaining work
 
@@ -859,12 +879,12 @@ All 12 application tables have the required JPA persistence mappings, including 
 
 Book Title creation, editing, deactivation and deletion are implemented through the web interface. Physical Copy creation, editing, withdrawal, maintenance release and deletion are also implemented. The parent-child catalog management functionality has passed local automated verification and the developer's manual checks.
 
-The remaining M2 work concerns final deliverable verification, including Figma sharing permissions, the exported prototype PDF and documentation synchronization.
+The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, additional member/librarian workflows, Gemini integration, scheduling, internationalization and deployment remain pending. The read-and-write Book Title/Physical Copy REST API has passed Step 26 CI #32. OpenAPI/Swagger UI is locally verified with 469 tests; Step 27 awaits its own CI run.
+Circulation services, administrator role assignment, member submission UI/API and librarian review, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a service is locally verified, with the full Maven suite passing at the expected total of 487 tests; its CI is pending. Step 27 OpenAPI passed GitHub Actions CI #33.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. The session filter rejects disabled users on their next request; proactive termination of every idle session is not claimed. Step 25 added four public REST GET routes and Step 26 added nine protected write routes. Step 27 documents all 13 REST operations through OpenAPI and Swagger UI; AI integration is a subsequent M3 task; circulation services and outstanding M2 deliverable checks remain separately tracked.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Step 28.1a adds a secured, persistence-backed member purchase-suggestion submission service, but the web/API adapters, AI stub/provider and librarian review are still future work.

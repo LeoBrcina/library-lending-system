@@ -54,7 +54,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-065 | Introduce the Book Title/Physical Copy API under `/api/v1` as a thin adapter around existing services. Use dedicated immutable JSON response DTOs rather than JPA entities or raw Spring Data `Page` serialization. Keep catalog reads public, restrict writes separately and scope `ProblemDetail` error handling to API controllers. | Four public GET endpoints implemented for paginated title search, title details, nested copy listing and copy details. Validation, allowed sorting, title existence and copy ownership reuse service rules. Twenty-five MVC tests and manual JSON/error checks completed. REST writes are tracked in D-066; OpenAPI pending. |
 | D-066 | Provide REST writes for the Book Title/Physical Copy aggregate through existing services, with dedicated validated JSON request DTOs, LIBRARIAN/ADMIN authorization at HTTP and service layers, session CSRF protection and state-sensitive responses. Return 201 plus `Location` for creations, 200 for updates and copy transitions, 204 for deletions/title deactivation, 400 for malformed/invalid data, 404 for missing resources and 409 for uniqueness or lifecycle conflicts. | Nine protected write endpoints implemented locally in Step 26, with 103 new MVC tests across six increments. Developer confirmed the full Maven verification passed (expected total 460). Manual create, update, maintenance, withdrawal, deletion and persistence checks passed. Step 26 committed as `a41ea89` and passed GitHub Actions CI #32. API-native 401 handling remains a separate future decision; see D-067 for OpenAPI. |
 
-| D-067 | Use Springdoc OpenAPI 3.3.0 with Spring Boot 4.1.2 to generate OpenAPI 3.1 docs and Swagger UI for only `/api/v1/**`. Make documentation GET routes public but preserve session-based login, CSRF and all write permissions. Document the existing JSESSIONID cookie, required X-CSRF-TOKEN header and actual 302 login redirect rather than inventing JWT or 401 behavior. Add explicit operation descriptions, status codes, schema constraints and integration tests. | Step 27.1 added Springdoc, route filtering, public documentation access and four integration tests. Step 27.2 documented all 13 operations, valid response statuses, the session/CSRF contract and request schemas, and added five more tests. Developer confirmed 469 tests locally and successfully created a Physical Copy through authenticated Swagger UI. Step 27 CI pending commit/push. |
+| D-067 | Use Springdoc OpenAPI 3.3.0 with Spring Boot 4.1.2 to generate OpenAPI 3.1 docs and Swagger UI for only `/api/v1/**`. Make documentation GET routes public but preserve session-based login, CSRF and all write permissions. Document the existing JSESSIONID cookie, required X-CSRF-TOKEN header and actual 302 login redirect rather than inventing JWT or 401 behavior. Add explicit operation descriptions, status codes, schema constraints and integration tests. | Step 27.1 added Springdoc, route filtering, public documentation access and four integration tests. Step 27.2 documented all 13 operations, valid response statuses, session/CSRF contract and request schemas, and added five more tests. Developer confirmed 469 tests locally and authenticated Swagger UI copy creation. Commit `3769b33` passed GitHub Actions CI #33. |
 
 ## 4. Persistence and integrity
 
@@ -75,7 +75,7 @@ The professor's official assignment takes precedence over project decisions. An 
 
 | ID | Accepted decision | Implementation status / notes |
 |---|---|---|
-| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Purchase Suggestion and AI Result persistence implemented and tested. Submission, AI processing and librarian review services pending. |
+| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Persistence verified. Step 28.1a implemented and locally verified protected MEMBER submission with 18 focused tests. Member UI/API, AI analysis and librarian review are not implemented yet. |
 | D-030 | Retain multiple AI analysis results for a purchase suggestion and keep AI output separate from the librarian's decision. | `PurchaseSuggestions` and `AiSuggestionResults` tables implemented in V1. JPA mappings and repositories implemented. Multiple analysis results and separate review information verified through integration tests. Workflow pending. |
 | D-031 | Nightly fine accrual must be idempotent and safe across multiple application instances. Use Quartz JDBC persistence or documented distributed locking. | Fine accrual entity, repository and database uniqueness constraint implemented. Scheduler design pending ADR-003. |
 | D-039 | Use **Google Gemini API** as the primary AI provider. | Accepted; integration not implemented. |
@@ -86,6 +86,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-044 | AI output is advisory. A librarian must confirm the final decision; AI must not independently approve purchases or change catalog records. | Separate review and AI result persistence implemented. Service-level enforcement pending. |
 | D-045 | Keep AI credentials outside Git, limit personal data, control request volume and handle timeouts, quotas and invalid responses. | Planned. |
 | D-046 | Evaluate the live AI integration with at least ten documented cases, including English/Croatian suggestions, duplicates, ambiguous inputs and unmatched titles. | Evaluation pending in `docs/ai-evaluation.md`. |
+| D-068 | Accept new purchase suggestions only from authenticated MEMBER accounts that still exist and are enabled in PostgreSQL. Resolve member identity from the security context, not a request field. Require a title (up to 255 characters) and description (up to 4,000 characters), trim input, and persist the suggestion as PENDING in a service transaction. Keep submission independent of AI execution and human review. | Step 28.1a implemented as a new service/interface, DTOs and exception with no schema changes. The developer reported 12 unit tests and six PostgreSQL-backed security/integration tests passing, and the full Maven build passed locally. CI for this increment pending commit/push. |
 
 ### AI provider rationale
 
@@ -412,7 +413,14 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Step 27.1 introduced four `OpenApiIntegrationTests` checking generated paths (seven) and operations (13), Swagger UI and configuration availability, and unchanged restrictions on anonymous writes. The developer manually reviewed Swagger UI and the generated OpenAPI 3.1 JSON.
 - Step 27.2 added `OpenApiConfig` with title/version, Book Titles/Physical Copies tags and the `JSESSIONID` cookie security scheme. Controller annotations describe all 13 operations with accurate 201/200/204 success and relevant 400/404/409, 302 and 403 cases. Protected write operations include a required `X-CSRF-TOKEN` documentation header. Schema annotations explain category, condition and copy-status constraints. Five more OpenAPI integration tests verify the generated spec.
 - The developer confirmed `./mvnw clean verify` passed with 469 tests and manually executed an authenticated, CSRF-protected Physical Copy creation in Swagger UI. This verifies runtime interaction with the API, not support for a separate authentication mechanism.
-- No database migrations or service/business logic changes were introduced. Documentation describes existing session login/CSRF; it does not implement a bearer-token flow or replace the 302 login redirect with 401. Step 27 CI remains pending.
+- No database migrations or service/business logic changes were introduced in Step 27. Documentation describes existing session login/CSRF; it does not implement a bearer-token flow or replace the 302 login redirect with 401. Step 27 commit `3769b33` passed GitHub Actions CI #33.
+
+### Member purchase suggestion submission — 2026-12-18
+
+- Step 28.1a introduces `PurchaseSuggestionCommand`, `PurchaseSuggestionSubmission`, `InvalidPurchaseSuggestionException`, `PurchaseSuggestionService` and its transactional implementation. MEMBER role authorization is applied at the service boundary; member identity is resolved from the current principal and verified against enabled accounts in PostgreSQL.
+- Required title and description are trimmed and validated against the existing title column and a bounded 4,000-character description policy. New suggestions are persisted as PENDING, with no AI processing inside the transaction. Existing entity, repositories and Flyway migrations remain unchanged.
+- The developer reported that both the focused tests and `./mvnw clean verify` passed (18 new tests; expected total 487). Unit tests use Mockito; six Spring/PostgreSQL tests verify database persistence and role denial. This is local verification only until the Step 28.1a commit passes CI.
+- Next: Step 28.1b librarian review state changes and review notes, followed by deterministic AI stub and member/librarian HTTP interfaces.
 
 ### Next development work
 
@@ -422,7 +430,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
 - Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
-- Complete Step 27 documentation review and CI, then continue AI, circulation, scheduling, internationalization, testing and deployment requirements.
+- Complete Step 28.1a commit and CI, then proceed to librarian review, the AI provider/stub, circulation, scheduling, internationalization, testing and deployment requirements.
 
 ## 9. Change management
 
