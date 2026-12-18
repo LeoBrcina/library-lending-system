@@ -623,7 +623,25 @@
 - **AI assistance:** Inspected the committed PurchaseSuggestion entity, repositories, account model, Spring Security setup and existing service/test conventions. Proposed a member-only transactional service, immutable command/result DTOs, domain exception, 255-character title and 4,000-character description limits, authenticated account resolution, and 12 Mockito unit plus six PostgreSQL/Spring integration tests.
 - **Developer work and verification:** Applied seven new Java files and reported passing focused tests and full `./mvnw clean verify` (expected total 487, including 18 new tests). Results are developer-reported; the AI did not execute the local suite.
 - **Files:** `PurchaseSuggestionCommand.java`, `PurchaseSuggestionSubmission.java`, `InvalidPurchaseSuggestionException.java`, `PurchaseSuggestionService.java`, `PurchaseSuggestionServiceImpl.java`, `PurchaseSuggestionServiceTests.java`, `PurchaseSuggestionSubmissionIntegrationTests.java`.
-- **Scope and limitations:** No web form or REST route, Gemini API, deterministic AI stub, librarian approval/rejection logic or database migration was introduced. Step 28.1a CI verification awaits commit/push.
+- **Scope and limitations:** Step 28.1a introduced no web form or REST route, Gemini API, deterministic AI stub, librarian approval/rejection logic or database migration. It was committed as `74772ba` and passed GitHub Actions CI #34; later Step 28.1b added the review service and V5 migration.
+
+### AI-058 — Persist purchase-suggestion review notes and constraints
+
+- **Date:** 2026-12-18.
+- **Task:** Implement Step 28.1b.1 database foundation for accountable staff decisions.
+- **AI assistance:** Inspected Flyway V1–V3 and demo-only V4, the PurchaseSuggestion entity, repository and existing PostgreSQL tests. Proposed a shared V5 migration, a nullable review-notes field (2,000-character limit), consistency constraints and a pessimistic lock query. Updated repository tests to use valid reviewed records.
+- **Developer work and verification:** Implemented the migration, entity/repository changes and repository tests; reported 489 tests passing locally. Queried `flyway_schema_history` in the PostgreSQL Docker container and confirmed that V5 was applied successfully.
+- **Files:** `V5__add_purchase_suggestion_review_notes.sql`, `PurchaseSuggestion.java`, `PurchaseSuggestionRepository.java`, `PurchaseSuggestionRepositoryIntegrationTests.java`.
+- **Scope:** Migration and repository checkpoint only; no staff service or UI in this substep.
+
+### AI-059 — Implement staff review service and concurrency handling
+
+- **Date:** 2026-12-18.
+- **Task:** Implement Step 28.1b.2 staff decisions with role authorization, validation and one-time state transitions.
+- **AI assistance:** Proposed immutable staff review DTOs, a transactionally locked review method, a pending queue and details lookup, reviewer-account validation, final-decision checks and focused tests. Added a concurrency test using two independent transactions and opposing decisions.
+- **Developer work and verification:** Implemented the new service methods and tests and reported 517 tests passing in the full Maven suite. This includes 28 new review tests (17 unit, ten Spring/PostgreSQL integration and one concurrent-review test). The AI did not execute the developer's local suite independently.
+- **Files:** `PurchaseSuggestionService.java`, `PurchaseSuggestionServiceImpl.java`, `PurchaseSuggestionReviewCommand.java`, `PurchaseSuggestionReviewDetails.java`, `PurchaseSuggestionNotFoundException.java`, `PurchaseSuggestionReviewConflictException.java`, `PurchaseSuggestionReviewServiceTests.java`, `PurchaseSuggestionReviewIntegrationTests.java`, `PurchaseSuggestionReviewConcurrencyTests.java`.
+- **Limitations:** No staff/member web interface, REST endpoint, real Gemini provider, deterministic stub or AI evaluation has been completed. Step 28.1b CI is pending commit and push.
 
 ## Verification summary
 
@@ -869,7 +887,17 @@
 | Authenticated submission | Service resolves the current MEMBER account from database email and requires it to be enabled; membership is not accepted from client input. |
 | Validation and persistence | Required title and description have bounded lengths, are trimmed, and persist as PENDING using the existing schema. |
 | Tests | Developer reported 12 Mockito unit tests, six Spring/PostgreSQL integration/method-security tests and full Maven verification passing; expected total 487. |
-| CI | Pending Step 28.1a commit and push. Prior Step 27 passed CI #33. |
+| CI | Step 28.1a commit `74772ba` passed GitHub Actions Java CI #34. |
+
+### Purchase suggestion review — 2026-12-18
+
+| Area | Verified result |
+|---|---|
+| Schema | Developer confirmed Flyway V5 applied successfully; nullable review notes and final-decision consistency constraints added. Demo-only V4 remains separate. |
+| Review service | LIBRARIAN/ADMIN queue, details and final APPROVED/REJECTED decisions implemented. Review notes are optional and bounded; reviewer identity is derived from an enabled authenticated account. |
+| Concurrency | Two-transaction test passed locally; only one competing review succeeded. No concurrent production-load measurement is claimed. |
+| Automated tests | Developer reported 489 passing after 28.1b.1 and 517 after 28.1b.2, including 28 new service/concurrency tests. |
+| CI | Pending Step 28.1b commit and push; previous Step 28.1a CI #34 passed. |
 
 ## Remaining work
 
@@ -881,10 +909,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, member submission UI/API and librarian review, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a service is locally verified, with the full Maven suite passing at the expected total of 487 tests; its CI is pending. Step 27 OpenAPI passed GitHub Actions CI #33.
+Circulation services, administrator role assignment, member/staff purchase-suggestion UI and REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review service and V5 schema have passed the developer's local verification with 517 tests; its CI is pending.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Step 28.1a adds a secured, persistence-backed member purchase-suggestion submission service, but the web/API adapters, AI stub/provider and librarian review are still future work.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. Web/API adapters, an AI stub/provider and evaluation cases remain future work.

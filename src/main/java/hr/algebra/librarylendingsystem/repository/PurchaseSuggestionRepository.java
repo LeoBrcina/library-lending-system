@@ -2,9 +2,15 @@ package hr.algebra.librarylendingsystem.repository;
 
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestion;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface PurchaseSuggestionRepository
         extends JpaRepository<PurchaseSuggestion, Long> {
@@ -13,11 +19,32 @@ public interface PurchaseSuggestionRepository
             Long memberId
     );
 
+    @EntityGraph(attributePaths = "member")
     List<PurchaseSuggestion> findByStatusOrderBySubmittedAtAscIdAsc(
             PurchaseSuggestionStatus status
     );
 
     List<PurchaseSuggestion> findByReviewedBy_IdOrderByReviewedAtDesc(
             Long reviewerId
+    );
+
+    @EntityGraph(attributePaths = {"member", "reviewedBy"})
+    @Query("""
+            SELECT suggestion
+            FROM PurchaseSuggestion suggestion
+            WHERE suggestion.id = :suggestionId
+            """)
+    Optional<PurchaseSuggestion> findForReviewById(
+            @Param("suggestionId") Long suggestionId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT suggestion
+            FROM PurchaseSuggestion suggestion
+            WHERE suggestion.id = :suggestionId
+            """)
+    Optional<PurchaseSuggestion> findByIdForUpdate(
+            @Param("suggestionId") Long suggestionId
     );
 }

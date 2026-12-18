@@ -41,13 +41,17 @@ public class PurchaseSuggestion {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
-    private PurchaseSuggestionStatus status = PurchaseSuggestionStatus.PENDING;
+    private PurchaseSuggestionStatus status =
+            PurchaseSuggestionStatus.PENDING;
 
     @Column(name = "submittedat", nullable = false, updatable = false)
     private OffsetDateTime submittedAt;
 
     @Column(name = "reviewedat")
     private OffsetDateTime reviewedAt;
+
+    @Column(name = "reviewnotes", length = 2000)
+    private String reviewNotes;
 
     protected PurchaseSuggestion() {
         // Required by JPA.
@@ -137,5 +141,13 @@ public class PurchaseSuggestion {
 
     public void setReviewedAt(OffsetDateTime reviewedAt) {
         this.reviewedAt = reviewedAt;
+    }
+
+    public String getReviewNotes() {
+        return reviewNotes;
+    }
+
+    public void setReviewNotes(String reviewNotes) {
+        this.reviewNotes = reviewNotes;
     }
 }

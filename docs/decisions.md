@@ -75,7 +75,7 @@ The professor's official assignment takes precedence over project decisions. An 
 
 | ID | Accepted decision | Implementation status / notes |
 |---|---|---|
-| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Persistence verified. Step 28.1a implemented and locally verified protected MEMBER submission with 18 focused tests. Member UI/API, AI analysis and librarian review are not implemented yet. |
+| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Step 28.1a MEMBER submission service passed CI #34. Step 28.1b staff-only review service and V5 review constraints passed local verification (517 tests); its CI is pending. Screens, REST routes, AI analysis and evaluations remain pending. |
 | D-030 | Retain multiple AI analysis results for a purchase suggestion and keep AI output separate from the librarian's decision. | `PurchaseSuggestions` and `AiSuggestionResults` tables implemented in V1. JPA mappings and repositories implemented. Multiple analysis results and separate review information verified through integration tests. Workflow pending. |
 | D-031 | Nightly fine accrual must be idempotent and safe across multiple application instances. Use Quartz JDBC persistence or documented distributed locking. | Fine accrual entity, repository and database uniqueness constraint implemented. Scheduler design pending ADR-003. |
 | D-039 | Use **Google Gemini API** as the primary AI provider. | Accepted; integration not implemented. |
@@ -83,10 +83,12 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-041 | Supply Gemini with the member's suggestion, permitted categories and relevant existing catalog titles. Do not assume the model knows the library inventory. | Planned. |
 | D-042 | Require structured AI output containing category suggestions and possible duplicate candidates. Validate category and title identifiers before accepting results. | PostgreSQL JSONB mapping implemented and tested using structured Java collections. Response schema and validation pending ADR-002. |
 | D-043 | Separate AI integration from business logic through a provider-independent Java interface and a deterministic test stub. | Planned. |
-| D-044 | AI output is advisory. A librarian must confirm the final decision; AI must not independently approve purchases or change catalog records. | Separate review and AI result persistence implemented. Service-level enforcement pending. |
+| D-044 | AI output is advisory. A librarian must confirm the final decision; AI must not independently approve purchases or change catalog records. | Step 28.1b adds human-only final review in the LIBRARIAN/ADMIN service, independent of AI processing success. AI integration, UI and REST adapters are pending. |
 | D-045 | Keep AI credentials outside Git, limit personal data, control request volume and handle timeouts, quotas and invalid responses. | Planned. |
 | D-046 | Evaluate the live AI integration with at least ten documented cases, including English/Croatian suggestions, duplicates, ambiguous inputs and unmatched titles. | Evaluation pending in `docs/ai-evaluation.md`. |
-| D-068 | Accept new purchase suggestions only from authenticated MEMBER accounts that still exist and are enabled in PostgreSQL. Resolve member identity from the security context, not a request field. Require a title (up to 255 characters) and description (up to 4,000 characters), trim input, and persist the suggestion as PENDING in a service transaction. Keep submission independent of AI execution and human review. | Step 28.1a implemented as a new service/interface, DTOs and exception with no schema changes. The developer reported 12 unit tests and six PostgreSQL-backed security/integration tests passing, and the full Maven build passed locally. CI for this increment pending commit/push. |
+| D-068 | Accept new purchase suggestions only from authenticated MEMBER accounts that still exist and are enabled in PostgreSQL. Resolve member identity from the security context, not a request field. Require a title (up to 255 characters) and description (up to 4,000 characters), trim input, and persist the suggestion as PENDING in a service transaction. Keep submission independent of AI execution and human review. | Step 28.1a implemented with 12 unit and six Spring/PostgreSQL tests; commit `74772ba` passed GitHub Actions CI #34. |
+| D-069 | Add optional review notes (up to 2,000 characters); accept only APPROVED or REJECTED as final staff decisions and never reopen a reviewed suggestion automatically. Use shared Flyway V5 for review notes and database constraints requiring final reviewer and timestamp, leaving pending suggestions unreviewed. Preserve demo-only V4 separately. | Step 28.1b.1 applied Flyway V5 and updated JPA/repository tests; developer verified V5 in Flyway history and 489 local tests passing. Review history remains stored on the suggestion; no separate audit table was introduced. |
+| D-070 | Let only LIBRARIAN/ADMIN review purchase suggestions; derive the reviewer from the active database-backed identity, hold a pessimistic write lock until the decision transaction commits, and reject second decisions as conflicts. Permit manual decisions when AI processing is pending, failed or absent; do not modify catalog data. | Step 28.1b.2 added review services and 28 tests (17 unit, ten Spring/PostgreSQL integration and one two-transaction concurrency case); developer reported 517 local tests passing. CI is pending commit/push; screens and endpoints remain future work. |
 
 ### AI provider rationale
 
@@ -419,8 +421,14 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 - Step 28.1a introduces `PurchaseSuggestionCommand`, `PurchaseSuggestionSubmission`, `InvalidPurchaseSuggestionException`, `PurchaseSuggestionService` and its transactional implementation. MEMBER role authorization is applied at the service boundary; member identity is resolved from the current principal and verified against enabled accounts in PostgreSQL.
 - Required title and description are trimmed and validated against the existing title column and a bounded 4,000-character description policy. New suggestions are persisted as PENDING, with no AI processing inside the transaction. Existing entity, repositories and Flyway migrations remain unchanged.
-- The developer reported that both the focused tests and `./mvnw clean verify` passed (18 new tests; expected total 487). Unit tests use Mockito; six Spring/PostgreSQL tests verify database persistence and role denial. This is local verification only until the Step 28.1a commit passes CI.
-- Next: Step 28.1b librarian review state changes and review notes, followed by deterministic AI stub and member/librarian HTTP interfaces.
+- The developer reported that both the focused tests and `./mvnw clean verify` passed (18 new tests; 487 total). Unit tests use Mockito; six Spring/PostgreSQL tests verify persistence and role denial. Commit `74772ba` passed GitHub Actions CI #34.
+
+### Librarian purchase-suggestion review — 2026-12-18
+
+- Step 28.1b.1 introduced `ReviewNotes` through shared Flyway V5, with a check constraint that pending requests have no review data and final decisions have a reviewer and timestamp. V4 is demo-only, so shared migration version V5 avoids a collision. The developer verified V5 in PostgreSQL Flyway history, two added repository tests and 489 locally passing tests.
+- Step 28.1b.2 introduced review command/details DTOs, not-found and review-conflict exceptions, and three LIBRARIAN/ADMIN service operations: pending queue, review details and final decision. Status is checked under a pessimistic write lock; the reviewer is derived from the enabled authenticated account. Review is independent of AI processing and does not create catalog records.
+- The developer reported `./mvnw clean verify` passing locally with 517 tests after 28 new review tests (17 Mockito, ten Spring/PostgreSQL and one concurrent-review test with independent transactions). CI for Step 28.1b remains pending commit and push. No new UI or API endpoints have been introduced.
+- Next: formalize the AI provider abstraction, deterministic stub and evaluation cases, then add UI/REST adapters in small increments.
 
 ### Next development work
 
@@ -430,7 +438,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
 - Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
-- Complete Step 28.1a commit and CI, then proceed to librarian review, the AI provider/stub, circulation, scheduling, internationalization, testing and deployment requirements.
+- Commit and CI-verify Step 28.1b, then proceed to the AI provider port and deterministic stub, followed by UI/REST integration, circulation, scheduling, internationalization, testing and deployment requirements.
 
 ## 9. Change management
 

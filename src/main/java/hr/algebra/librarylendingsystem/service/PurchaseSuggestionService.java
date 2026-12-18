@@ -1,11 +1,26 @@
 package hr.algebra.librarylendingsystem.service;
 
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
+
+import java.util.List;
 
 public interface PurchaseSuggestionService {
 
     PurchaseSuggestionSubmission submit(
             PurchaseSuggestionCommand command
+    );
+
+    List<PurchaseSuggestionReviewDetails> findPendingForReview();
+
+    PurchaseSuggestionReviewDetails findReviewDetails(
+            Long suggestionId
+    );
+
+    PurchaseSuggestionReviewDetails review(
+            Long suggestionId,
+            PurchaseSuggestionReviewCommand command
     );
 }

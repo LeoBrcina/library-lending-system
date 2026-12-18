@@ -12,6 +12,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
@@ -79,6 +80,7 @@ class PurchaseSuggestionRepositoryIntegrationTests {
         assertNotNull(savedSuggestion.getSubmittedAt());
         assertNull(savedSuggestion.getReviewedBy());
         assertNull(savedSuggestion.getReviewedAt());
+        assertNull(savedSuggestion.getReviewNotes());
     }
 
     @Test
@@ -117,6 +119,10 @@ class PurchaseSuggestionRepositoryIntegrationTests {
         PurchaseSuggestion pending = createSuggestion(createUser());
 
         PurchaseSuggestion approved = createSuggestion(createUser());
+        AppUser reviewer = createUser();
+
+        approved.setReviewedBy(reviewer);
+        approved.setReviewedAt(reviewTime());
         approved.setStatus(PurchaseSuggestionStatus.APPROVED);
 
         purchaseSuggestionRepository.saveAndFlush(approved);
@@ -145,11 +151,13 @@ class PurchaseSuggestionRepositoryIntegrationTests {
         PurchaseSuggestion suggestion = createSuggestion(createUser());
         AppUser reviewer = createUser();
 
-        OffsetDateTime reviewedAt = OffsetDateTime.now(ZoneOffset.UTC)
-                .truncatedTo(ChronoUnit.MICROS);
+        OffsetDateTime reviewedAt = reviewTime();
 
         suggestion.setReviewedBy(reviewer);
         suggestion.setReviewedAt(reviewedAt);
+        suggestion.setReviewNotes(
+                "Approved after checking the library catalog."
+        );
         suggestion.setStatus(PurchaseSuggestionStatus.APPROVED);
 
         purchaseSuggestionRepository.saveAndFlush(suggestion);
@@ -160,7 +168,7 @@ class PurchaseSuggestionRepositoryIntegrationTests {
 
         PurchaseSuggestion reviewedSuggestion =
                 purchaseSuggestionRepository
-                        .findById(suggestionId)
+                        .findForReviewById(suggestionId)
                         .orElseThrow();
 
         assertEquals(
@@ -178,6 +186,11 @@ class PurchaseSuggestionRepositoryIntegrationTests {
                 reviewedSuggestion.getReviewedAt().toInstant()
         );
 
+        assertEquals(
+                "Approved after checking the library catalog.",
+                reviewedSuggestion.getReviewNotes()
+        );
+
         List<PurchaseSuggestion> reviewed =
                 purchaseSuggestionRepository
                         .findByReviewedBy_IdOrderByReviewedAtDesc(
@@ -187,6 +200,41 @@ class PurchaseSuggestionRepositoryIntegrationTests {
         assertTrue(
                 reviewed.stream()
                         .anyMatch(s -> s.getId().equals(suggestionId))
+        );
+    }
+
+    @Test
+    void shouldLockSuggestionForReview() {
+        PurchaseSuggestion suggestion = createSuggestion(createUser());
+
+        Long suggestionId = suggestion.getId();
+
+        entityManager.clear();
+
+        PurchaseSuggestion locked =
+                purchaseSuggestionRepository
+                        .findByIdForUpdate(suggestionId)
+                        .orElseThrow();
+
+        assertEquals(suggestionId, locked.getId());
+
+        assertEquals(
+                PurchaseSuggestionStatus.PENDING,
+                locked.getStatus()
+        );
+    }
+
+    @Test
+    void shouldRejectApprovalWithoutReviewerInformation() {
+        PurchaseSuggestion suggestion = createSuggestion(createUser());
+
+        suggestion.setStatus(PurchaseSuggestionStatus.APPROVED);
+
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> purchaseSuggestionRepository.saveAndFlush(
+                        suggestion
+                )
         );
     }
 
@@ -401,5 +449,10 @@ class PurchaseSuggestionRepositoryIntegrationTests {
                         "Integration test purchase suggestion."
                 )
         );
+    }
+
+    private OffsetDateTime reviewTime() {
+        return OffsetDateTime.now(ZoneOffset.UTC)
+                .truncatedTo(ChronoUnit.MICROS);
     }
 }
