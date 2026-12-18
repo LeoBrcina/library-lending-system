@@ -19,7 +19,7 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-Step 28.1a member purchase-suggestion submission was committed as `74772ba` and passed GitHub Actions Java CI #34. Step 28.1b added Flyway V5 review metadata/integrity rules, locked librarian review operations and 30 additional tests (two repository tests, 17 service unit tests, ten integration tests and one concurrent-review test). The developer reported `./mvnw clean verify` passing locally with 517 tests, including the concurrent-review test; Step 28.1b awaits commit and CI. The member submission and librarian review services are implemented, but no purchase-suggestion UI, REST endpoint or AI provider is connected yet.
+Step 28.1a passed CI #34; Step 28.1b (Flyway V5 and locked staff review) passed CI #35 at `90d4880`, with 517 developer-reported local tests. The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 CI is pending commit and push. No live provider calls, new dependencies or database migrations were introduced. Purchase-suggestion web and REST adapters remain pending.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
@@ -43,7 +43,7 @@ Circulation services, further member/librarian workflows, role assignment, live 
 | API documentation | Springdoc OpenAPI 3.3.0, OpenAPI 3.1 and Swagger UI |
 | Continuous integration | GitHub Actions |
 | Local development | Docker Compose, IntelliJ IDEA |
-| AI provider | Google Gemini API (selected, not integrated) |
+| AI provider | Provider-independent interface; deterministic stub implemented; Google Gemini API selected, not integrated |
 | Planned hosting | Render Free |
 | Planned managed database | Neon Free |
 | UI/UX design | Figma |
@@ -141,7 +141,7 @@ Planned:
 - Submit book purchase suggestions.
 - View purchase suggestion history and review decisions.
 
-Database mappings and repositories support users, loans, reservations, fines and purchase suggestions. Step 28.1a implemented the protected member purchase-suggestion submission service and passed CI #34. Step 28.1b implemented the staff review service; member-facing submission/history screens, REST access and AI processing remain pending.
+Database mappings and repositories support users, loans, reservations, fines and purchase suggestions. Member submission and staff review passed CI #34 and #35 respectively. Offline AI processing is locally verified in Step 28.2; member-facing submission/history screens and REST access remain pending.
 
 ### Librarian Features
 
@@ -203,7 +203,13 @@ The `AiSuggestionResult` entity uses Hibernate JSON mapping for PostgreSQL JSONB
 
 The Figma prototype illustrates the intended review interface using sample data.
 
-No live Gemini integration, AI processing service or AI evaluation has been completed.
+Step 28.2 implements a provider-independent AI interface, immutable typed contracts and a deterministic offline stub (default via `library.ai.provider`). The input factory loads database categories and up to 30 relevant catalog titles, including inactive titles. PostgreSQL ranks exact normalized matches before shared-word matches. The validator rejects unknown or repeated identifiers, non-finite/out-of-range scores, excessive recommendations and invalid explanations. Empty recommendations are valid.
+
+Staff can explicitly analyze pending suggestions. Short transactions lock the parent suggestion when creating and finishing an attempt; provider execution occurs outside a database transaction. Valid results are persisted as COMPLETED JSONB snapshots; failures are recorded as FAILED without recommendations. Prior attempts are retained, retries are explicit and a subsequent request can recover a PENDING attempt after five minutes. Late results cannot overwrite recovered attempts. AI never changes catalog records or makes the final purchase decision.
+
+The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 CI is pending commit and push. No live provider calls, new dependencies or database migrations were introduced.
+
+Lexical candidate retrieval cannot guarantee translated or semantic matches. Stub scores are heuristic, not calibrated probabilities. AI workflow tests simulate interleaved requests, not a parallel load test. Live Gemini, provider/model provenance, privacy and request controls, staff/member screens, REST access, explicit human confirmation of recommendations, ADR-002 and formal evaluation remain outstanding.
 
 ## 4. Key Business Rules
 
@@ -697,7 +703,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported `./mvnw clean verify` passing after Step 28.1b with 517 tests (487 after Step 28.1a, 489 after Step 28.1b.1 and 517 after Step 28.1b.2). Step 28.1b added two repository tests, 17 Mockito review-service tests, ten Spring/PostgreSQL integration tests and one concurrent-review test; the latter verifies that exactly one of two competing final decisions succeeds. Step 28.1a previously added 18 submission tests and passed CI #34. A measured JaCoCo service-coverage percentage has not yet been established.
+The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 CI is pending commit and push. No live provider calls, new dependencies or database migrations were introduced. The earlier review concurrency test verifies that exactly one of two competing final decisions succeeds. A measured JaCoCo service-coverage percentage has not yet been established.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -772,7 +778,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** [GitHub Actions Java CI #34](https://github.com/LeoBrcina/library-lending-system/actions/runs/50354875038) passed for Step 28.1a commit [`74772ba`](https://github.com/LeoBrcina/library-lending-system/commit/74772ba69024360704b579e50586b2e6c34e1629). Step 28.1b has passed the developer's local Maven verification (517 tests) and awaits its own commit and CI.
+**Latest verified CI checkpoint:** Java CI #35 passed for Step 28.1b commit [`90d4880`](https://github.com/LeoBrcina/library-lending-system/commit/90d488014deb555bf805ab506017d8e17d0bf680). Step 28.2 has passed local Maven verification (562 tests); its CI is pending.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -899,12 +905,12 @@ Implemented:
 - Springdoc OpenAPI 3.3.0 integration with public Swagger UI and generated OpenAPI 3.1 JSON/YAML restricted to `/api/v1/**`.
 - Detailed documentation of all 13 API operations, response statuses, validation, roles, session cookies and CSRF; nine OpenAPI integration tests and a successful authenticated Swagger UI copy-creation check.
 - Step 28.1a MEMBER-only purchase-suggestion submission service, 18 tests and successful CI #34.
-- Step 28.1b LIBRARIAN/ADMIN review service with pending list/details, final APPROVED/REJECTED decision, optional notes, enabled-reviewer checks, V5 database constraints and pessimistic locking. Developer reported 517 local tests passing, including an independent-transaction concurrent-review test; CI pending. Member/staff UI, REST routes and AI execution are later increments.
+- Step 28.1b LIBRARIAN/ADMIN review service, V5 constraints and pessimistic locking; 517 local tests and CI #35 passed.
+- Step 28.2 offline provider abstraction, catalog context, validation and persisted analysis workflow; 45 added tests and 562 passing locally.
 
 Planned:
 
 - Additional member, librarian and administrator workflows, including administrator role assignment.
-- AI provider abstraction and deterministic test stub.
 - Initial Google Gemini integration.
 - Purchase-suggestion submission and acquisition-review screens and REST endpoints (underlying services complete).
 - Initial AI evaluation cases.
@@ -959,7 +965,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified; the Figma share link and clickable flow were previously checked by the developer and final PDF review is deferred. M3 security, REST/OpenAPI, member purchase-suggestion submission and staff review services are implemented. Step 28.1a passed CI #34. Flyway V5 and Step 28.1b passed the developer's local verification with 517 tests; Step 28.1b CI is pending. Member/staff interfaces, REST endpoints, the AI stub/provider and evaluation remain pending.
+**Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, REST/OpenAPI and human suggestion services are CI-verified through #35. Step 28.2 offline AI workflow is locally verified (562 tests), CI pending. UI/REST adapters, live Gemini and evaluation remain pending.
 
 **Implemented and verified:**
 
@@ -996,8 +1002,8 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Springdoc OpenAPI 3.3.0 and Swagger UI document the 13 operations on seven `/api/v1` paths, using precise statuses, input schema constraints and session/CSRF requirements.
 - MEMBER purchase-suggestion submission service, validated DTOs, enabled-account enforcement and PENDING persistence; Step 28.1a passed CI #34.
 - LIBRARIAN/ADMIN purchase-suggestion review service with pending queue/details, final decisions, reviewer identity, timestamp, optional notes, row locking, conflict handling and AI-independent manual review. V5 schema and new tests passed locally.
-- The developer reported the complete Maven suite passing with 517 tests after Step 28.1b (including review concurrency). Step 28.1b CI is pending. Step 27 OpenAPI remains CI-verified with nine dedicated integration tests and the documented authenticated Swagger UI check.
-- GitHub Actions Java CI #34 passed for Step 28.1a commit `74772ba`; Step 28.1b awaits its own CI run.
+- The developer reported 562 passing tests after Step 28.2, including 45 new AI tests. Step 28.2 CI is pending. Step 27 OpenAPI remains CI-verified with nine dedicated integration tests and the documented authenticated Swagger UI check.
+- GitHub Actions Java CI #35 passed for Step 28.1b commit `90d4880`.
 
 **Prepared and reviewed:**
 
@@ -1027,7 +1033,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Loan renewal services.
 - Reservation allocation and expiration.
 - Overdue fine calculation and reconciliation.
-- Purchase-suggestion submission/review screens and REST API, member history, AI provider/stub integration and structured AI evaluation (both submission and human review services are implemented).
+- Purchase-suggestion submission/review screens, member history, REST API and explicit human confirmation of AI recommendations (underlying submission, review and offline analysis services implemented).
 - Live Google Gemini integration and evaluation.
 - Scheduled processing.
 - Internationalization.

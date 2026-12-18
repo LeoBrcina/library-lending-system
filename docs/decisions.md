@@ -75,20 +75,24 @@ The professor's official assignment takes precedence over project decisions. An 
 
 | ID | Accepted decision | Implementation status / notes |
 |---|---|---|
-| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Step 28.1a MEMBER submission service passed CI #34. Step 28.1b staff-only review service and V5 review constraints passed local verification (517 tests); its CI is pending. Screens, REST routes, AI analysis and evaluations remain pending. |
-| D-030 | Retain multiple AI analysis results for a purchase suggestion and keep AI output separate from the librarian's decision. | `PurchaseSuggestions` and `AiSuggestionResults` tables implemented in V1. JPA mappings and repositories implemented. Multiple analysis results and separate review information verified through integration tests. Workflow pending. |
+| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Submission and review CI-verified through #35; offline AI workflow locally verified (562 tests). Screens, REST and evaluation pending. |
+| D-030 | Retain multiple AI analysis results for a purchase suggestion and keep AI output separate from the librarian's decision. | Multiple attempts and separate human decisions implemented and locally verified in Step 28.2c. |
 | D-031 | Nightly fine accrual must be idempotent and safe across multiple application instances. Use Quartz JDBC persistence or documented distributed locking. | Fine accrual entity, repository and database uniqueness constraint implemented. Scheduler design pending ADR-003. |
 | D-039 | Use **Google Gemini API** as the primary AI provider. | Accepted; integration not implemented. |
 | D-040 | Start evaluation with **Gemini 2.5 Flash-Lite**, with **Gemini 2.5 Flash** as a possible alternative. | Provisional choice; live availability and behavior not verified. |
-| D-041 | Supply Gemini with the member's suggestion, permitted categories and relevant existing catalog titles. Do not assume the model knows the library inventory. | Planned. |
-| D-042 | Require structured AI output containing category suggestions and possible duplicate candidates. Validate category and title identifiers before accepting results. | PostgreSQL JSONB mapping implemented and tested using structured Java collections. Response schema and validation pending ADR-002. |
-| D-043 | Separate AI integration from business logic through a provider-independent Java interface and a deterministic test stub. | Planned. |
-| D-044 | AI output is advisory. A librarian must confirm the final decision; AI must not independently approve purchases or change catalog records. | Step 28.1b adds human-only final review in the LIBRARIAN/ADMIN service, independent of AI processing success. AI integration, UI and REST adapters are pending. |
+| D-041 | Supply Gemini with the member's suggestion, permitted categories and relevant existing catalog titles. Do not assume the model knows the library inventory. | Step 28.2b loads real categories and relevant title projections; live Gemini transmission pending. |
+| D-042 | Require structured AI output containing category suggestions and possible duplicate candidates. Validate category and title identifiers before accepting results. | Typed output, identifier/score validation and JSONB persistence locally verified; ADR-002 pending. |
+| D-043 | Separate AI integration from business logic through a provider-independent Java interface and a deterministic test stub. | Step 28.2a implemented with 12 passing stub unit tests; full offline workflow verified locally. |
+| D-044 | AI output is advisory. A librarian must confirm the final decision; AI must not independently approve purchases or change catalog records. | Human-only review passed CI #35; Step 28.2c verifies manual review during analysis. Explicit recommendation confirmation UI/REST pending. |
 | D-045 | Keep AI credentials outside Git, limit personal data, control request volume and handle timeouts, quotas and invalid responses. | Planned. |
 | D-046 | Evaluate the live AI integration with at least ten documented cases, including English/Croatian suggestions, duplicates, ambiguous inputs and unmatched titles. | Evaluation pending in `docs/ai-evaluation.md`. |
 | D-068 | Accept new purchase suggestions only from authenticated MEMBER accounts that still exist and are enabled in PostgreSQL. Resolve member identity from the security context, not a request field. Require a title (up to 255 characters) and description (up to 4,000 characters), trim input, and persist the suggestion as PENDING in a service transaction. Keep submission independent of AI execution and human review. | Step 28.1a implemented with 12 unit and six Spring/PostgreSQL tests; commit `74772ba` passed GitHub Actions CI #34. |
 | D-069 | Add optional review notes (up to 2,000 characters); accept only APPROVED or REJECTED as final staff decisions and never reopen a reviewed suggestion automatically. Use shared Flyway V5 for review notes and database constraints requiring final reviewer and timestamp, leaving pending suggestions unreviewed. Preserve demo-only V4 separately. | Step 28.1b.1 applied Flyway V5 and updated JPA/repository tests; developer verified V5 in Flyway history and 489 local tests passing. Review history remains stored on the suggestion; no separate audit table was introduced. |
-| D-070 | Let only LIBRARIAN/ADMIN review purchase suggestions; derive the reviewer from the active database-backed identity, hold a pessimistic write lock until the decision transaction commits, and reject second decisions as conflicts. Permit manual decisions when AI processing is pending, failed or absent; do not modify catalog data. | Step 28.1b.2 added review services and 28 tests (17 unit, ten Spring/PostgreSQL integration and one two-transaction concurrency case); developer reported 517 local tests passing. CI is pending commit/push; screens and endpoints remain future work. |
+| D-070 | Let only LIBRARIAN/ADMIN review purchase suggestions; derive the reviewer from the active database-backed identity, hold a pessimistic write lock until the decision transaction commits, and reject second decisions as conflicts. Permit manual decisions when AI processing is pending, failed or absent; do not modify catalog data. | Step 28.1b.2 added 28 tests including independent-transaction concurrency; 517 local tests and CI #35 passed. Screens and endpoints pending. |
+
+| D-071 | Use immutable typed AI input/output records and an interchangeable provider interface. Default to an offline deterministic English/Croatian keyword and normalized-title stub; scores are advisory heuristics. Limit output to three categories and five duplicates. | Step 28.2a: 12 new tests, 529 locally passing. |
+| D-072 | Retrieve actual category codes/names and up to 30 relevant catalog titles, including inactive records. Rank exact normalized title matches then shared words and ID. Reject the entire invalid output: unknown/repeated identifiers, non-finite or out-of-range scores, excessive recommendations or missing/over-500-character duplicate reasons. Empty output is valid. | Step 28.2b: 18 new tests, 547 locally passing. Lexical retrieval and normalization limitations remain. |
+| D-073 | Allow active staff to analyze pending suggestions explicitly. Serialize attempt creation/completion through parent-row locks, run providers outside transactions, persist validated JSONB snapshots or FAILED without recommendations, retain history and allow explicit retry. Recover stale PENDING attempts on a new request after five minutes; reject late writes to recovered attempts. Keep human decisions independent. | Step 28.2c: 15 new integration tests, 562 locally passing; CI pending. No new migration or external API calls. |
 
 ### AI provider rationale
 
@@ -144,8 +148,8 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 |---|---|
 | Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user management implemented. Disabled database-authenticated sessions are invalidated on their next request; further member/admin workflows remain. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Four public GET and nine protected write endpoints implemented for the Book Title/Physical Copy aggregate. Read responses, validated write DTOs, 201/200/204 statuses and 400/404/409 `ProblemDetail` handling are covered. Step 27 adds documented OpenAPI 3.1/Swagger UI and nine integration tests. API-native unauthenticated responses remain a potential future refinement. |
-| AI feature through screen and endpoint | Purchase Suggestion and AI Result persistence implemented; Google Gemini integration pending. |
-| AI provider abstraction and deterministic stub tests | Planned. |
+| AI feature through screen and endpoint | Offline service workflow implemented; screen, endpoint, human recommendation confirmation and Gemini pending. |
+| AI provider abstraction and deterministic stub tests | Implemented and locally verified in Step 28.2 (45 added tests). |
 | JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer confirmed a passing full local suite after Step 27 (469 tests), including 103 REST write MVC tests and nine OpenAPI integration tests. Testcontainers, remaining required test categories and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
@@ -427,8 +431,18 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 
 - Step 28.1b.1 introduced `ReviewNotes` through shared Flyway V5, with a check constraint that pending requests have no review data and final decisions have a reviewer and timestamp. V4 is demo-only, so shared migration version V5 avoids a collision. The developer verified V5 in PostgreSQL Flyway history, two added repository tests and 489 locally passing tests.
 - Step 28.1b.2 introduced review command/details DTOs, not-found and review-conflict exceptions, and three LIBRARIAN/ADMIN service operations: pending queue, review details and final decision. Status is checked under a pessimistic write lock; the reviewer is derived from the enabled authenticated account. Review is independent of AI processing and does not create catalog records.
-- The developer reported `./mvnw clean verify` passing locally with 517 tests after 28 new review tests (17 Mockito, ten Spring/PostgreSQL and one concurrent-review test with independent transactions). CI for Step 28.1b remains pending commit and push. No new UI or API endpoints have been introduced.
-- Next: formalize the AI provider abstraction, deterministic stub and evaluation cases, then add UI/REST adapters in small increments.
+- The developer reported `./mvnw clean verify` passing locally with 517 tests after 28 new review tests (17 Mockito, ten Spring/PostgreSQL and one concurrent-review test with independent transactions). Step 28.1b passed CI #35 at `90d4880`. No new UI or API endpoints have been introduced.
+- Next increment implemented: Step 28.2 offline AI workflow (see below).
+
+### Offline AI analysis workflow — 2026-12-18
+
+Step 28.2 implements a provider-independent AI interface, immutable typed contracts and a deterministic offline stub (default via `library.ai.provider`). The input factory loads database categories and up to 30 relevant catalog titles, including inactive titles. PostgreSQL ranks exact normalized matches before shared-word matches. The validator rejects unknown or repeated identifiers, non-finite/out-of-range scores, excessive recommendations and invalid explanations. Empty recommendations are valid.
+
+Staff can explicitly analyze pending suggestions. Short transactions lock the parent suggestion when creating and finishing an attempt; provider execution occurs outside a database transaction. Valid results are persisted as COMPLETED JSONB snapshots; failures are recorded as FAILED without recommendations. Prior attempts are retained, retries are explicit and a subsequent request can recover a PENDING attempt after five minutes. Late results cannot overwrite recovered attempts. AI never changes catalog records or makes the final purchase decision.
+
+The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 CI is pending commit and push. No live provider calls, new dependencies or database migrations were introduced.
+
+Lexical candidate retrieval cannot guarantee translated or semantic matches. Stub scores are heuristic, not calibrated probabilities. AI workflow tests simulate interleaved requests, not a parallel load test. Live Gemini, provider/model provenance, privacy and request controls, staff/member screens, REST access, explicit human confirmation of recommendations, ADR-002 and formal evaluation remain outstanding.
 
 ### Next development work
 
@@ -438,7 +452,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
 - Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
-- Commit and CI-verify Step 28.1b, then proceed to the AI provider port and deterministic stub, followed by UI/REST integration, circulation, scheduling, internationalization, testing and deployment requirements.
+- Commit and CI-verify Step 28.2, then implement UI/REST adapters, live Gemini and evaluation, followed by remaining circulation, scheduling, internationalization, testing and deployment requirements.
 
 ## 9. Change management
 

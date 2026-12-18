@@ -641,7 +641,34 @@
 - **AI assistance:** Proposed immutable staff review DTOs, a transactionally locked review method, a pending queue and details lookup, reviewer-account validation, final-decision checks and focused tests. Added a concurrency test using two independent transactions and opposing decisions.
 - **Developer work and verification:** Implemented the new service methods and tests and reported 517 tests passing in the full Maven suite. This includes 28 new review tests (17 unit, ten Spring/PostgreSQL integration and one concurrent-review test). The AI did not execute the developer's local suite independently.
 - **Files:** `PurchaseSuggestionService.java`, `PurchaseSuggestionServiceImpl.java`, `PurchaseSuggestionReviewCommand.java`, `PurchaseSuggestionReviewDetails.java`, `PurchaseSuggestionNotFoundException.java`, `PurchaseSuggestionReviewConflictException.java`, `PurchaseSuggestionReviewServiceTests.java`, `PurchaseSuggestionReviewIntegrationTests.java`, `PurchaseSuggestionReviewConcurrencyTests.java`.
-- **Limitations:** No staff/member web interface, REST endpoint, real Gemini provider, deterministic stub or AI evaluation has been completed. Step 28.1b CI is pending commit and push.
+- **Limitations:** No staff/member web interface, REST endpoint, real Gemini provider, deterministic stub or AI evaluation has been completed. Step 28.1b passed CI #35 at `90d4880`.
+
+### AI-060 — Provider-independent AI contracts and deterministic stub
+
+- **Date:** 2026-12-18.
+- **Task:** Step 28.2a: establish an offline, interchangeable AI provider.
+- **AI assistance:** Proposed immutable input/output records, provider interface, conditional stub bean, keyword classification, normalized title matching and Jaccard similarity, stable ordering and recommendation limits. Supplied 12 unit tests.
+- **Developer work and verification:** Applied the files and reported passing verification (529 total tests). AI did not execute the local suite.
+- **Files:** `PurchaseSuggestionAnalysisInput.java`, `PurchaseSuggestionAnalysisOutput.java`, `PurchaseSuggestionAiProvider.java`, `StubPurchaseSuggestionAiProvider.java`, `StubPurchaseSuggestionAiProviderTests.java`.
+- **Limitations:** Heuristic scores are not calibrated probabilities; lexical matching is not semantic analysis. No external calls.
+
+### AI-061 — Database candidate retrieval and output validation
+
+- **Date:** 2026-12-18.
+- **Task:** Step 28.2b: ground provider input and validate untrusted output.
+- **AI assistance:** Proposed PostgreSQL title-ranking projection, input factory using real categories and up to 30 catalog candidates, strict identifier/score/reason validation and 18 unit/integration tests.
+- **Developer work and verification:** Applied the changes and reported passing verification (547 total tests). AI did not independently execute the local suite.
+- **Files:** `BookTitleRepository.java`, `PurchaseSuggestionAnalysisInputFactory.java`, `PurchaseSuggestionAnalysisValidator.java`, `InvalidAiAnalysisOutputException.java`, `PurchaseSuggestionAnalysisValidatorTests.java`, `PurchaseSuggestionAnalysisInputFactoryIntegrationTests.java`.
+- **Limitations:** Lexical candidate retrieval can miss translations and semantic matches; Java and PostgreSQL normalization differ for some characters. Validation does not establish semantic correctness.
+
+### AI-062 — Persisted offline analysis lifecycle
+
+- **Date:** 2026-12-18.
+- **Task:** Step 28.2c: orchestrate authorized analysis, persist outcomes and preserve independent human review.
+- **AI assistance:** Proposed TransactionTemplate boundaries, parent-row locking, provider execution outside transactions, JSONB snapshots, failure/retry behavior, five-minute stale-attempt recovery and 15 Spring/PostgreSQL workflow tests.
+- **Developer work and verification:** Implemented the files and confirmed all 562 tests passing. AI did not run the local suite independently. Step 28.2 CI pending commit/push.
+- **Files:** `PurchaseSuggestionAnalysisResult.java`, `PurchaseSuggestionAnalysisConflictException.java`, `PurchaseSuggestionAnalysisService.java`, `PurchaseSuggestionAnalysisWorkflowIntegrationTests.java`.
+- **Limitations:** Interleaving tests are not a parallel AI stress test. No live Gemini, provider provenance, UI/REST, explicit recommendation confirmation or formal evaluation completed. No new migrations or external API requests.
 
 ## Verification summary
 
@@ -897,7 +924,18 @@
 | Review service | LIBRARIAN/ADMIN queue, details and final APPROVED/REJECTED decisions implemented. Review notes are optional and bounded; reviewer identity is derived from an enabled authenticated account. |
 | Concurrency | Two-transaction test passed locally; only one competing review succeeded. No concurrent production-load measurement is claimed. |
 | Automated tests | Developer reported 489 passing after 28.1b.1 and 517 after 28.1b.2, including 28 new service/concurrency tests. |
-| CI | Pending Step 28.1b commit and push; previous Step 28.1a CI #34 passed. |
+| CI | Step 28.1b commit `90d4880` passed GitHub Actions CI #35. |
+
+### Offline AI analysis — 2026-12-18
+
+| Area | Verified result |
+|---|---|
+| Stub | 12 new unit tests; deterministic offline behavior. |
+| Retrieval and validation | 12 validator unit and six PostgreSQL integration tests. |
+| Workflow | 15 integration tests covering persistence, transaction boundaries, authorization, failure/retry, stale recovery and manual review independence. |
+| Regression | Developer confirmed 562 passing tests; 45 new tests in Step 28.2. |
+| CI | Step 28.2 pending commit and push; previous CI #35 passed. |
+| Scope | No live provider calls, UI/REST, formal evaluation or migration. |
 
 ## Remaining work
 
@@ -909,10 +947,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, member/staff purchase-suggestion UI and REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review service and V5 schema have passed the developer's local verification with 517 tests; its CI is pending.
+Circulation services, administrator role assignment, member/staff purchase-suggestion UI and REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 offline analysis passed 562 local tests; its CI is pending.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. Web/API adapters, an AI stub/provider and evaluation cases remain future work.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow is locally verified. Web/API adapters, live Gemini and evaluation cases remain future work.
