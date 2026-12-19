@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<section class="form-panel acquisition-detail-panel acquisition-analysis"
+         th:fragment="analysisPanel"
+         aria-labelledby="analysis-heading">
+
+    <div class="form-panel__heading">
+
+        <h2 id="analysis-heading">
+            AI Analysis
+        </h2>
+
+        <p>
+            Review suggested categories and possible duplicate
+            catalog titles before making an acquisition decision.
+        </p>
+
+    </div>
+
+    <div class="acquisition-analysis__advisory">
+
+        <h3>Decision Support</h3>
+
+        <p>
+            AI recommendations are advisory. A librarian must make
+            the final decision. AI does not automatically approve
+            suggestions, purchase books or modify catalog records.
+        </p>
+
+    </div>
+
+    <div class="form-error-summary acquisition-analysis__message"
+         role="alert"
+         th:if="${analysisHistoryUnavailable == true}">
+
+        <p class="form-error-summary__heading">
+            Analysis history unavailable
+        </p>
+
+        <p>
+            Stored AI recommendations could not be displayed.
+            The suggestion remains available for manual review.
+        </p>
+
+    </div>
+
+    <div class="acquisition-analysis__overview"
+         th:unless="${analysisHistoryUnavailable == true}">
+
+        <div th:if="${latestAnalysis == null}">
+
+            <h3>Not Analyzed</h3>
+
+            <p>
+                No AI analysis has been performed for this suggestion.
+            </p>
+
+        </div>
+
+        <div th:if="${latestAnalysis != null}">
+
+            <div class="acquisition-analysis__overview-heading">
+
+                <h3>Latest Analysis</h3>
+
+                <span th:replace="~{fragments/acquisition-analysis :: processingStatus(${latestAnalysis.processingStatus})}">
+                </span>
+
+            </div>
+
+            <dl class="acquisition-metadata acquisition-metadata--details">
+
+                <div>
+
+                    <dt>Analysis reference</dt>
+
+                    <dd th:text="|#${latestAnalysis.id}|">
+                        #1
+                    </dd>
+
+                </div>
+
+                <div>
+
+                    <dt>Started</dt>
+
+                    <dd>
+                        <time th:datetime="${latestAnalysis.createdAt}"
+                              th:text="${#temporals.format(latestAnalysis.createdAt, 'dd MMM yyyy, HH:mm XXX')}">
+                            19 Dec 2026, 12:00 Z
+                        </time>
+                    </dd>
+
+                </div>
+
+            </dl>
+
+            <p class="acquisition-analysis__state-notice"
+               th:if="${latestAnalysis.processingStatus.name() == 'PENDING'}">
+
+                An analysis attempt is in progress or awaiting recovery.
+                Refresh to check its status. An interrupted attempt
+                can be retried after the recovery interval.
+
+            </p>
+
+            <p class="acquisition-analysis__state-notice"
+               th:if="${latestAnalysis.processingStatus.name() == 'FAILED'}">
+
+                The latest analysis failed. Previous successful
+                results, if available, are retained in the history below.
+
+            </p>
+
+        </div>
+
+    </div>
+
+    <div class="acquisition-analysis__actions"
+         th:if="${suggestion.status.name() == 'PENDING'}">
+
+        <a class="button button--secondary"
+           th:href="@{/staff/acquisitions/{id}(id=${suggestion.id})}">
+            Refresh Status
+        </a>
+
+        <form th:action="@{/staff/acquisitions/{id}/analyze(id=${suggestion.id})}"
+              method="post">
+
+            <button class="button button--primary"
+                    type="submit"
+                    th:text="${analysisHistoryUnavailable == true
+                        ? 'Run AI Analysis'
+                        : latestAnalysis == null
+                            ? 'Run AI Analysis'
+                            : latestAnalysis.processingStatus.name() == 'FAILED'
+                                ? 'Retry Analysis'
+                                : latestAnalysis.processingStatus.name() == 'PENDING'
+                                    ? 'Retry Analysis'
+                                    : 'Run Analysis Again'}">
+
+                Run AI Analysis
+
+            </button>
+
+        </form>
+
+    </div>
+
+    <p class="acquisition-detail__notice"
+       th:unless="${suggestion.status.name() == 'PENDING'}">
+
+        This suggestion has already been reviewed.
+        Its AI analysis history is read-only.
+
+    </p>
+
+    <div class="acquisition-analysis__history"
+         th:if="${!#lists.isEmpty(analysisHistory)}">
+
+        <div class="acquisition-analysis__history-heading">
+
+            <h3>
+                Analysis History
+
+                <span class="catalog-toolbar__count"
+                      th:text="${#lists.size(analysisHistory)}">
+                    1
+                </span>
+            </h3>
+
+            <p>
+                Most recent attempts first.
+            </p>
+
+        </div>
+
+        <details class="acquisition-analysis__attempt"
+                 th:each="attempt, iteration : ${analysisHistory}"
+                 th:attr="open=${iteration.first ? 'open' : null}">
+
+            <summary class="acquisition-analysis__attempt-summary">
+
+                <div class="acquisition-analysis__attempt-reference">
+
+                    <strong th:text="|Analysis #${attempt.id}|">
+                        Analysis #1
+                    </strong>
+
+                    <span class="acquisition-analysis__latest-label"
+                          th:if="${iteration.first}">
+                        Latest
+                    </span>
+
+                    <time th:datetime="${attempt.createdAt}"
+                          th:text="${#temporals.format(attempt.createdAt, 'dd MMM yyyy, HH:mm XXX')}">
+                        19 Dec 2026, 12:00 Z
+                    </time>
+
+                </div>
+
+                <span th:replace="~{fragments/acquisition-analysis :: processingStatus(${attempt.processingStatus})}">
+                </span>
+
+            </summary>
+
+            <div class="acquisition-analysis__attempt-content">
+
+                <th:block th:if="${attempt.processingStatus.name() == 'COMPLETED'}">
+
+                    <div th:replace="~{fragments/acquisition-analysis :: recommendations(${attempt})}">
+                    </div>
+
+                </th:block>
+
+                <p class="acquisition-detail__notice"
+                   th:if="${attempt.processingStatus.name() == 'PENDING'}">
+
+                    Recommendations are not yet available.
+
+                </p>
+
+                <p class="acquisition-detail__notice"
+                   th:if="${attempt.processingStatus.name() == 'FAILED'}">
+
+                    This attempt did not produce validated recommendations.
+
+                </p>
+
+            </div>
+
+        </details>
+
+    </div>
+
+</section>
+
+
+<!-- Shared processing status -->
+
+<span class="catalog-status analysis-status"
+      th:fragment="processingStatus(status)"
+      th:classappend="|analysis-status--${#strings.toLowerCase(status.name())}|"
+      th:switch="${status.name()}">
+
+    <th:block th:case="'PENDING'">
+        Processing
+    </th:block>
+
+    <th:block th:case="'COMPLETED'">
+        Completed
+    </th:block>
+
+    <th:block th:case="'FAILED'">
+        Failed
+    </th:block>
+
+</span>
+
+
+<!-- Recommendations belonging to one persisted attempt -->
+
+<div class="acquisition-recommendations"
+     th:fragment="recommendations(attempt)">
+
+    <section class="acquisition-recommendations__section">
+
+        <div class="acquisition-recommendations__heading">
+
+            <h4>Suggested Categories</h4>
+
+            <p>
+                Category confidence scores provided by the analysis.
+            </p>
+
+        </div>
+
+        <p class="acquisition-detail__notice"
+           th:if="${#lists.isEmpty(attempt.suggestedCategories)}">
+
+            No categories were recommended.
+
+        </p>
+
+        <div class="acquisition-recommendations__list"
+             th:unless="${#lists.isEmpty(attempt.suggestedCategories)}">
+
+            <article class="acquisition-recommendation"
+                     th:each="category : ${attempt.suggestedCategories}">
+
+                <div class="acquisition-recommendation__header">
+
+                    <div class="acquisition-recommendation__identity">
+
+                        <h5 th:text="${category.name}">
+                            Technology
+                        </h5>
+
+                        <span class="acquisition-recommendation__code"
+                              th:text="${category.code}">
+                            TECHNOLOGY
+                        </span>
+
+                    </div>
+
+                    <div class="acquisition-recommendation__score">
+
+                        <strong th:text="|${#numbers.formatDecimal(category.confidence * 100, 1, 1)}%|">
+                            90.0%
+                        </strong>
+
+                        <span>Confidence</span>
+
+                    </div>
+
+                </div>
+
+                <meter class="acquisition-recommendation__meter"
+                       min="0"
+                       max="1"
+                       th:value="${category.confidence}"
+                       th:attr="aria-label=|Confidence for ${category.name}|">
+
+                    Category confidence
+
+                </meter>
+
+            </article>
+
+        </div>
+
+    </section>
+
+    <section class="acquisition-recommendations__section">
+
+        <div class="acquisition-recommendations__heading">
+
+            <h4>Potential Duplicate Titles</h4>
+
+            <p>
+                Existing catalog titles identified as possible matches.
+            </p>
+
+        </div>
+
+        <p class="acquisition-detail__notice"
+           th:if="${#lists.isEmpty(attempt.duplicateCandidates)}">
+
+            No potential duplicate titles were identified.
+
+        </p>
+
+        <div class="acquisition-recommendations__list"
+             th:unless="${#lists.isEmpty(attempt.duplicateCandidates)}">
+
+            <article class="acquisition-recommendation"
+                     th:each="duplicate : ${attempt.duplicateCandidates}">
+
+                <div class="acquisition-recommendation__header">
+
+                    <div class="acquisition-recommendation__identity">
+
+                        <h5>
+
+                            <a class="catalog-table__title"
+                               th:href="@{/catalog/{id}(id=${duplicate.titleId})}"
+                               th:text="${duplicate.title}">
+
+                                Clean Code
+
+                            </a>
+
+                        </h5>
+
+                        <span class="acquisition-recommendation__code"
+                              th:text="|Catalog title #${duplicate.titleId}|">
+
+                            Catalog title #42
+
+                        </span>
+
+                    </div>
+
+                    <div class="acquisition-recommendation__score">
+
+                        <strong th:text="|${#numbers.formatDecimal(duplicate.similarity * 100, 1, 1)}%|">
+
+                            95.0%
+
+                        </strong>
+
+                        <span>Similarity</span>
+
+                    </div>
+
+                </div>
+
+                <meter class="acquisition-recommendation__meter"
+                       min="0"
+                       max="1"
+                       th:value="${duplicate.similarity}"
+                       th:attr="aria-label=|Similarity for ${duplicate.title}|">
+
+                    Title similarity
+
+                </meter>
+
+                <p class="acquisition-recommendation__reason"
+                   th:if="${duplicate.reason != null}"
+                   th:text="${duplicate.reason}">
+
+                    Matching title and subject.
+
+                </p>
+
+                <p class="acquisition-recommendation__reason"
+                   th:unless="${duplicate.reason != null}">
+
+                    No explanation was recorded for this match.
+
+                </p>
+
+            </article>
+
+        </div>
+
+    </section>
+
+    <p class="acquisition-analysis__score-notice">
+
+        Confidence and similarity scores are advisory estimates,
+        not verified probabilities. Check recommendations against
+        the member's request and the current catalog.
+
+    </p>
+
+</div>
+
+</body>
+</html>

@@ -19,7 +19,7 @@ Development follows the course milestones M1-M4 and the final submission require
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
-Step 28.1a passed CI #34 and Step 28.1b passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; CI for Step 28.3a is pending commit and push. Staff-facing screens, purchase-suggestion REST endpoints and live Gemini remain pending.
+Step 28.1a passed CI #34, Step 28.1b passed CI #35 and Step 28.2 passed CI #36. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. CI for this increment is pending commit and push.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
@@ -157,7 +157,7 @@ Implemented:
 - Withdraw or delete eligible copies.
 - Release repaired copies from maintenance.
 - View physical-copy conditions and circulation statuses.
-- Review purchase suggestions through service-layer operations (pending queue, details, final decisions); the librarian UI is not yet implemented.
+- Inspect pending purchase suggestions and their details; run offline AI analysis explicitly and inspect current and historical recommendations. Final decisions are implemented in the service layer; decision UI remains pending.
 
 Planned:
 
@@ -198,7 +198,7 @@ The persistence layer currently includes `PurchaseSuggestion` and `AiSuggestionR
 
 Step 28.1a adds `PurchaseSuggestionService.submit`, a validated service command and an immutable result DTO. Submission is limited to authenticated users with MEMBER authority, uses the database account associated with the security principal, rejects disabled/missing accounts and initially records PENDING. Suggested titles allow up to 255 characters and descriptions up to 4,000. It passed CI #34 with 18 added service tests.
 
-Step 28.1b adds staff-only `findPendingForReview`, `findReviewDetails` and `review` operations, with validated APPROVED/REJECTED decisions and optional notes of up to 2,000 characters. Flyway V5 adds review notes and a check constraint requiring consistent final reviewer/timestamp data. The review transaction locks the suggestion row and rejects a second decision; unit, integration and concurrent-review tests passed locally. A librarian may decide without a successful AI analysis. No purchase is made and no catalog record is created by a review decision. The service is not yet exposed through an endpoint or screen.
+Step 28.1b adds staff-only `findPendingForReview`, `findReviewDetails` and `review` operations, with validated APPROVED/REJECTED decisions and optional notes of up to 2,000 characters. Flyway V5 adds review notes and a check constraint requiring consistent final reviewer/timestamp data. The review transaction locks the suggestion row and rejects a second decision; unit, integration and concurrent-review tests passed locally. A librarian may decide without a successful AI analysis. No purchase is made and no catalog record is created by a review decision. Queue and details are now exposed through staff MVC screens; final decision submission and REST exposure remain pending.
 
 AI recommendations are stored separately from the librarian's review information. Multiple analysis results can be associated with the same purchase suggestion.
 
@@ -212,13 +212,23 @@ Staff can explicitly analyze pending suggestions. Short transactions lock the pa
 
 The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. No live provider calls, new dependencies or database migrations were introduced.
 
-Lexical candidate retrieval cannot guarantee translated or semantic matches. Stub scores are heuristic, not calibrated probabilities. AI workflow tests simulate interleaved requests, not a parallel load test. Live Gemini, provider/model provenance, privacy and request controls, staff screens, REST access, explicit human confirmation of recommendations, ADR-002 and formal evaluation remain outstanding.
+Lexical candidate retrieval cannot guarantee translated or semantic matches. Stub scores are heuristic, not calibrated probabilities. AI workflow tests simulate interleaved requests, not a parallel load test. Live Gemini, provider/model provenance, privacy and request controls, final decision UI, REST access, explicit human confirmation of recommendations, ADR-002 and formal evaluation remain outstanding.
 
 Members can submit a title (255 characters) and description (4,000 characters) at `/member/purchase-suggestions` and view their own history, status, timestamps and librarian feedback. History requires MEMBER authority and an enabled database account still holding MEMBER; member identity is resolved from the principal, never from request data. Results are ordered by submission timestamp descending, then ID descending. A dedicated DTO excludes reviewer identity and AI data. The MVC form uses validation, CSRF, Post/Redirect/Get and success flash messages; desktop and mobile navigation are role-aware.
 
-Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; CI for Step 28.3a is pending commit and push.
+Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`.
 
 The developer verified submission, history, access rules and responsive presentation in the browser. Review notes are member-visible feedback, not confidential internal notes. Existing submission authorization has not yet been harmonized with the persisted-role check used by history. Full localization and final Figma alignment remain pending.
+
+#### Staff acquisition and AI analysis interface
+
+Staff can open the pending acquisition queue at `/staff/acquisitions` and inspect a suggestion at `/staff/acquisitions/{id}`. The queue retains oldest-first service ordering. LIBRARIAN and ADMIN authority is required for `/staff/**`; desktop and mobile navigation is role-aware. Details remain accessible after a decision. Staff can explicitly submit a CSRF-protected POST to `/staff/acquisitions/{id}/analyze`; the controller uses Post/Redirect/Get with outcome messages. A GET or refresh only retrieves persisted results. Analysis history requires an enabled database account still holding a staff role. Immutable DTOs present original JSONB category and title snapshots, scores and explanations, newest attempt first with descending ID as tie-breaker. Pending and failed attempts expose no recommendations. Prior results remain available after a failed retry or final human decision. The newest attempt expands by default, with responsive category and duplicate displays, catalog links and advisory notices. Retry eligibility remains enforced by the existing analysis service.
+
+The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. CI for this increment is pending commit and push.
+
+The developer reported successful desktop/mobile and manual workflow checks. A local screenshot of Clean Code suggestion #961 shows two analysis attempts, latest attempt #629 COMPLETED, Technology & Computing (`TECHNOLOGY_COMPUTING`) at 90.0% heuristic confidence and no identified duplicates. This is offline stub evidence, not live Gemini evaluation or an accuracy measurement. The screenshot does not establish that the catalog contains no duplicate. The developer corrected misplaced acquisition HTML templates after 68 initial rendering errors, then reported all 629 tests passing for Step 28.3b. No new dependencies or migrations were introduced.
+
+Remaining work includes explicit human confirmation and final decision UI, purchase-suggestion REST/OpenAPI, persisted-role harmonization for older submission/review/queue services, live Gemini with provider provenance and request controls, formal evaluation, localization and final Figma alignment. History is unpaginated; malformed stored essential fields cause a mapping error and the MVC panel degrades to an unavailable notice. The current controller catches IllegalStateException for that fallback. Historical catalog links may return 404 if titles are deleted.
 
 ## 4. Key Business Rules
 
@@ -595,7 +605,7 @@ The following table maps the approved Figma designs to the current or planned Th
 | Book Title Details & Physical Copies | `templates/catalog/details.html` | Implemented |
 | Book Catalog — Empty Results | `templates/catalog/list.html` | Implemented |
 | Edit Book Title — Validation Errors | `templates/catalog/edit.html` | Implemented |
-| AI-Assisted Purchase Suggestion Review | Acquisitions review template | Planned |
+| AI-Assisted Purchase Suggestion Review | `/staff/acquisitions/{id}` | Queue/details and offline AI panel implemented; final decision controls and Figma alignment pending |
 | Book Catalog — Mobile 390 | Responsive catalog layout | Implemented |
 | Edit Book Title — Mobile 390 | Responsive Book Title form | Implemented |
 
@@ -712,7 +722,7 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. No live provider calls, new dependencies or database migrations were introduced. The earlier review concurrency test verifies that exactly one of two competing final decisions succeeds. Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; CI for Step 28.3a is pending commit and push. A measured JaCoCo service-coverage percentage has not yet been established.
+The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. No live provider calls, new dependencies or database migrations were introduced. The earlier review concurrency test verifies that exactly one of two competing final decisions succeeds. Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. CI for this increment is pending commit and push. A measured JaCoCo service-coverage percentage has not yet been established.
 
 The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
 
@@ -787,7 +797,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed 603 local tests; its CI is pending.
+**Latest verified CI checkpoint:** Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. Steps 28.3b–28.3c passed 678 local tests; CI pending.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -916,13 +926,14 @@ Implemented:
 - Step 28.1a MEMBER-only purchase-suggestion submission service, 18 tests and successful CI #34.
 - Step 28.1b LIBRARIAN/ADMIN review service, V5 constraints and pessimistic locking; 517 local tests and CI #35 passed.
 - Step 28.2 offline provider abstraction, catalog context, validation and persisted analysis workflow; 45 added tests, 562 locally passing and CI #36 successful.
-- Step 28.3a secure member history and submission interface; 41 added tests, 603 locally passing and developer-reported manual checks successful; CI pending.
+- Step 28.3a secure member history and submission interface; 41 added tests, 603 locally passing and CI #37 successful.
+- Steps 28.3b–28.3c staff acquisition interface, persisted AI history and explicit offline analysis UI; 75 added tests, 678 locally passing and developer-reported manual checks successful; CI pending.
 
 Planned:
 
 - Additional member, librarian and administrator workflows, including administrator role assignment.
 - Initial Google Gemini integration.
-- Acquisition-review screens, AI controls, explicit recommendation confirmation and purchase-suggestion REST endpoints.
+- Final acquisition decision controls, explicit recommendation confirmation and purchase-suggestion REST endpoints.
 - Initial AI evaluation cases.
 
 Circulation services and member workflows will also be scheduled according to their dependencies.
@@ -975,7 +986,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, REST/OpenAPI, human suggestion services and offline AI are CI-verified through #36. Step 28.3a member suggestion web functionality is locally verified (603 tests); CI pending. Staff UI, REST adapters, live Gemini and evaluation remain pending.
+**Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI, human suggestion services, offline AI and member web functionality are CI-verified through #37. Staff queue, details and AI analysis UI are locally verified (678 tests); CI pending. Human confirmation and final decision UI, purchase-suggestion REST, live Gemini and evaluation remain pending.
 
 **Implemented and verified:**
 
@@ -1012,8 +1023,8 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Springdoc OpenAPI 3.3.0 and Swagger UI document the 13 operations on seven `/api/v1` paths, using precise statuses, input schema constraints and session/CSRF requirements.
 - MEMBER purchase-suggestion submission service, validated DTOs, enabled-account enforcement and PENDING persistence; Step 28.1a passed CI #34.
 - LIBRARIAN/ADMIN purchase-suggestion review service with pending queue/details, final decisions, reviewer identity, timestamp, optional notes, row locking, conflict handling and AI-independent manual review. V5 schema and new tests passed locally.
-- The developer reported 603 passing tests after Step 28.3a (41 new tests). Member suggestion submission and history are implemented and manually verified by the developer. Step 27 OpenAPI remains CI-verified with nine dedicated integration tests and the documented authenticated Swagger UI check.
-- GitHub Actions Java CI #36 passed for Step 28.2 commit `7fd3a84`; Step 28.3a CI is pending.
+- The developer reported 678 passing tests after Steps 28.3b–28.3c (75 new tests). Member and staff purchase-suggestion interfaces and offline analysis were manually checked by the developer. Step 27 OpenAPI remains CI-verified with nine dedicated integration tests and the documented authenticated Swagger UI check.
+- GitHub Actions Java CI #37 passed for Step 28.3a commit `2a91141`; Steps 28.3b–28.3c CI is pending.
 
 **Prepared and reviewed:**
 
@@ -1043,7 +1054,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Loan renewal services.
 - Reservation allocation and expiration.
 - Overdue fine calculation and reconciliation.
-- Staff purchase-suggestion review screens, AI result presentation, REST API and explicit human confirmation of AI recommendations (member submission and history UI and underlying services implemented).
+- Final purchase-suggestion decision UI, REST API and explicit human confirmation of AI recommendations (member and staff read interfaces and offline AI controls implemented).
 - Live Google Gemini integration and evaluation.
 - Scheduled processing.
 - Internationalization.

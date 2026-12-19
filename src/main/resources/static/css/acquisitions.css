@@ -1,0 +1,610 @@
+/* Staff acquisition queue and purchase-suggestion details. */
+
+.page-content--acquisitions > * {
+    width: 100%;
+    max-width: 1112px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.acquisition-queue {
+    min-width: 0;
+    margin-bottom: var(--space-3);
+}
+
+.acquisition-queue__table-wrapper {
+    overflow-x: auto;
+}
+
+.acquisition-queue__table {
+    min-width: 760px;
+}
+
+.acquisition-queue__title {
+    min-width: 140px;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-queue__email {
+    max-width: 220px;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-queue__table time {
+    font-size: 13px;
+}
+
+.acquisition-queue__mobile-list {
+    display: none;
+}
+
+.acquisition-queue__reference {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.acquisition-metadata {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.acquisition-metadata > div {
+    min-width: 0;
+}
+
+.acquisition-metadata dt {
+    margin-bottom: 6px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.acquisition-metadata dd {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-metadata--details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.acquisition-detail-panel {
+    min-width: 0;
+    margin-bottom: var(--space-3);
+}
+
+.acquisition-detail__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.acquisition-detail__heading {
+    min-width: 0;
+}
+
+.acquisition-detail__heading h2 {
+    margin: 8px 0 0;
+    color: var(--color-primary);
+    font-size: 24px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-detail__description {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.acquisition-detail__description h3 {
+    margin: 0 0 12px;
+    color: var(--color-primary);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.acquisition-detail__description p {
+    margin: 0;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-detail__notice {
+    margin: 0;
+    padding: var(--space-2);
+    background: var(--color-surface-subtle);
+    border-radius: var(--radius-control);
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-detail__description
++ .acquisition-detail__notice {
+    margin-top: var(--space-2);
+}
+
+.acquisition-page__footer {
+    display: flex;
+    justify-content: flex-start;
+}
+
+
+/* AI analysis and persisted recommendations. */
+
+.acquisition-analysis__message {
+    margin-bottom: var(--space-3);
+}
+
+.acquisition-analysis__message p:last-child {
+    margin-bottom: 0;
+}
+
+.acquisition-analysis__advisory {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-accent);
+    border-radius: var(--radius-control);
+}
+
+.acquisition-analysis__advisory h3 {
+    margin: 0 0 8px;
+    color: var(--color-primary);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.acquisition-analysis__advisory p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.acquisition-analysis__overview {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+}
+
+.acquisition-analysis__overview h3 {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.acquisition-analysis__overview p {
+    margin: 8px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.acquisition-analysis__overview-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: var(--space-2);
+}
+
+.analysis-status {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.analysis-status--pending {
+    background: #fff3dc;
+    color: #76500d;
+}
+
+.analysis-status--completed {
+    background: #e8f3e9;
+    color: #285c3c;
+}
+
+.analysis-status--failed {
+    background: #fbe8e8;
+    color: #922b2b;
+}
+
+.acquisition-analysis__state-notice {
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+}
+
+.acquisition-analysis__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.acquisition-analysis__actions form {
+    margin: 0;
+}
+
+.acquisition-analysis__history {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.acquisition-analysis__history-heading {
+    margin-bottom: var(--space-2);
+}
+
+.acquisition-analysis__history-heading h3 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 8px;
+    color: var(--color-primary);
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.acquisition-analysis__history-heading p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.acquisition-analysis__attempt {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+}
+
+.acquisition-analysis__attempt + .acquisition-analysis__attempt {
+    margin-top: 12px;
+}
+
+.acquisition-analysis__attempt-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: var(--space-2);
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-subtle);
+}
+
+.acquisition-analysis__attempt-summary::-webkit-details-marker {
+    display: none;
+}
+
+.acquisition-analysis__attempt-summary::before {
+    content: "+";
+    color: var(--color-primary);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.acquisition-analysis__attempt[open]
+> .acquisition-analysis__attempt-summary::before {
+    content: "\2212";
+}
+
+.acquisition-analysis__attempt-summary:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+.acquisition-analysis__attempt[open]
+> .acquisition-analysis__attempt-summary {
+    border-bottom: 1px solid var(--color-border);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.acquisition-analysis__attempt-reference {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    flex: 1;
+    gap: 6px 12px;
+    min-width: 0;
+}
+
+.acquisition-analysis__attempt-reference strong {
+    color: var(--color-primary);
+    font-size: 14px;
+}
+
+.acquisition-analysis__attempt-reference time {
+    flex-basis: 100%;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.acquisition-analysis__latest-label {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.acquisition-analysis__attempt-content {
+    padding: var(--space-3);
+}
+
+.acquisition-recommendations {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+}
+
+.acquisition-recommendations__section {
+    min-width: 0;
+}
+
+.acquisition-recommendations__heading {
+    margin-bottom: 12px;
+}
+
+.acquisition-recommendations__heading h4 {
+    margin: 0 0 6px;
+    color: var(--color-primary);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.acquisition-recommendations__heading p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.acquisition-recommendations__list {
+    display: grid;
+    gap: 12px;
+}
+
+.acquisition-recommendation {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: var(--space-2);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+}
+
+.acquisition-recommendation__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.acquisition-recommendation__identity {
+    min-width: 0;
+}
+
+.acquisition-recommendation__identity h5 {
+    margin: 0 0 6px;
+    color: var(--color-primary);
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-recommendation__code {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-recommendation__score {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.acquisition-recommendation__score strong {
+    color: var(--color-primary);
+    font-size: 17px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.acquisition-recommendation__score span {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.acquisition-recommendation__meter {
+    display: block;
+    width: 100%;
+    height: 10px;
+    border: 0;
+    accent-color: var(--color-primary);
+}
+
+.acquisition-recommendation__meter::-webkit-meter-bar {
+    background: var(--color-surface-subtle);
+    border: 0;
+    border-radius: 4px;
+}
+
+.acquisition-recommendation__meter::-webkit-meter-optimum-value,
+.acquisition-recommendation__meter::-webkit-meter-suboptimum-value,
+.acquisition-recommendation__meter::-webkit-meter-even-less-good-value {
+    background: var(--color-primary);
+    border-radius: 4px;
+}
+
+.acquisition-recommendation__meter::-moz-meter-bar {
+    background: var(--color-primary);
+    border-radius: 4px;
+}
+
+.acquisition-recommendation__reason {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.acquisition-analysis__score-notice {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+
+/* Wide desktop layout. */
+
+@media (min-width: 1200px) {
+
+    .acquisition-recommendations {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .acquisition-analysis__score-notice {
+        grid-column: 1 / -1;
+    }
+}
+
+
+/* Mobile layout. */
+
+@media (max-width: 767px) {
+
+    .acquisition-queue__table-wrapper {
+        display: none;
+    }
+
+    .acquisition-queue__mobile-list {
+        display: grid;
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .acquisition-queue__card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        min-width: 0;
+        padding: var(--space-2);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-panel);
+    }
+
+    .acquisition-queue__card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .acquisition-queue__card-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .acquisition-queue__card-action {
+        width: 100%;
+    }
+
+    .acquisition-metadata--details {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+    }
+
+    .acquisition-detail__header {
+        flex-wrap: wrap;
+        margin-bottom: var(--space-2);
+    }
+
+    .acquisition-detail__heading {
+        flex: 1 1 180px;
+    }
+
+    .acquisition-detail__heading h2 {
+        font-size: 20px;
+    }
+
+    .acquisition-detail__description {
+        margin-top: var(--space-2);
+        padding-top: var(--space-2);
+    }
+
+    .acquisition-page__footer .button {
+        width: 100%;
+    }
+
+    .acquisition-analysis__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .acquisition-analysis__actions form,
+    .acquisition-analysis__actions .button {
+        width: 100%;
+    }
+
+    .acquisition-analysis__history {
+        margin-top: var(--space-3);
+    }
+
+    .acquisition-analysis__attempt-summary {
+        padding: 12px;
+    }
+
+    .acquisition-analysis__attempt-reference {
+        flex-basis: 130px;
+    }
+
+    .acquisition-analysis__attempt-content {
+        padding: 12px;
+    }
+
+    .acquisition-recommendation__header {
+        flex-wrap: wrap;
+    }
+
+    .acquisition-recommendation__identity {
+        flex: 1 1 130px;
+    }
+
+    .acquisition-recommendation__score {
+        align-items: flex-start;
+    }
+
+    .acquisition-recommendation__score strong {
+        font-size: 16px;
+    }
+}

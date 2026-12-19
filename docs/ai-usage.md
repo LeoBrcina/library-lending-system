@@ -686,7 +686,34 @@
 - **AI assistance:** Proposed a validated form, controller, MEMBER route restriction, CSRF-protected PRG workflow, role-aware navigation, responsive stylesheet and 29 MVC tests. Reviewed screenshots and identified that the dedicated stylesheet was not loading. Corrected two test assertions from a URL pattern to the actual relative `/login` redirect.
 - **Developer work and verification:** Implemented nine affected files, corrected the two redirect assertions and misnamed CSS file, submitted Clean Code in the local browser (suggestion #961), reported successful remaining manual checks and satisfactory styling, and confirmed all 603 tests passing. AI did not execute the local suite or independently verify every browser check.
 - **Files:** `PurchaseSuggestionForm.java`, `MemberPurchaseSuggestionController.java`, `WebSecurityConfig.java`, `member/purchase-suggestions.html`, `fragments/sidebar.html`, `fragments/workspace-header.html`, `purchase-suggestions.css`, `MemberPurchaseSuggestionControllerTests.java`, `PurchaseSuggestionNavigationTests.java`.
-- **Limitations:** Staff UI, purchase-suggestion REST, live Gemini, explicit human recommendation confirmation, full localization and final Figma alignment remain pending. No new migrations or dependencies. Step 28.3a CI pending commit/push.
+- **Limitations:** Staff UI, purchase-suggestion REST, live Gemini, explicit human recommendation confirmation, full localization and final Figma alignment remain pending. No new migrations or dependencies. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`.
+
+### AI-065 — Staff acquisition queue and suggestion details
+
+- **Date:** 2026-12-19.
+- **Task:** Step 28.3b: expose existing staff read operations through MVC.
+- **AI assistance:** Inspected committed services, DTOs, security and navigation. Proposed staff route authorization, controller, desktop queue/mobile cards, details page, navigation and 26 MVC tests; diagnosed misplaced acquisition templates from the Maven error log and provided recovery commands.
+- **Developer work and verification:** Implemented the files, corrected the misplaced HTML templates after 68 rendering errors, confirmed all 629 tests passing and reported successful desktop/mobile and authorization checks. AI did not independently execute the suite.
+- **Files:** `AcquisitionController.java`, `WebSecurityConfig.java`, `staff/acquisitions/list.html`, `staff/acquisitions/details.html`, `acquisitions.css`, `fragments/sidebar.html`, `fragments/workspace-header.html`, `AcquisitionControllerTests.java`, `AcquisitionNavigationTests.java`, `MobileNavigationTests.java`.
+- **Limitations:** Read-only staff UI at this checkpoint; final decision actions deferred. Existing persisted-role checks are not yet harmonized.
+
+### AI-066 — Secure persisted AI history
+
+- **Date:** 2026-12-19.
+- **Task:** Step 28.3c.1: retrieve existing analysis results independently of provider execution.
+- **AI assistance:** Inspected the committed JSONB mapping and existing fixtures. Proposed typed immutable history DTOs, numeric conversion, legacy display-field fallbacks, persisted staff role checks and 27 PostgreSQL integration tests.
+- **Developer work and verification:** Applied three new files and reported 656 passing tests. AI did not independently execute the suite.
+- **Files:** `PurchaseSuggestionAnalysisHistoryItem.java`, `PurchaseSuggestionAnalysisHistoryService.java`, `PurchaseSuggestionAnalysisHistoryIntegrationTests.java`.
+- **Limitations:** Unpaginated history; invalid essential stored data causes a mapping exception. No provider calls or schema changes.
+
+### AI-067 — Explicit AI analysis and recommendation presentation
+
+- **Date:** 2026-12-19.
+- **Task:** Step 28.3c.2: connect offline AI execution and history to the acquisition details page.
+- **AI assistance:** Proposed CSRF-protected POST/redirect/get, outcome messages, history retrieval, failure fallback, a reusable Thymeleaf fragment, responsive score meters, duplicate catalog links and 22 MVC tests. Reissued complete replacement files on developer request to reduce editing mistakes.
+- **Developer work and verification:** Applied six files, confirmed 678 passing tests and successful manual desktop/mobile checks. Provided screenshot showing suggestion #961, latest analysis #629 COMPLETED, two attempts, Technology & Computing at 90.0% and no identified duplicates. AI reviewed the screenshot but did not independently execute the suite or browser workflow.
+- **Files:** `AcquisitionController.java`, `fragments/acquisition-analysis.html`, `staff/acquisitions/details.html`, `acquisitions.css`, `AcquisitionControllerTests.java`, `AcquisitionAnalysisControllerTests.java`.
+- **Limitations:** Offline deterministic stub only; no live Gemini, evaluation, final decision submission or explicit human recommendation confirmation. Historical-data fallback catches IllegalStateException. No migrations or dependencies. Final Figma alignment remains pending.
 
 ## Verification summary
 
@@ -963,7 +990,19 @@
 | Web | 24 controller and five navigation MVC tests; validation, CSRF, role restrictions, escaping and PRG. |
 | Browser | Developer reported successful checks and corrected stylesheet filename; Clean Code suggestion #961 submitted locally. |
 | Regression | Developer confirmed 603 passing tests, 41 added in Step 28.3a. |
-| CI | Previous Step 28.2 CI #36 successful; Step 28.3a pending. |
+| CI | Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. |
+
+### Staff acquisition and offline AI workflow — 2026-12-19
+
+| Area | Verified result |
+|---|---|
+| Staff MVC | 26 new tests; queue/details, role restrictions, navigation and error mapping. |
+| AI history | 27 PostgreSQL integration tests; snapshots, ordering, isolation, mapping and persisted staff authorization. |
+| AI MVC | 22 new tests; explicit execution, CSRF, read-only GET, retry/conflict handling and history rendering. |
+| Browser | Developer confirmed desktop/mobile checks; screenshot shows two attempts and latest completed #629 for suggestion #961, Technology & Computing at 90.0% heuristic confidence, no identified duplicates. |
+| Regression | Developer confirmed 678 passing tests (75 added since CI #37). |
+| CI | Previous Step 28.3a CI #37 successful; current increment pending. |
+| Scope | Offline stub only, no live AI evaluation or new migration. |
 
 ## Remaining work
 
@@ -975,10 +1014,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, staff purchase-suggestion UI and purchase-suggestion REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed 603 local tests; its CI is pending.
+Circulation services, administrator role assignment, final acquisition decision UI and purchase-suggestion REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. CI for this increment is pending commit and push.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff web adapters, purchase-suggestion REST access, live Gemini and evaluation cases remain future work.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff queue/details and offline AI presentation are locally verified. Final decision UI, purchase-suggestion REST access, live Gemini and evaluation cases remain future work.

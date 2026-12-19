@@ -129,7 +129,14 @@ class MobileNavigationTests {
                         containsString("Circulation (coming soon)")
                 ))
                 .andExpect(content().string(
-                        containsString("Acquisitions (coming soon)")
+                        containsString(
+                                "href=\"/staff/acquisitions\""
+                        )
+                ))
+                .andExpect(content().string(
+                        not(containsString(
+                                "Acquisitions (coming soon)"
+                        ))
                 ))
                 .andExpect(content().string(
                         containsString("mobile-navigation__logout")

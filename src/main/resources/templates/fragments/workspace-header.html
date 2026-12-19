@@ -22,6 +22,10 @@
                 Purchase suggestions
             </th:block>
 
+            <th:block th:case="'staff-acquisitions'">
+                Acquisitions
+            </th:block>
+
             <th:block th:case="*">
                 Library catalog
             </th:block>
@@ -86,10 +90,12 @@
                     Circulation (coming soon)
                 </span>
 
-                <span class="mobile-navigation__unavailable"
-                      aria-disabled="true">
-                    Acquisitions (coming soon)
-                </span>
+                <a class="mobile-navigation__link"
+                   th:classappend="${activeNavigation == 'staff-acquisitions'} ? 'mobile-navigation__link--active' : ''"
+                   th:attr="aria-current=${activeNavigation == 'staff-acquisitions' ? 'page' : null}"
+                   th:href="@{/staff/acquisitions}">
+                    Acquisitions
+                </a>
 
             </th:block>
 

@@ -49,9 +49,12 @@
                     Circulation
                 </span>
 
-                <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
+                <a class="sidebar-navigation__item"
+                   th:classappend="${activeNavigation == 'staff-acquisitions'} ? 'sidebar-navigation__item--active' : ''"
+                   th:attr="aria-current=${activeNavigation == 'staff-acquisitions' ? 'page' : null}"
+                   th:href="@{/staff/acquisitions}">
                     Acquisitions
-                </span>
+                </a>
 
             </th:block>
 
