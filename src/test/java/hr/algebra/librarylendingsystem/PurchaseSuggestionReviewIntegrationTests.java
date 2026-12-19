@@ -83,9 +83,21 @@ class PurchaseSuggestionReviewIntegrationTests {
                 PurchaseSuggestionStatus.APPROVED,
                 result.status()
         );
+
         assertEquals(librarian.getId(), result.reviewedById());
         assertEquals("Catalog verified.", result.reviewNotes());
         assertNotNull(result.reviewedAt());
+
+        assertNotNull(result.confirmation());
+        assertNull(result.confirmation().reviewedAiResultId());
+
+        assertTrue(
+                result.confirmation().confirmedCategories().isEmpty()
+        );
+
+        assertTrue(
+                result.confirmation().confirmedDuplicates().isEmpty()
+        );
 
         entityManager.flush();
         entityManager.clear();
@@ -118,6 +130,11 @@ class PurchaseSuggestionReviewIntegrationTests {
                 member.getId(),
                 persisted.getMember().getId()
         );
+
+        assertNotNull(persisted.getConfirmedCategories());
+        assertNotNull(persisted.getConfirmedDuplicates());
+        assertTrue(persisted.getConfirmedCategories().isEmpty());
+        assertTrue(persisted.getConfirmedDuplicates().isEmpty());
     }
 
     @Test
@@ -160,6 +177,7 @@ class PurchaseSuggestionReviewIntegrationTests {
 
         assertNull(result.reviewNotes());
         assertNotNull(result.reviewedAt());
+        assertNotNull(result.confirmation());
     }
 
     @Test
@@ -203,6 +221,9 @@ class PurchaseSuggestionReviewIntegrationTests {
                 PurchaseSuggestionStatus.APPROVED,
                 reviewed.status()
         );
+
+        assertNotNull(reviewed.confirmation());
+        assertNull(reviewed.confirmation().reviewedAiResultId());
 
         assertEquals(
                 AiProcessingStatus.FAILED,
@@ -260,8 +281,17 @@ class PurchaseSuggestionReviewIntegrationTests {
     }
 
     @Test
-    @WithMockUser(roles = "LIBRARIAN")
+    @WithMockUser(
+            username = "review-librarian@library.test",
+            roles = "LIBRARIAN"
+    )
     void staffCanListPendingSuggestionsAndReadDetails() {
+        createUser(
+                "review-librarian@library.test",
+                "LIBRARIAN",
+                true
+        );
+
         AppUser member = createUser(
                 uniqueEmail("member"),
                 "MEMBER",
@@ -284,10 +314,13 @@ class PurchaseSuggestionReviewIntegrationTests {
                 service.findReviewDetails(suggestion.getId());
 
         assertEquals(member.getId(), details.memberId());
+
         assertEquals(
                 suggestion.getSuggestedTitle(),
                 details.suggestedTitle()
         );
+
+        assertNull(details.confirmation());
     }
 
     @Test

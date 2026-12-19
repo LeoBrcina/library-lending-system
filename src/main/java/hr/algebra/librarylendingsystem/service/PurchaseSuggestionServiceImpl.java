@@ -6,9 +6,13 @@ import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
 import hr.algebra.librarylendingsystem.repository.AppUserRepository;
 import hr.algebra.librarylendingsystem.repository.PurchaseSuggestionRepository;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionConfirmation;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionHistoryItem;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails.ConfirmationDetails;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails.ConfirmedCategory;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails.ConfirmedDuplicate;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
 import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
 import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
@@ -21,10 +25,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class PurchaseSuggestionServiceImpl
@@ -34,15 +41,29 @@ public class PurchaseSuggestionServiceImpl
     private static final int MAX_DESCRIPTION_LENGTH = 4000;
     private static final int MAX_REVIEW_NOTES_LENGTH = 2000;
 
+    private static final Set<String> MEMBER_ROLES =
+            Set.of("MEMBER");
+
+    private static final Set<String> STAFF_ROLES =
+            Set.of("LIBRARIAN", "ADMIN");
+
     private final PurchaseSuggestionRepository purchaseSuggestionRepository;
     private final AppUserRepository appUserRepository;
+    private final PurchaseSuggestionConfirmationResolver confirmationResolver;
 
     public PurchaseSuggestionServiceImpl(
             PurchaseSuggestionRepository purchaseSuggestionRepository,
-            AppUserRepository appUserRepository
+            AppUserRepository appUserRepository,
+            PurchaseSuggestionConfirmationResolver confirmationResolver
     ) {
-        this.purchaseSuggestionRepository = purchaseSuggestionRepository;
-        this.appUserRepository = appUserRepository;
+        this.purchaseSuggestionRepository =
+                purchaseSuggestionRepository;
+
+        this.appUserRepository =
+                appUserRepository;
+
+        this.confirmationResolver =
+                confirmationResolver;
     }
 
     @Override
@@ -53,7 +74,7 @@ public class PurchaseSuggestionServiceImpl
     ) {
         validateCommand(command);
 
-        AppUser member = findAuthenticatedAccount();
+        AppUser member = findAuthenticatedMember();
 
         PurchaseSuggestion suggestion = new PurchaseSuggestion(
                 member,
@@ -92,6 +113,8 @@ public class PurchaseSuggestionServiceImpl
     @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional(readOnly = true)
     public List<PurchaseSuggestionReviewDetails> findPendingForReview() {
+        findAuthenticatedStaff();
+
         return purchaseSuggestionRepository
                 .findByStatusOrderBySubmittedAtAscIdAsc(
                         PurchaseSuggestionStatus.PENDING
@@ -108,6 +131,8 @@ public class PurchaseSuggestionServiceImpl
             Long suggestionId
     ) {
         validateSuggestionId(suggestionId);
+
+        findAuthenticatedStaff();
 
         PurchaseSuggestion suggestion =
                 purchaseSuggestionRepository
@@ -131,7 +156,7 @@ public class PurchaseSuggestionServiceImpl
         validateSuggestionId(suggestionId);
         validateReviewCommand(command);
 
-        AppUser reviewer = findAuthenticatedAccount();
+        AppUser reviewer = findAuthenticatedStaff();
 
         PurchaseSuggestion suggestion =
                 purchaseSuggestionRepository
@@ -144,8 +169,17 @@ public class PurchaseSuggestionServiceImpl
 
         if (suggestion.getStatus()
                 != PurchaseSuggestionStatus.PENDING) {
+
             throw new PurchaseSuggestionReviewConflictException();
         }
+
+        PurchaseSuggestionConfirmation confirmation =
+                confirmationResolver.resolve(
+                        suggestionId,
+                        command.reviewedAiResultId(),
+                        command.confirmedCategoryCodes(),
+                        command.confirmedDuplicateTitleIds()
+                );
 
         String normalizedNotes = normalizeReviewNotes(
                 command.reviewNotes()
@@ -158,6 +192,19 @@ public class PurchaseSuggestionServiceImpl
         suggestion.setReviewedBy(reviewer);
         suggestion.setReviewedAt(reviewedAt);
         suggestion.setReviewNotes(normalizedNotes);
+
+        suggestion.setReviewedAiResultId(
+                confirmation.reviewedAiResultId()
+        );
+
+        suggestion.setConfirmedCategories(
+                confirmation.confirmedCategories()
+        );
+
+        suggestion.setConfirmedDuplicates(
+                confirmation.confirmedDuplicates()
+        );
+
         suggestion.setStatus(command.decision());
 
         PurchaseSuggestion saved =
@@ -197,8 +244,113 @@ public class PurchaseSuggestionServiceImpl
                 reviewer == null ? null : reviewer.getId(),
                 reviewer == null ? null : reviewer.getEmail(),
                 suggestion.getReviewedAt(),
-                suggestion.getReviewNotes()
+                suggestion.getReviewNotes(),
+                toConfirmationDetails(suggestion)
         );
+    }
+
+    private ConfirmationDetails toConfirmationDetails(
+            PurchaseSuggestion suggestion
+    ) {
+        List<Map<String, Object>> categories =
+                suggestion.getConfirmedCategories();
+
+        List<Map<String, Object>> duplicates =
+                suggestion.getConfirmedDuplicates();
+
+        if (categories == null && duplicates == null) {
+            return null;
+        }
+
+        if (categories == null || duplicates == null) {
+            throw new IllegalStateException(
+                    "Stored confirmation data is incomplete."
+            );
+        }
+
+        List<ConfirmedCategory> confirmedCategories =
+                categories.stream()
+                        .map(category -> new ConfirmedCategory(
+                                requiredSnapshotText(category, "code"),
+                                requiredSnapshotText(category, "name")
+                        ))
+                        .toList();
+
+        List<ConfirmedDuplicate> confirmedDuplicates =
+                duplicates.stream()
+                        .map(duplicate -> new ConfirmedDuplicate(
+                                requiredSnapshotIdentifier(
+                                        duplicate,
+                                        "titleId"
+                                ),
+                                requiredSnapshotText(
+                                        duplicate,
+                                        "title"
+                                )
+                        ))
+                        .toList();
+
+        return new ConfirmationDetails(
+                suggestion.getReviewedAiResultId(),
+                confirmedCategories,
+                confirmedDuplicates
+        );
+    }
+
+    private String requiredSnapshotText(
+            Map<String, Object> snapshot,
+            String key
+    ) {
+        Object value = snapshot == null
+                ? null
+                : snapshot.get(key);
+
+        if (!(value instanceof String text)
+                || text.isBlank()) {
+
+            throw new IllegalStateException(
+                    "Invalid stored confirmation text: " + key
+            );
+        }
+
+        return text;
+    }
+
+    private Long requiredSnapshotIdentifier(
+            Map<String, Object> snapshot,
+            String key
+    ) {
+        Object value = snapshot == null
+                ? null
+                : snapshot.get(key);
+
+        if (!(value instanceof Number number)) {
+            throw new IllegalStateException(
+                    "Invalid stored confirmation identifier: " + key
+            );
+        }
+
+        try {
+            long identifier = new BigDecimal(
+                    number.toString()
+            ).longValueExact();
+
+            if (identifier <= 0) {
+                throw new IllegalStateException(
+                        "Invalid stored confirmation identifier: " + key
+                );
+            }
+
+            return identifier;
+
+        } catch (ArithmeticException
+                 | NumberFormatException exception) {
+
+            throw new IllegalStateException(
+                    "Invalid stored confirmation identifier: " + key,
+                    exception
+            );
+        }
     }
 
     private void validateCommand(
@@ -260,7 +412,9 @@ public class PurchaseSuggestionServiceImpl
         }
 
         if (command.decision() != PurchaseSuggestionStatus.APPROVED
-                && command.decision() != PurchaseSuggestionStatus.REJECTED) {
+                && command.decision()
+                != PurchaseSuggestionStatus.REJECTED) {
+
             throw new InvalidPurchaseSuggestionException(
                     "Review decision must be APPROVED or REJECTED."
             );
@@ -269,10 +423,25 @@ public class PurchaseSuggestionServiceImpl
         String notes = command.reviewNotes();
 
         if (notes != null
-                && notes.trim().length() > MAX_REVIEW_NOTES_LENGTH) {
+                && notes.trim().length()
+                > MAX_REVIEW_NOTES_LENGTH) {
+
             throw new InvalidPurchaseSuggestionException(
                     "Review notes must not exceed "
-                            + MAX_REVIEW_NOTES_LENGTH + " characters."
+                            + MAX_REVIEW_NOTES_LENGTH
+                            + " characters."
+            );
+        }
+
+        if (command.confirmedCategoryCodes() == null) {
+            throw new InvalidPurchaseSuggestionException(
+                    "Confirmed categories must be provided."
+            );
+        }
+
+        if (command.confirmedDuplicateTitleIds() == null) {
+            throw new InvalidPurchaseSuggestionException(
+                    "Confirmed duplicate titles must be provided."
             );
         }
     }
@@ -286,6 +455,23 @@ public class PurchaseSuggestionServiceImpl
     }
 
     private AppUser findAuthenticatedMember() {
+        return findAuthenticatedAccountWithRoles(
+                MEMBER_ROLES,
+                "The authenticated member account is unavailable."
+        );
+    }
+
+    private AppUser findAuthenticatedStaff() {
+        return findAuthenticatedAccountWithRoles(
+                STAFF_ROLES,
+                "The authenticated staff account is unavailable."
+        );
+    }
+
+    private AppUser findAuthenticatedAccountWithRoles(
+            Set<String> allowedRoles,
+            String denialMessage
+    ) {
         Authentication authentication = requireAuthentication();
 
         return appUserRepository
@@ -296,22 +482,11 @@ public class PurchaseSuggestionServiceImpl
                 .filter(user -> user.getRoles()
                         .stream()
                         .anyMatch(role ->
-                                "MEMBER".equals(role.getName())
+                                allowedRoles.contains(role.getName())
                         ))
-                .orElseThrow(() -> new AccessDeniedException(
-                        "The authenticated member account is unavailable."
-                ));
-    }
-
-    private AppUser findAuthenticatedAccount() {
-        Authentication authentication = requireAuthentication();
-
-        return appUserRepository
-                .findByEmailIgnoreCase(authentication.getName())
-                .filter(AppUser::isEnabled)
-                .orElseThrow(() -> new AccessDeniedException(
-                        "The authenticated account is unavailable."
-                ));
+                .orElseThrow(() ->
+                        new AccessDeniedException(denialMessage)
+                );
     }
 
     private Authentication requireAuthentication() {
@@ -322,6 +497,7 @@ public class PurchaseSuggestionServiceImpl
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
+
             throw new AccessDeniedException(
                     "An authenticated account is required."
             );

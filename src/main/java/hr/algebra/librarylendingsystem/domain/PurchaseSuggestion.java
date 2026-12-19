@@ -12,9 +12,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 
 @Entity
 @Table(name = "purchasesuggestions")
@@ -52,6 +56,17 @@ public class PurchaseSuggestion {
 
     @Column(name = "reviewnotes", length = 2000)
     private String reviewNotes;
+
+    @Column(name = "reviewedairesultid")
+    private Long reviewedAiResultId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "confirmedcategories", columnDefinition = "jsonb")
+    private List<Map<String, Object>> confirmedCategories;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "confirmedduplicates", columnDefinition = "jsonb")
+    private List<Map<String, Object>> confirmedDuplicates;
 
     protected PurchaseSuggestion() {
         // Required by JPA.
@@ -149,5 +164,33 @@ public class PurchaseSuggestion {
 
     public void setReviewNotes(String reviewNotes) {
         this.reviewNotes = reviewNotes;
+    }
+
+    public Long getReviewedAiResultId() {
+        return reviewedAiResultId;
+    }
+
+    public void setReviewedAiResultId(Long reviewedAiResultId) {
+        this.reviewedAiResultId = reviewedAiResultId;
+    }
+
+    public List<Map<String, Object>> getConfirmedCategories() {
+        return confirmedCategories;
+    }
+
+    public void setConfirmedCategories(
+            List<Map<String, Object>> confirmedCategories
+    ) {
+        this.confirmedCategories = confirmedCategories;
+    }
+
+    public List<Map<String, Object>> getConfirmedDuplicates() {
+        return confirmedDuplicates;
+    }
+
+    public void setConfirmedDuplicates(
+            List<Map<String, Object>> confirmedDuplicates
+    ) {
+        this.confirmedDuplicates = confirmedDuplicates;
     }
 }

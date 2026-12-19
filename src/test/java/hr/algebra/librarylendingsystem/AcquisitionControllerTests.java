@@ -2,6 +2,7 @@ package hr.algebra.librarylendingsystem;
 
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
 import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
+import hr.algebra.librarylendingsystem.service.AcquisitionCategoryQueryService;
 import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisHistoryService;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisService;
@@ -25,9 +26,7 @@ import java.util.regex.Pattern;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.sameInstance;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -37,20 +36,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(WebSecurityConfig.class)
 class AcquisitionControllerTests {
 
-    private static final String PATH =
-            "/staff/acquisitions";
-
-    private static final String LIST_VIEW =
-            "staff/acquisitions/list";
-
-    private static final String DETAILS_VIEW =
-            "staff/acquisitions/details";
-
-    private static final String LIBRARIAN_EMAIL =
-            "librarian@library.test";
-
-    private static final String ADMIN_EMAIL =
-            "admin@library.test";
+    private static final String PATH = "/staff/acquisitions";
+    private static final String LIST_VIEW = "staff/acquisitions/list";
+    private static final String DETAILS_VIEW = "staff/acquisitions/details";
+    private static final String LIBRARIAN_EMAIL = "librarian@library.test";
+    private static final String ADMIN_EMAIL = "admin@library.test";
 
     @Autowired
     private MockMvc mockMvc;
@@ -64,6 +54,9 @@ class AcquisitionControllerTests {
     @MockitoBean
     private PurchaseSuggestionAnalysisHistoryService historyService;
 
+    @MockitoBean
+    private AcquisitionCategoryQueryService categoryQueryService;
+
     @BeforeEach
     void setUp() {
         when(purchaseSuggestionService.findPendingForReview())
@@ -71,69 +64,47 @@ class AcquisitionControllerTests {
 
         when(historyService.findHistory(anyLong()))
                 .thenReturn(List.of());
+
+        when(categoryQueryService.findAll())
+                .thenReturn(List.of());
     }
 
     @Test
-    void librarianCanOpenAcquisitionQueue()
-            throws Exception {
-
-        mockMvc.perform(
-                        get(PATH)
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+    void librarianCanOpenAcquisitionQueue() throws Exception {
+        mockMvc.perform(get(PATH)
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name(LIST_VIEW))
                 .andExpect(model().attributeExists("suggestions"))
                 .andExpect(model().attribute(
-                        "activeNavigation",
-                        "staff-acquisitions"
-                ))
+                        "activeNavigation", "staff-acquisitions"))
                 .andExpect(content().string(
-                        containsString("Pending Suggestions")
-                ));
+                        containsString("Pending Suggestions")));
 
-        verify(purchaseSuggestionService)
-                .findPendingForReview();
+        verify(purchaseSuggestionService).findPendingForReview();
     }
 
     @Test
-    void administratorCanOpenAcquisitionQueue()
-            throws Exception {
-
-        mockMvc.perform(
-                        get(PATH)
-                                .with(user(ADMIN_EMAIL)
-                                        .roles("ADMIN"))
-                )
+    void administratorCanOpenAcquisitionQueue() throws Exception {
+        mockMvc.perform(get(PATH)
+                        .with(user(ADMIN_EMAIL).roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name(LIST_VIEW));
 
-        verify(purchaseSuggestionService)
-                .findPendingForReview();
+        verify(purchaseSuggestionService).findPendingForReview();
     }
 
     @Test
-    void emptyQueueShowsEmptyState()
-            throws Exception {
-
-        mockMvc.perform(
-                        get(PATH)
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+    void emptyQueueShowsEmptyState() throws Exception {
+        mockMvc.perform(get(PATH)
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(
-                        containsString(
-                                "There are no pending purchase suggestions."
-                        )
-                ));
+                .andExpect(content().string(containsString(
+                        "There are no pending purchase suggestions.")));
     }
 
     @Test
-    void queueDisplaysPendingSuggestions()
-            throws Exception {
-
+    void queueDisplaysPendingSuggestions() throws Exception {
         List<PurchaseSuggestionReviewDetails> suggestions =
                 List.of(
                         pendingSuggestion(10L, "Clean Code"),
@@ -143,62 +114,35 @@ class AcquisitionControllerTests {
         when(purchaseSuggestionService.findPendingForReview())
                 .thenReturn(suggestions);
 
-        mockMvc.perform(
-                        get(PATH)
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH)
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute(
-                        "suggestions",
-                        sameInstance(suggestions)
-                ))
+                        "suggestions", sameInstance(suggestions)))
+                .andExpect(content().string(containsString("Clean Code")))
+                .andExpect(content().string(containsString("Design Patterns")))
                 .andExpect(content().string(
-                        containsString("Clean Code")
-                ))
-                .andExpect(content().string(
-                        containsString("Design Patterns")
-                ))
-                .andExpect(content().string(
-                        containsString("member@library.test")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "href=\"/staff/acquisitions/10\""
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "href=\"/staff/acquisitions/11\""
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "acquisition-queue__mobile-list"
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "suggestion-status--pending"
-                        )
-                ));
+                        containsString("member@library.test")))
+                .andExpect(content().string(containsString(
+                        "href=\"/staff/acquisitions/10\"")))
+                .andExpect(content().string(containsString(
+                        "href=\"/staff/acquisitions/11\"")))
+                .andExpect(content().string(containsString(
+                        "acquisition-queue__mobile-list")))
+                .andExpect(content().string(containsString(
+                        "suggestion-status--pending")));
     }
 
     @Test
-    void queuePreservesServiceOrdering()
-            throws Exception {
-
+    void queuePreservesServiceOrdering() throws Exception {
         when(purchaseSuggestionService.findPendingForReview())
                 .thenReturn(List.of(
                         pendingSuggestion(20L, "First Suggestion"),
                         pendingSuggestion(10L, "Second Suggestion")
                 ));
 
-        String html = mockMvc.perform(
-                        get(PATH)
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        String html = mockMvc.perform(get(PATH)
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -211,226 +155,137 @@ class AcquisitionControllerTests {
     }
 
     @Test
-    void librarianCanOpenPendingSuggestionDetails()
-            throws Exception {
-
+    void librarianCanOpenPendingSuggestionDetails() throws Exception {
         PurchaseSuggestionReviewDetails suggestion =
                 pendingSuggestion(10L, "Clean Code");
 
         when(purchaseSuggestionService.findReviewDetails(10L))
                 .thenReturn(suggestion);
 
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name(DETAILS_VIEW))
                 .andExpect(model().attribute(
-                        "suggestion",
-                        sameInstance(suggestion)
-                ))
+                        "suggestion", sameInstance(suggestion)))
                 .andExpect(model().attribute(
-                        "activeNavigation",
-                        "staff-acquisitions"
-                ))
+                        "activeNavigation", "staff-acquisitions"))
+                .andExpect(content().string(containsString("Clean Code")))
                 .andExpect(content().string(
-                        containsString("Clean Code")
-                ))
+                        containsString("member@library.test")))
+                .andExpect(content().string(containsString(
+                        "Please add this book to the library.")))
+                .andExpect(content().string(containsString(
+                        "suggestion-status--pending")))
+                .andExpect(content().string(containsString(
+                        "This suggestion is awaiting a librarian's")))
                 .andExpect(content().string(
-                        containsString("member@library.test")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "Please add this book to the library."
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString("suggestion-status--pending")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "This suggestion is awaiting a librarian's"
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString("Back to Acquisitions")
-                ));
+                        containsString("Back to Acquisitions")));
 
-        verify(purchaseSuggestionService)
-                .findReviewDetails(10L);
+        verify(purchaseSuggestionService).findReviewDetails(10L);
     }
 
     @Test
-    void administratorCanOpenSuggestionDetails()
-            throws Exception {
-
+    void administratorCanOpenSuggestionDetails() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(10L))
-                .thenReturn(
-                        pendingSuggestion(10L, "Clean Code")
-                );
+                .thenReturn(pendingSuggestion(10L, "Clean Code"));
 
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(ADMIN_EMAIL)
-                                        .roles("ADMIN"))
-                )
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(ADMIN_EMAIL).roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name(DETAILS_VIEW));
     }
 
     @Test
-    void approvedSuggestionDisplaysExistingReview()
-            throws Exception {
-
+    void approvedSuggestionDisplaysExistingReview() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(10L))
-                .thenReturn(
-                        reviewedSuggestion(
-                                10L,
-                                PurchaseSuggestionStatus.APPROVED,
-                                "Approved for future acquisition."
-                        )
-                );
+                .thenReturn(reviewedSuggestion(
+                        10L,
+                        PurchaseSuggestionStatus.APPROVED,
+                        "Approved for future acquisition."
+                ));
 
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
-                        containsString("suggestion-status--approved")
-                ))
+                        containsString("suggestion-status--approved")))
                 .andExpect(content().string(
-                        containsString("reviewer@library.test")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "Approved for future acquisition."
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "Approval records an acquisition decision."
-                        )
-                ));
+                        containsString("reviewer@library.test")))
+                .andExpect(content().string(containsString(
+                        "Approved for future acquisition.")))
+                .andExpect(content().string(containsString(
+                        "Approval records an acquisition decision.")));
     }
 
     @Test
-    void rejectedSuggestionDisplaysExistingReview()
-            throws Exception {
-
+    void rejectedSuggestionDisplaysExistingReview() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(10L))
-                .thenReturn(
-                        reviewedSuggestion(
-                                10L,
-                                PurchaseSuggestionStatus.REJECTED,
-                                "The library already has this title."
-                        )
-                );
+                .thenReturn(reviewedSuggestion(
+                        10L,
+                        PurchaseSuggestionStatus.REJECTED,
+                        "The library already has this title."
+                ));
 
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
-                        containsString("suggestion-status--rejected")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "The library already has this title."
-                        )
-                ))
-                .andExpect(content().string(
-                        not(containsString(
-                                "Approval records an acquisition decision."
-                        ))
-                ));
+                        containsString("suggestion-status--rejected")))
+                .andExpect(content().string(containsString(
+                        "The library already has this title.")))
+                .andExpect(content().string(not(containsString(
+                        "Approval records an acquisition decision."))));
     }
 
     @Test
-    void reviewedSuggestionWithoutNotesShowsFallback()
-            throws Exception {
-
+    void reviewedSuggestionWithoutNotesShowsFallback() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(10L))
-                .thenReturn(
-                        reviewedSuggestion(
-                                10L,
-                                PurchaseSuggestionStatus.REJECTED,
-                                null
-                        )
-                );
-
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
-                .andExpect(status().isOk())
-                .andExpect(content().string(
-                        containsString(
-                                "No review notes were provided."
-                        )
+                .thenReturn(reviewedSuggestion(
+                        10L,
+                        PurchaseSuggestionStatus.REJECTED,
+                        null
                 ));
+
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "No review notes were provided.")));
     }
 
     @Test
-    void missingSuggestionReturnsNotFound()
-            throws Exception {
-
+    void missingSuggestionReturnsNotFound() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(999L))
-                .thenThrow(
-                        new PurchaseSuggestionNotFoundException(999L)
-                );
+                .thenThrow(new PurchaseSuggestionNotFoundException(999L));
 
-        mockMvc.perform(
-                        get(PATH + "/999")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/999")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void nonPositiveSuggestionIdentifierReturnsBadRequest()
-            throws Exception {
-
+    void nonPositiveSuggestionIdentifierReturnsBadRequest() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(0L))
-                .thenThrow(
-                        new InvalidPurchaseSuggestionException(
-                                "Purchase suggestion ID must be positive."
-                        )
-                );
+                .thenThrow(new InvalidPurchaseSuggestionException(
+                        "Purchase suggestion ID must be positive."));
 
-        mockMvc.perform(
-                        get(PATH + "/0")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/0")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void malformedSuggestionIdentifierReturnsBadRequest()
-            throws Exception {
-
-        mockMvc.perform(
-                        get(PATH + "/invalid")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+    void malformedSuggestionIdentifierReturnsBadRequest() throws Exception {
+        mockMvc.perform(get(PATH + "/invalid")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(purchaseSuggestionService);
     }
 
     @Test
-    void anonymousVisitorCannotOpenQueue()
-            throws Exception {
-
+    void anonymousVisitorCannotOpenQueue() throws Exception {
         mockMvc.perform(get(PATH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
@@ -439,9 +294,7 @@ class AcquisitionControllerTests {
     }
 
     @Test
-    void anonymousVisitorCannotOpenDetails()
-            throws Exception {
-
+    void anonymousVisitorCannotOpenDetails() throws Exception {
         mockMvc.perform(get(PATH + "/10"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
@@ -450,54 +303,35 @@ class AcquisitionControllerTests {
     }
 
     @Test
-    void memberCannotOpenQueue()
-            throws Exception {
-
-        mockMvc.perform(
-                        get(PATH)
-                                .with(user("member@library.test")
-                                        .roles("MEMBER"))
-                )
+    void memberCannotOpenQueue() throws Exception {
+        mockMvc.perform(get(PATH)
+                        .with(user("member@library.test").roles("MEMBER")))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(purchaseSuggestionService);
     }
 
     @Test
-    void memberCannotOpenDetails()
-            throws Exception {
-
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user("member@library.test")
-                                        .roles("MEMBER"))
-                )
+    void memberCannotOpenDetails() throws Exception {
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user("member@library.test").roles("MEMBER")))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(purchaseSuggestionService);
     }
 
     @Test
-    void serviceAccessDenialReturnsForbidden()
-            throws Exception {
-
+    void serviceAccessDenialReturnsForbidden() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(10L))
-                .thenThrow(
-                        new AccessDeniedException("Access denied.")
-                );
+                .thenThrow(new AccessDeniedException("Access denied."));
 
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void detailsEscapeUserProvidedHtml()
-            throws Exception {
-
+    void detailsEscapeUserProvidedHtml() throws Exception {
         PurchaseSuggestionReviewDetails suggestion =
                 new PurchaseSuggestionReviewDetails(
                         10L,
@@ -506,52 +340,31 @@ class AcquisitionControllerTests {
                         "<script>alert(1)</script>",
                         "<img src=x onerror=alert(1)>",
                         PurchaseSuggestionStatus.REJECTED,
-                        OffsetDateTime.parse(
-                                "2026-12-18T10:00:00Z"
-                        ),
+                        OffsetDateTime.parse("2026-12-18T10:00:00Z"),
                         200L,
                         "reviewer@library.test",
-                        OffsetDateTime.parse(
-                                "2026-12-19T10:00:00Z"
-                        ),
+                        OffsetDateTime.parse("2026-12-19T10:00:00Z"),
                         "<script>alert(2)</script>"
                 );
 
         when(purchaseSuggestionService.findReviewDetails(10L))
                 .thenReturn(suggestion);
 
-        mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(
-                        containsString(
-                                "&lt;script&gt;alert(1)&lt;/script&gt;"
-                        )
-                ))
-                .andExpect(content().string(
-                        not(containsString(
-                                "<img src=x onerror=alert(1)>"
-                        ))
-                ))
-                .andExpect(content().string(
-                        not(containsString(
-                                "<script>alert(2)</script>"
-                        ))
-                ));
+                .andExpect(content().string(containsString(
+                        "&lt;script&gt;alert(1)&lt;/script&gt;")))
+                .andExpect(content().string(not(containsString(
+                        "<img src=x onerror=alert(1)>"))))
+                .andExpect(content().string(not(containsString(
+                        "<script>alert(2)</script>"))));
     }
 
     @Test
-    void queueUsesActiveAcquisitionNavigation()
-            throws Exception {
-
-        String html = mockMvc.perform(
-                        get(PATH)
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+    void queueUsesActiveAcquisitionNavigation() throws Exception {
+        String html = mockMvc.perform(get(PATH)
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -561,19 +374,12 @@ class AcquisitionControllerTests {
     }
 
     @Test
-    void detailsUseActiveAcquisitionNavigation()
-            throws Exception {
-
+    void detailsUseActiveAcquisitionNavigation() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(10L))
-                .thenReturn(
-                        pendingSuggestion(10L, "Clean Code")
-                );
+                .thenReturn(pendingSuggestion(10L, "Clean Code"));
 
-        String html = mockMvc.perform(
-                        get(PATH + "/10")
-                                .with(user(LIBRARIAN_EMAIL)
-                                        .roles("LIBRARIAN"))
-                )
+        String html = mockMvc.perform(get(PATH + "/10")
+                        .with(user(LIBRARIAN_EMAIL).roles("LIBRARIAN")))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

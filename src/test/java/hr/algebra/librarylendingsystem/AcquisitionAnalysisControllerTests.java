@@ -3,6 +3,7 @@ package hr.algebra.librarylendingsystem;
 import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
 import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
+import hr.algebra.librarylendingsystem.service.AcquisitionCategoryQueryService;
 import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisHistoryService;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisService;
@@ -75,55 +76,40 @@ class AcquisitionAnalysisControllerTests {
     @MockitoBean
     private PurchaseSuggestionAnalysisHistoryService historyService;
 
+    @MockitoBean
+    private AcquisitionCategoryQueryService categoryQueryService;
+
     @BeforeEach
     void setUp() {
         when(purchaseSuggestionService.findReviewDetails(SUGGESTION_ID))
-                .thenReturn(
-                        suggestion(PurchaseSuggestionStatus.PENDING)
-                );
+                .thenReturn(suggestion(PurchaseSuggestionStatus.PENDING));
 
         when(historyService.findHistory(SUGGESTION_ID))
+                .thenReturn(List.of());
+
+        when(categoryQueryService.findAll())
                 .thenReturn(List.of());
     }
 
     @Test
-    void unanalyzedSuggestionShowsRunAnalysisAction()
-            throws Exception {
-
+    void unanalyzedSuggestionShowsRunAnalysisAction() throws Exception {
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
                 .andExpect(view().name("staff/acquisitions/details"))
-                .andExpect(model().attribute(
-                        "analysisHistory",
-                        List.of()
-                ))
-                .andExpect(content().string(
-                        containsString("AI Analysis")
-                ))
-                .andExpect(content().string(
-                        containsString("Not Analyzed")
-                ))
-                .andExpect(content().string(
-                        containsString("Run AI Analysis")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "action=\"/staff/acquisitions/10/analyze\""
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString("name=\"_csrf\"")
-                ));
+                .andExpect(model().attribute("analysisHistory", List.of()))
+                .andExpect(content().string(containsString("AI Analysis")))
+                .andExpect(content().string(containsString("Not Analyzed")))
+                .andExpect(content().string(containsString("Run AI Analysis")))
+                .andExpect(content().string(containsString(
+                        "action=\"/staff/acquisitions/10/analyze\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
 
         verify(historyService).findHistory(SUGGESTION_ID);
-
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void completedAnalysisDisplaysPersistedRecommendations()
-            throws Exception {
-
+    void completedAnalysisDisplaysPersistedRecommendations() throws Exception {
         PurchaseSuggestionAnalysisHistoryItem completed =
                 completedAttempt(101L);
 
@@ -136,51 +122,28 @@ class AcquisitionAnalysisControllerTests {
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute(
-                        "analysisHistory",
-                        sameInstance(history)
-                ))
+                        "analysisHistory", sameInstance(history)))
                 .andExpect(model().attribute(
-                        "latestAnalysis",
-                        sameInstance(completed)
-                ))
+                        "latestAnalysis", sameInstance(completed)))
                 .andExpect(content().string(
-                        containsString("analysis-status--completed")
-                ))
+                        containsString("analysis-status--completed")))
+                .andExpect(content().string(containsString("Suggested Categories")))
+                .andExpect(content().string(containsString("Technology")))
+                .andExpect(content().string(containsString("TECHNOLOGY")))
+                .andExpect(content().string(containsString("Confidence")))
                 .andExpect(content().string(
-                        containsString("Suggested Categories")
-                ))
+                        containsString("Potential Duplicate Titles")))
+                .andExpect(content().string(containsString("Similarity")))
                 .andExpect(content().string(
-                        containsString("Technology")
-                ))
-                .andExpect(content().string(
-                        containsString("TECHNOLOGY")
-                ))
-                .andExpect(content().string(
-                        containsString("Confidence")
-                ))
-                .andExpect(content().string(
-                        containsString("Potential Duplicate Titles")
-                ))
-                .andExpect(content().string(
-                        containsString("Similarity")
-                ))
-                .andExpect(content().string(
-                        containsString("Matching title and subject.")
-                ))
-                .andExpect(content().string(
-                        containsString("href=\"/catalog/42\"")
-                ))
-                .andExpect(content().string(
-                        containsString("Run Analysis Again")
-                ));
+                        containsString("Matching title and subject.")))
+                .andExpect(content().string(containsString("href=\"/catalog/42\"")))
+                .andExpect(content().string(containsString("Run Analysis Again")));
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void failedLatestAttemptPreservesPreviousCompletedResults()
-            throws Exception {
-
+    void failedLatestAttemptPreservesPreviousCompletedResults() throws Exception {
         PurchaseSuggestionAnalysisHistoryItem failed =
                 attempt(102L, AiProcessingStatus.FAILED);
 
@@ -193,38 +156,24 @@ class AcquisitionAnalysisControllerTests {
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute(
-                        "latestAnalysis",
-                        sameInstance(failed)
-                ))
+                        "latestAnalysis", sameInstance(failed)))
                 .andExpect(content().string(
-                        containsString("analysis-status--failed")
-                ))
+                        containsString("analysis-status--failed")))
                 .andExpect(content().string(
-                        containsString("analysis-status--completed")
-                ))
+                        containsString("analysis-status--completed")))
+                .andExpect(content().string(containsString("Analysis #102")))
+                .andExpect(content().string(containsString("Analysis #101")))
                 .andExpect(content().string(
-                        containsString("Analysis #102")
-                ))
+                        containsString("The latest analysis failed.")))
+                .andExpect(content().string(containsString("Retry Analysis")))
                 .andExpect(content().string(
-                        containsString("Analysis #101")
-                ))
-                .andExpect(content().string(
-                        containsString("The latest analysis failed.")
-                ))
-                .andExpect(content().string(
-                        containsString("Retry Analysis")
-                ))
-                .andExpect(content().string(
-                        containsString("Matching title and subject.")
-                ));
+                        containsString("Matching title and subject.")));
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void pendingAnalysisAllowsStatusRefreshAndRecoveryRequest()
-            throws Exception {
-
+    void pendingAnalysisAllowsStatusRefreshAndRecoveryRequest() throws Exception {
         when(historyService.findHistory(SUGGESTION_ID))
                 .thenReturn(List.of(
                         attempt(101L, AiProcessingStatus.PENDING)
@@ -233,58 +182,37 @@ class AcquisitionAnalysisControllerTests {
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
-                        containsString("analysis-status--pending")
-                ))
-                .andExpect(content().string(
-                        containsString("Refresh Status")
-                ))
-                .andExpect(content().string(
-                        containsString("Retry Analysis")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "Recommendations are not yet available."
-                        )
-                ));
+                        containsString("analysis-status--pending")))
+                .andExpect(content().string(containsString("Refresh Status")))
+                .andExpect(content().string(containsString("Retry Analysis")))
+                .andExpect(content().string(containsString(
+                        "Recommendations are not yet available.")));
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void reviewedSuggestionHasReadOnlyAnalysisHistory()
-            throws Exception {
-
+    void reviewedSuggestionHasReadOnlyAnalysisHistory() throws Exception {
         when(purchaseSuggestionService.findReviewDetails(SUGGESTION_ID))
-                .thenReturn(
-                        suggestion(PurchaseSuggestionStatus.APPROVED)
-                );
+                .thenReturn(suggestion(PurchaseSuggestionStatus.APPROVED));
 
         when(historyService.findHistory(SUGGESTION_ID))
                 .thenReturn(List.of(completedAttempt(101L)));
 
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(
-                        containsString(
-                                "Its AI analysis history is read-only."
-                        )
-                ))
-                .andExpect(content().string(
-                        containsString("Matching title and subject.")
-                ))
-                .andExpect(content().string(
-                        not(containsString(
-                                "action=\"/staff/acquisitions/10/analyze\""
-                        ))
-                ));
+                .andExpect(content().string(containsString(
+                        "Its AI analysis history is read-only.")))
+                .andExpect(content().string(containsString(
+                        "Matching title and subject.")))
+                .andExpect(content().string(not(containsString(
+                        "action=\"/staff/acquisitions/10/analyze\""))));
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void completedAnalysisMayHaveNoRecommendations()
-            throws Exception {
-
+    void completedAnalysisMayHaveNoRecommendations() throws Exception {
         when(historyService.findHistory(SUGGESTION_ID))
                 .thenReturn(List.of(
                         attempt(101L, AiProcessingStatus.COMPLETED)
@@ -292,41 +220,31 @@ class AcquisitionAnalysisControllerTests {
 
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(
-                        containsString("No categories were recommended.")
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "No potential duplicate titles were identified."
-                        )
-                ));
+                .andExpect(content().string(containsString(
+                        "No categories were recommended.")))
+                .andExpect(content().string(containsString(
+                        "No potential duplicate titles were identified.")));
     }
 
     @Test
-    void recommendationsEscapeHtmlAndSupportMissingExplanation()
-            throws Exception {
-
+    void recommendationsEscapeHtmlAndSupportMissingExplanation() throws Exception {
         PurchaseSuggestionAnalysisHistoryItem result =
                 new PurchaseSuggestionAnalysisHistoryItem(
                         101L,
                         SUGGESTION_ID,
                         AiProcessingStatus.COMPLETED,
                         CREATED_AT,
-                        List.of(
-                                new CategoryRecommendation(
-                                        "TECHNOLOGY",
-                                        "<script>alert(1)</script>",
-                                        0.90
-                                )
-                        ),
-                        List.of(
-                                new DuplicateRecommendation(
-                                        42L,
-                                        "<img src=x onerror=alert(1)>",
-                                        0.95,
-                                        null
-                                )
-                        )
+                        List.of(new CategoryRecommendation(
+                                "TECHNOLOGY",
+                                "<script>alert(1)</script>",
+                                0.90
+                        )),
+                        List.of(new DuplicateRecommendation(
+                                42L,
+                                "<img src=x onerror=alert(1)>",
+                                0.95,
+                                null
+                        ))
                 );
 
         when(historyService.findHistory(SUGGESTION_ID))
@@ -334,27 +252,16 @@ class AcquisitionAnalysisControllerTests {
 
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(
-                        containsString(
-                                "&lt;script&gt;alert(1)&lt;/script&gt;"
-                        )
-                ))
-                .andExpect(content().string(
-                        not(containsString(
-                                "<img src=x onerror=alert(1)>"
-                        ))
-                ))
-                .andExpect(content().string(
-                        containsString(
-                                "No explanation was recorded for this match."
-                        )
-                ));
+                .andExpect(content().string(containsString(
+                        "&lt;script&gt;alert(1)&lt;/script&gt;")))
+                .andExpect(content().string(not(containsString(
+                        "<img src=x onerror=alert(1)>"))))
+                .andExpect(content().string(containsString(
+                        "No explanation was recorded for this match.")));
     }
 
     @Test
-    void invalidStoredHistoryDoesNotPreventSuggestionDetails()
-            throws Exception {
-
+    void invalidStoredHistoryDoesNotPreventSuggestionDetails() throws Exception {
         when(historyService.findHistory(SUGGESTION_ID))
                 .thenThrow(new IllegalStateException(
                         "Invalid stored AI score."
@@ -362,30 +269,19 @@ class AcquisitionAnalysisControllerTests {
 
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute(
-                        "analysisHistoryUnavailable",
-                        true
-                ))
+                .andExpect(model().attribute("analysisHistoryUnavailable", true))
                 .andExpect(content().string(
-                        containsString("Analysis history unavailable")
-                ))
-                .andExpect(content().string(
-                        containsString("Clean Code")
-                ))
-                .andExpect(content().string(
-                        containsString("Review Information")
-                ))
-                .andExpect(content().string(
-                        not(containsString("Invalid stored AI score."))
-                ));
+                        containsString("Analysis history unavailable")))
+                .andExpect(content().string(containsString("Clean Code")))
+                .andExpect(content().string(containsString("Review Information")))
+                .andExpect(content().string(not(containsString(
+                        "Invalid stored AI score."))));
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void historyAccessDenialReturnsForbidden()
-            throws Exception {
-
+    void historyAccessDenialReturnsForbidden() throws Exception {
         when(historyService.findHistory(SUGGESTION_ID))
                 .thenThrow(new AccessDeniedException(
                         "An active staff role is required."
@@ -398,64 +294,38 @@ class AcquisitionAnalysisControllerTests {
     }
 
     @Test
-    void successfulAnalysisRedirectsWithSuccessMessage()
-            throws Exception {
-
+    void successfulAnalysisRedirectsWithSuccessMessage() throws Exception {
         when(analysisService.analyze(SUGGESTION_ID))
-                .thenReturn(
-                        executionResult(AiProcessingStatus.COMPLETED)
-                );
+                .thenReturn(executionResult(AiProcessingStatus.COMPLETED));
 
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(DETAILS_PATH))
-                .andExpect(flash().attribute(
-                        "successMessage",
-                        SUCCESS_MESSAGE
-                ));
+                .andExpect(flash().attribute("successMessage", SUCCESS_MESSAGE));
 
-        verify(analysisService, times(1))
-                .analyze(SUGGESTION_ID);
-
+        verify(analysisService, times(1)).analyze(SUGGESTION_ID);
         verifyNoInteractions(historyService);
     }
 
     @Test
-    void failedAnalysisRedirectsWithErrorMessage()
-            throws Exception {
-
+    void failedAnalysisRedirectsWithErrorMessage() throws Exception {
         when(analysisService.analyze(SUGGESTION_ID))
-                .thenReturn(
-                        executionResult(AiProcessingStatus.FAILED)
-                );
+                .thenReturn(executionResult(AiProcessingStatus.FAILED));
 
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(DETAILS_PATH))
-                .andExpect(flash().attribute(
-                        "errorMessage",
-                        FAILURE_MESSAGE
-                ));
+                .andExpect(flash().attribute("errorMessage", FAILURE_MESSAGE));
 
         verify(analysisService).analyze(SUGGESTION_ID);
     }
 
     @Test
-    void pendingAnalysisRedirectsWithInformationMessage()
-            throws Exception {
-
+    void pendingAnalysisRedirectsWithInformationMessage() throws Exception {
         when(analysisService.analyze(SUGGESTION_ID))
-                .thenReturn(
-                        executionResult(AiProcessingStatus.PENDING)
-                );
+                .thenReturn(executionResult(AiProcessingStatus.PENDING));
 
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(DETAILS_PATH))
                 .andExpect(flash().attribute(
@@ -465,78 +335,50 @@ class AcquisitionAnalysisControllerTests {
     }
 
     @Test
-    void conflictingAnalysisRedirectsWithExplanation()
-            throws Exception {
-
+    void conflictingAnalysisRedirectsWithExplanation() throws Exception {
         when(analysisService.analyze(SUGGESTION_ID))
-                .thenThrow(
-                        new PurchaseSuggestionAnalysisConflictException(
-                                "AI analysis is already in progress."
-                        )
-                );
+                .thenThrow(new PurchaseSuggestionAnalysisConflictException(
+                        "AI analysis is already in progress."
+                ));
 
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(DETAILS_PATH))
                 .andExpect(flash().attribute(
-                        "errorMessage",
-                        "AI analysis is already in progress."
+                        "errorMessage", "AI analysis is already in progress."
                 ));
     }
 
     @Test
-    void missingSuggestionReturnsNotFound()
-            throws Exception {
-
+    void missingSuggestionReturnsNotFound() throws Exception {
         when(analysisService.analyze(999L))
-                .thenThrow(
-                        new PurchaseSuggestionNotFoundException(999L)
-                );
+                .thenThrow(new PurchaseSuggestionNotFoundException(999L));
 
-        mockMvc.perform(
-                        post("/staff/acquisitions/999/analyze")
-                                .with(csrf())
-                )
+        mockMvc.perform(post("/staff/acquisitions/999/analyze").with(csrf()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void nonPositiveSuggestionIdentifierReturnsBadRequest()
-            throws Exception {
-
+    void nonPositiveSuggestionIdentifierReturnsBadRequest() throws Exception {
         when(analysisService.analyze(0L))
-                .thenThrow(
-                        new InvalidPurchaseSuggestionException(
-                                "Purchase suggestion ID must be positive."
-                        )
-                );
+                .thenThrow(new InvalidPurchaseSuggestionException(
+                        "Purchase suggestion ID must be positive."
+                ));
 
-        mockMvc.perform(
-                        post("/staff/acquisitions/0/analyze")
-                                .with(csrf())
-                )
+        mockMvc.perform(post("/staff/acquisitions/0/analyze").with(csrf()))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void malformedSuggestionIdentifierReturnsBadRequest()
-            throws Exception {
-
-        mockMvc.perform(
-                        post("/staff/acquisitions/invalid/analyze")
-                                .with(csrf())
-                )
+    void malformedSuggestionIdentifierReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/staff/acquisitions/invalid/analyze").with(csrf()))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    void analysisRequestWithoutCsrfIsForbidden()
-            throws Exception {
-
+    void analysisRequestWithoutCsrfIsForbidden() throws Exception {
         mockMvc.perform(post(ANALYZE_PATH))
                 .andExpect(status().isForbidden());
 
@@ -544,29 +386,17 @@ class AcquisitionAnalysisControllerTests {
     }
 
     @Test
-    void analysisRequestWithInvalidCsrfIsForbidden()
-            throws Exception {
-
-        mockMvc.perform(
-                        post(ANALYZE_PATH)
-                                .with(csrf().useInvalidToken())
-                )
+    void analysisRequestWithInvalidCsrfIsForbidden() throws Exception {
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf().useInvalidToken()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(analysisService);
     }
 
     @Test
-    @WithMockUser(
-            username = "member@library.test",
-            roles = "MEMBER"
-    )
-    void memberCannotInitiateAnalysis()
-            throws Exception {
-
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+    @WithMockUser(username = "member@library.test", roles = "MEMBER")
+    void memberCannotInitiateAnalysis() throws Exception {
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(analysisService);
@@ -574,12 +404,8 @@ class AcquisitionAnalysisControllerTests {
 
     @Test
     @WithAnonymousUser
-    void anonymousVisitorCannotInitiateAnalysis()
-            throws Exception {
-
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+    void anonymousVisitorCannotInitiateAnalysis() throws Exception {
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
 
@@ -587,53 +413,34 @@ class AcquisitionAnalysisControllerTests {
     }
 
     @Test
-    @WithMockUser(
-            username = "admin@library.test",
-            roles = "ADMIN"
-    )
-    void administratorCanInitiateAnalysis()
-            throws Exception {
-
+    @WithMockUser(username = "admin@library.test", roles = "ADMIN")
+    void administratorCanInitiateAnalysis() throws Exception {
         when(analysisService.analyze(SUGGESTION_ID))
-                .thenReturn(
-                        executionResult(AiProcessingStatus.COMPLETED)
-                );
+                .thenReturn(executionResult(AiProcessingStatus.COMPLETED));
 
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(DETAILS_PATH))
-                .andExpect(flash().attribute(
-                        "successMessage",
-                        SUCCESS_MESSAGE
-                ));
+                .andExpect(flash().attribute("successMessage", SUCCESS_MESSAGE));
 
         verify(analysisService).analyze(SUGGESTION_ID);
     }
 
     @Test
-    void executionServiceAccessDenialReturnsForbidden()
-            throws Exception {
-
+    void executionServiceAccessDenialReturnsForbidden() throws Exception {
         when(analysisService.analyze(SUGGESTION_ID))
-                .thenThrow(
-                        new AccessDeniedException(
-                                "An active staff role is required."
-                        )
-                );
+                .thenThrow(new AccessDeniedException(
+                        "An active staff role is required."
+                ));
 
-        mockMvc.perform(
-                        post(ANALYZE_PATH).with(csrf())
-                )
+        mockMvc.perform(post(ANALYZE_PATH).with(csrf()))
                 .andExpect(status().isForbidden());
     }
 
     private PurchaseSuggestionReviewDetails suggestion(
             PurchaseSuggestionStatus status
     ) {
-        boolean pending =
-                status == PurchaseSuggestionStatus.PENDING;
+        boolean pending = status == PurchaseSuggestionStatus.PENDING;
 
         return new PurchaseSuggestionReviewDetails(
                 SUGGESTION_ID,
@@ -650,29 +457,18 @@ class AcquisitionAnalysisControllerTests {
         );
     }
 
-    private PurchaseSuggestionAnalysisHistoryItem completedAttempt(
-            Long id
-    ) {
+    private PurchaseSuggestionAnalysisHistoryItem completedAttempt(Long id) {
         return new PurchaseSuggestionAnalysisHistoryItem(
                 id,
                 SUGGESTION_ID,
                 AiProcessingStatus.COMPLETED,
                 CREATED_AT,
-                List.of(
-                        new CategoryRecommendation(
-                                "TECHNOLOGY",
-                                "Technology",
-                                0.90
-                        )
-                ),
-                List.of(
-                        new DuplicateRecommendation(
-                                42L,
-                                "Clean Code",
-                                0.95,
-                                "Matching title and subject."
-                        )
-                )
+                List.of(new CategoryRecommendation(
+                        "TECHNOLOGY", "Technology", 0.90
+                )),
+                List.of(new DuplicateRecommendation(
+                        42L, "Clean Code", 0.95, "Matching title and subject."
+                ))
         );
     }
 

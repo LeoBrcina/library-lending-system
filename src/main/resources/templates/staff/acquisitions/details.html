@@ -19,6 +19,9 @@
 
     <link rel="stylesheet"
           th:href="@{/css/acquisitions.css(v=2)}">
+
+    <link rel="stylesheet"
+          th:href="@{/css/acquisition-review.css(v=1)}">
 </head>
 <body>
 
@@ -65,7 +68,7 @@
                  th:if="${successMessage != null}"
                  th:text="${successMessage}">
 
-                AI analysis completed successfully.
+                Purchase suggestion reviewed successfully.
 
             </div>
 
@@ -74,11 +77,11 @@
                  th:if="${errorMessage != null}">
 
                 <p class="form-error-summary__heading">
-                    Analysis could not be completed.
+                    Request could not be completed.
                 </p>
 
                 <p th:text="${errorMessage}">
-                    Analysis error.
+                    Request error.
                 </p>
 
             </div>
@@ -173,81 +176,7 @@
             <section th:replace="~{fragments/acquisition-analysis :: analysisPanel}">
             </section>
 
-            <section class="form-panel acquisition-detail-panel"
-                     aria-labelledby="review-heading">
-
-                <div class="form-panel__heading">
-
-                    <h2 id="review-heading">
-                        Review Information
-                    </h2>
-
-                </div>
-
-                <p class="acquisition-detail__notice"
-                   th:if="${suggestion.status.name() == 'PENDING'}">
-
-                    This suggestion is awaiting a librarian's
-                    decision.
-
-                </p>
-
-                <th:block th:unless="${suggestion.status.name() == 'PENDING'}">
-
-                    <dl class="acquisition-metadata acquisition-metadata--details">
-
-                        <div>
-
-                            <dt>Reviewed by</dt>
-
-                            <dd th:text="${suggestion.reviewedByEmail}">
-                                librarian@library.test
-                            </dd>
-
-                        </div>
-
-                        <div>
-
-                            <dt>Reviewed</dt>
-
-                            <dd>
-                                <time th:datetime="${suggestion.reviewedAt}"
-                                      th:text="${#temporals.format(suggestion.reviewedAt, 'dd MMM yyyy, HH:mm XXX')}">
-                                    19 Dec 2026, 12:00 Z
-                                </time>
-                            </dd>
-
-                        </div>
-
-                    </dl>
-
-                    <div class="acquisition-detail__description">
-
-                        <h3>Review Notes</h3>
-
-                        <p th:if="${suggestion.reviewNotes != null}"
-                           th:text="${suggestion.reviewNotes}">
-                            Review feedback.
-                        </p>
-
-                        <p th:unless="${suggestion.reviewNotes != null}"
-                           class="acquisition-detail__notice">
-                            No review notes were provided.
-                        </p>
-
-                    </div>
-
-                    <p class="acquisition-detail__notice"
-                       th:if="${suggestion.status.name() == 'APPROVED'}">
-
-                        Approval records an acquisition decision.
-                        It does not automatically purchase a book
-                        or create a catalog record.
-
-                    </p>
-
-                </th:block>
-
+            <section th:replace="~{fragments/acquisition-review :: reviewPanel}">
             </section>
 
             <div class="acquisition-page__footer">

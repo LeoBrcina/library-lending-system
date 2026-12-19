@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<section class="form-panel acquisition-detail-panel acquisition-review"
+         th:fragment="reviewPanel"
+         id="review"
+         aria-labelledby="review-heading">
+
+    <div class="form-panel__heading">
+
+        <h2 id="review-heading">
+            Review Information
+        </h2>
+
+        <p th:if="${suggestion.status.name() == 'PENDING'}">
+            Confirm the classification and potential duplicate
+            matches before recording your final decision.
+        </p>
+
+        <p th:unless="${suggestion.status.name() == 'PENDING'}">
+            The final acquisition decision and recorded human
+            confirmation are shown below.
+        </p>
+
+    </div>
+
+    <th:block th:if="${suggestion.status.name() == 'PENDING'}">
+
+        <p class="acquisition-detail__notice acquisition-review__notice">
+
+            This suggestion is awaiting a librarian's
+            decision.
+
+        </p>
+
+        <div th:replace="~{fragments/acquisition-review :: pendingReview}">
+        </div>
+
+    </th:block>
+
+    <th:block th:unless="${suggestion.status.name() == 'PENDING'}">
+
+        <div th:replace="~{fragments/acquisition-review :: recordedReview}">
+        </div>
+
+    </th:block>
+
+</section>
+
+
+<!-- Pending review form -->
+
+<div th:fragment="pendingReview"
+     class="acquisition-review__content">
+
+    <div class="acquisition-review__section">
+
+        <h3>1. Review Basis</h3>
+
+        <p class="form-help">
+            Select the completed analysis you want to assess,
+            or conduct an independent manual review.
+            Changing the review basis reloads this page and
+            clears unsaved review selections and notes.
+        </p>
+
+        <form class="acquisition-review__analysis-selector"
+              th:action="@{/staff/acquisitions/{id}(id=${suggestion.id})}"
+              method="get">
+
+            <div class="form-field">
+
+                <label for="analysisId">
+                    Analysis attempt
+                </label>
+
+                <select id="analysisId"
+                        name="analysisId">
+
+                    <option value="0"
+                            th:selected="${selectedReviewAnalysis == null}">
+
+                        Manual Review — no AI analysis
+
+                    </option>
+
+                    <option th:each="attempt : ${completedAnalyses}"
+                            th:value="${attempt.id}"
+                            th:selected="${selectedReviewAnalysis != null
+                                and selectedReviewAnalysis.id == attempt.id}"
+                            th:text="|Analysis #${attempt.id} — ${#temporals.format(attempt.createdAt, 'dd MMM yyyy, HH:mm XXX')}|">
+
+                        Analysis #101
+
+                    </option>
+
+                </select>
+
+            </div>
+
+            <button type="submit"
+                    class="button button--secondary">
+
+                Load Review Basis
+
+            </button>
+
+        </form>
+
+        <p class="acquisition-detail__notice"
+           th:if="${selectedReviewAnalysis == null}">
+
+            Manual review selected. You can independently
+            classify this suggestion and make a final acquisition
+            decision without relying on AI.
+
+        </p>
+
+        <p class="acquisition-detail__notice"
+           th:if="${selectedReviewAnalysis != null}"
+           th:text="|You are reviewing AI analysis #${selectedReviewAnalysis.id}. Its recommendations are advisory and must be confirmed explicitly.|">
+
+            You are reviewing an AI analysis.
+
+        </p>
+
+    </div>
+
+    <form class="acquisition-review__form"
+          th:action="@{/staff/acquisitions/{id}/review(id=${suggestion.id})}"
+          th:object="${reviewForm}"
+          method="post">
+
+        <div class="form-error-summary"
+             role="alert"
+             th:if="${#fields.hasAnyErrors()}">
+
+            <p class="form-error-summary__heading">
+                Review could not be saved.
+            </p>
+
+            <ul class="form-error-summary__list">
+
+                <li th:each="error : ${#fields.allErrors()}"
+                    th:text="${error}">
+                    Review validation error.
+                </li>
+
+            </ul>
+
+        </div>
+
+        <input type="hidden"
+               name="reviewedAiResultId"
+               th:value="${selectedReviewAnalysis == null
+                    ? ''
+                    : selectedReviewAnalysis.id}">
+
+        <fieldset class="category-fieldset acquisition-review__section">
+
+            <legend>2. Confirm Categories</legend>
+
+            <p class="form-help">
+
+                Select every category that accurately describes
+                this suggestion. You may accept AI recommendations,
+                choose alternative categories or leave all categories
+                unselected.
+
+            </p>
+
+            <p class="acquisition-detail__notice"
+               th:if="${#lists.isEmpty(reviewCategoryOptions)}">
+
+                No library categories are currently available.
+
+            </p>
+
+            <div class="category-options acquisition-review__category-options"
+                 th:unless="${#lists.isEmpty(reviewCategoryOptions)}">
+
+                <label class="category-option acquisition-review__option"
+                       th:each="category : ${reviewCategoryOptions}">
+
+                    <input type="checkbox"
+                           th:field="*{confirmedCategoryCodes}"
+                           th:value="${category.code}">
+
+                    <span class="acquisition-review__option-content">
+
+                        <span th:text="${category.name}">
+                            Technology &amp; Computing
+                        </span>
+
+                        <span class="acquisition-review__recommended"
+                              th:if="${#lists.contains(recommendedCategoryCodes, category.code)}">
+
+                            AI recommended
+
+                        </span>
+
+                    </span>
+
+                </label>
+
+            </div>
+
+        </fieldset>
+
+        <fieldset class="category-fieldset acquisition-review__section">
+
+            <legend>3. Confirm Duplicate Titles</legend>
+
+            <p class="form-help">
+
+                Select only genuine duplicate matches. Leave
+                incorrect matches unselected. A confirmed duplicate
+                does not automatically require rejection.
+
+            </p>
+
+            <p class="acquisition-detail__notice"
+               th:if="${selectedReviewAnalysis == null}">
+
+                No AI duplicate candidates are associated with
+                this manual review. You can independently check
+                the library catalog before deciding.
+
+            </p>
+
+            <th:block th:if="${selectedReviewAnalysis != null}">
+
+                <p class="acquisition-detail__notice"
+                   th:if="${#lists.isEmpty(selectedReviewAnalysis.duplicateCandidates)}">
+
+                    The selected analysis identified no
+                    potential duplicate titles.
+
+                </p>
+
+                <div class="acquisition-review__duplicate-options"
+                     th:unless="${#lists.isEmpty(selectedReviewAnalysis.duplicateCandidates)}">
+
+                    <article class="acquisition-review__duplicate"
+                             th:each="duplicate : ${selectedReviewAnalysis.duplicateCandidates}">
+
+                        <div class="acquisition-review__duplicate-header">
+
+                            <a class="catalog-table__title"
+                               th:href="@{/catalog/{id}(id=${duplicate.titleId})}"
+                               th:text="${duplicate.title}">
+
+                                Clean Code
+
+                            </a>
+
+                            <span class="acquisition-review__recommended"
+                                  th:text="|${#numbers.formatDecimal(duplicate.similarity * 100, 1, 1)}% similarity|">
+
+                                95.0% similarity
+
+                            </span>
+
+                        </div>
+
+                        <p class="form-help"
+                           th:if="${duplicate.reason != null}"
+                           th:text="${duplicate.reason}">
+
+                            Matching title and subject.
+
+                        </p>
+
+                        <label class="category-option acquisition-review__duplicate-choice">
+
+                            <input type="checkbox"
+                                   th:field="*{confirmedDuplicateTitleIds}"
+                                   th:value="${duplicate.titleId}">
+
+                            <span>
+                                Confirm as a duplicate
+                            </span>
+
+                        </label>
+
+                    </article>
+
+                </div>
+
+            </th:block>
+
+        </fieldset>
+
+        <div class="acquisition-review__section">
+
+            <h3>4. Final Acquisition Decision</h3>
+
+            <div class="form-grid">
+
+                <div class="form-field form-field--full">
+
+                    <label for="decision">
+
+                        Decision
+
+                        <span class="required"
+                              aria-hidden="true">*</span>
+
+                    </label>
+
+                    <select id="decision"
+                            th:field="*{decision}"
+                            th:errorclass="form-field--invalid"
+                            required>
+
+                        <option value="">
+                            Select a decision
+                        </option>
+
+                        <option value="APPROVED">
+                            Approve purchase suggestion
+                        </option>
+
+                        <option value="REJECTED">
+                            Reject purchase suggestion
+                        </option>
+
+                    </select>
+
+                    <p class="field-error"
+                       th:if="${#fields.hasErrors('decision')}"
+                       th:errors="*{decision}">
+
+                        Select a final acquisition decision.
+
+                    </p>
+
+                </div>
+
+                <div class="form-field form-field--full">
+
+                    <label for="reviewNotes">
+                        Review notes (optional)
+                    </label>
+
+                    <textarea id="reviewNotes"
+                              th:field="*{reviewNotes}"
+                              th:errorclass="form-field--invalid"
+                              maxlength="2000"
+                              rows="5"
+                              aria-describedby="review-notes-help"
+                              placeholder="Explain your acquisition decision...">
+                    </textarea>
+
+                    <p id="review-notes-help"
+                       class="form-help">
+
+                        Maximum 2,000 characters.
+                        These notes will be visible to the member
+                        who submitted the suggestion.
+
+                    </p>
+
+                    <p class="field-error"
+                       th:if="${#fields.hasErrors('reviewNotes')}"
+                       th:errors="*{reviewNotes}">
+
+                        Invalid review notes.
+
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="acquisition-review__final-warning">
+
+            <strong>Final decision</strong>
+
+            <p>
+
+                Submitting this review records your selected
+                categories, confirmed duplicates and acquisition
+                decision. The decision cannot be changed through
+                this interface.
+
+                Approval does not automatically purchase a book
+                or create a catalog record.
+
+            </p>
+
+        </div>
+
+        <div class="acquisition-review__actions">
+
+            <a class="button button--secondary"
+               th:href="@{/staff/acquisitions}">
+
+                Cancel
+
+            </a>
+
+            <button class="button button--primary"
+                    type="submit">
+
+                Submit Final Review
+
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+<!-- Completed or historical review -->
+
+<div th:fragment="recordedReview"
+     class="acquisition-review__content">
+
+    <dl class="acquisition-metadata acquisition-metadata--details">
+
+        <div>
+
+            <dt>Reviewed by</dt>
+
+            <dd th:text="${suggestion.reviewedByEmail}">
+                librarian@library.test
+            </dd>
+
+        </div>
+
+        <div>
+
+            <dt>Reviewed</dt>
+
+            <dd>
+
+                <time th:datetime="${suggestion.reviewedAt}"
+                      th:text="${#temporals.format(suggestion.reviewedAt, 'dd MMM yyyy, HH:mm XXX')}">
+
+                    19 Dec 2026, 12:00 Z
+
+                </time>
+
+            </dd>
+
+        </div>
+
+        <div>
+
+            <dt>Final decision</dt>
+
+            <dd th:text="${suggestion.status.name() == 'APPROVED'
+                    ? 'Approved'
+                    : 'Rejected'}">
+
+                Approved
+
+            </dd>
+
+        </div>
+
+    </dl>
+
+    <div class="acquisition-detail__description">
+
+        <h3>Review Notes</h3>
+
+        <p th:if="${suggestion.reviewNotes != null}"
+           th:text="${suggestion.reviewNotes}">
+
+            Review feedback.
+
+        </p>
+
+        <p class="acquisition-detail__notice"
+           th:unless="${suggestion.reviewNotes != null}">
+
+            No review notes were provided.
+
+        </p>
+
+    </div>
+
+    <div class="acquisition-review__section">
+
+        <h3>Human Confirmation</h3>
+
+        <p class="acquisition-detail__notice"
+           th:if="${suggestion.confirmation == null}">
+
+            No explicit confirmation was recorded for this
+            historical review.
+
+        </p>
+
+        <th:block th:if="${suggestion.confirmation != null}">
+
+            <dl class="acquisition-metadata acquisition-metadata--details">
+
+                <div>
+
+                    <dt>Review basis</dt>
+
+                    <dd th:text="${suggestion.confirmation.reviewedAiResultId == null
+                            ? 'Independent manual review'
+                            : 'AI-assisted human review'}">
+
+                        AI-assisted human review
+
+                    </dd>
+
+                </div>
+
+                <div th:if="${suggestion.confirmation.reviewedAiResultId != null}">
+
+                    <dt>Confirmed analysis</dt>
+
+                    <dd th:text="|Analysis #${suggestion.confirmation.reviewedAiResultId}|">
+
+                        Analysis #101
+
+                    </dd>
+
+                </div>
+
+            </dl>
+
+            <div class="acquisition-review__recorded-grid">
+
+                <div class="acquisition-review__recorded-group">
+
+                    <h4>Confirmed Categories</h4>
+
+                    <p class="acquisition-detail__notice"
+                       th:if="${#lists.isEmpty(suggestion.confirmation.confirmedCategories)}">
+
+                        No categories were confirmed.
+
+                    </p>
+
+                    <ul class="acquisition-review__recorded-list"
+                        th:unless="${#lists.isEmpty(suggestion.confirmation.confirmedCategories)}">
+
+                        <li th:each="category : ${suggestion.confirmation.confirmedCategories}">
+
+                            <strong th:text="${category.name}">
+                                Technology &amp; Computing
+                            </strong>
+
+                            <span th:text="${category.code}">
+                                TECHNOLOGY
+                            </span>
+
+                        </li>
+
+                    </ul>
+
+                </div>
+
+                <div class="acquisition-review__recorded-group">
+
+                    <h4>Confirmed Duplicates</h4>
+
+                    <p class="acquisition-detail__notice"
+                       th:if="${#lists.isEmpty(suggestion.confirmation.confirmedDuplicates)}">
+
+                        No duplicate titles were confirmed.
+
+                    </p>
+
+                    <ul class="acquisition-review__recorded-list"
+                        th:unless="${#lists.isEmpty(suggestion.confirmation.confirmedDuplicates)}">
+
+                        <li th:each="duplicate : ${suggestion.confirmation.confirmedDuplicates}">
+
+                            <a class="catalog-table__title"
+                               th:href="@{/catalog/{id}(id=${duplicate.titleId})}"
+                               th:text="${duplicate.title}">
+
+                                Clean Code
+
+                            </a>
+
+                            <span th:text="|Catalog title #${duplicate.titleId}|">
+
+                                Catalog title #42
+
+                            </span>
+
+                        </li>
+
+                    </ul>
+
+                </div>
+
+            </div>
+
+            <p class="form-help">
+
+                These selections are historical snapshots of
+                the librarian's confirmation. Catalog names
+                and availability may have changed since the review.
+
+            </p>
+
+        </th:block>
+
+    </div>
+
+    <p class="acquisition-detail__notice"
+       th:if="${suggestion.status.name() == 'APPROVED'}">
+
+        Approval records an acquisition decision.
+        It does not automatically purchase a book
+        or create a catalog record.
+
+    </p>
+
+</div>
+
+</body>
+</html>

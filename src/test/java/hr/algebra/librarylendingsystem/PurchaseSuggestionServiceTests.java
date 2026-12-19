@@ -3,8 +3,10 @@ package hr.algebra.librarylendingsystem;
 import hr.algebra.librarylendingsystem.domain.AppUser;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestion;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.domain.Role;
 import hr.algebra.librarylendingsystem.repository.AppUserRepository;
 import hr.algebra.librarylendingsystem.repository.PurchaseSuggestionRepository;
+import hr.algebra.librarylendingsystem.service.PurchaseSuggestionConfirmationResolver;
 import hr.algebra.librarylendingsystem.service.PurchaseSuggestionServiceImpl;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionCommand;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
@@ -39,6 +41,7 @@ class PurchaseSuggestionServiceTests {
     private AppUserRepository appUserRepository;
     private PurchaseSuggestionServiceImpl service;
     private AppUser member;
+    private Role memberRole;
 
     @BeforeEach
     void setUp() {
@@ -50,7 +53,8 @@ class PurchaseSuggestionServiceTests {
 
         service = new PurchaseSuggestionServiceImpl(
                 purchaseSuggestionRepository,
-                appUserRepository
+                appUserRepository,
+                mock(PurchaseSuggestionConfirmationResolver.class)
         );
 
         member = new AppUser(
@@ -60,7 +64,10 @@ class PurchaseSuggestionServiceTests {
                 "Member"
         );
 
-        when(appUserRepository.findByEmailIgnoreCase(MEMBER_EMAIL))
+        memberRole = new Role("MEMBER");
+        member.addRole(memberRole);
+
+        when(appUserRepository.findWithRolesByEmailIgnoreCase(MEMBER_EMAIL))
                 .thenReturn(Optional.of(member));
 
         when(purchaseSuggestionRepository.saveAndFlush(
@@ -136,6 +143,8 @@ class PurchaseSuggestionServiceTests {
 
         assertNull(saved.getReviewedBy());
         assertNull(saved.getReviewedAt());
+        assertNull(saved.getConfirmedCategories());
+        assertNull(saved.getConfirmedDuplicates());
 
         assertEquals(42L, result.id());
         assertEquals("Clean Code", result.suggestedTitle());
@@ -152,7 +161,7 @@ class PurchaseSuggestionServiceTests {
         assertEquals(SUBMITTED_AT, result.submittedAt());
 
         verify(appUserRepository)
-                .findByEmailIgnoreCase(MEMBER_EMAIL);
+                .findWithRolesByEmailIgnoreCase(MEMBER_EMAIL);
     }
 
     @Test
@@ -259,7 +268,7 @@ class PurchaseSuggestionServiceTests {
 
     @Test
     void shouldRejectMemberMissingFromDatabase() {
-        when(appUserRepository.findByEmailIgnoreCase(MEMBER_EMAIL))
+        when(appUserRepository.findWithRolesByEmailIgnoreCase(MEMBER_EMAIL))
                 .thenReturn(Optional.empty());
 
         assertThrows(
@@ -274,6 +283,20 @@ class PurchaseSuggestionServiceTests {
     @Test
     void shouldRejectDisabledMemberAccount() {
         member.setEnabled(false);
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> service.submit(validCommand())
+        );
+
+        verify(purchaseSuggestionRepository, never())
+                .saveAndFlush(any(PurchaseSuggestion.class));
+    }
+
+    @Test
+    void shouldRejectStaleMemberAuthority() {
+        member.removeRole(memberRole);
+        member.addRole(new Role("LIBRARIAN"));
 
         assertThrows(
                 AccessDeniedException.class,

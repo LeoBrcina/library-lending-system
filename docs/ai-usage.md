@@ -715,6 +715,41 @@
 - **Files:** `AcquisitionController.java`, `fragments/acquisition-analysis.html`, `staff/acquisitions/details.html`, `acquisitions.css`, `AcquisitionControllerTests.java`, `AcquisitionAnalysisControllerTests.java`.
 - **Limitations:** Offline deterministic stub only; no live Gemini, evaluation, final decision submission or explicit human recommendation confirmation. Historical-data fallback catches IllegalStateException. No migrations or dependencies. Final Figma alignment remains pending.
 
+### AI-068 — Human confirmation persistence (28.3d.1)
+
+- **Task:** Extend the review model to preserve the exact analysis and human selections without changing AI results.
+- **AI contribution:** Proposed shared V6, composite ownership FK, JSONB array and state constraints, entity mappings and 20 persistence tests.
+- **Developer work and verification:** Applied code, reported 698 passing tests and supplied read-only PostgreSQL results confirming Flyway V6, the four new constraints and pending suggestion #961 with null confirmation fields.
+- **Limitations:** Legacy null confirmations remain permitted; the database does not validate completed analysis status or catalog identifiers. Those rules belong to the service.
+
+### AI-069 — Confirmation resolver (28.3d.2a)
+
+- **Task:** Validate selected attempt, categories and duplicate title identifiers and produce trusted historical snapshots.
+- **AI contribution:** Proposed immutable snapshots, mandatory existing transaction, exact numeric ID validation and 26 PostgreSQL integration tests.
+- **Developer work and verification:** Applied the three new files and reported 724 passing tests. No browser work needed for this internal component.
+- **Limitations:** Resolver requires an authorized transactional caller; no AI provider calls, migration or dependency changes.
+
+### AI-070 — Atomic final decision and persisted-role checks (28.3d.2b)
+
+- **Task:** Integrate confirmation into existing review service and harmonize authorization.
+- **AI contribution:** Extended command/read DTOs, integrated resolver after pessimistic locking, added role validation, adapted fixtures and proposed 19 additional tests.
+- **Developer work and verification:** Applied seven files and reported all 743 tests passing. Existing concurrent-review and interleaved-analysis tests remained in the regression suite.
+- **Limitations:** Historical malformed human snapshots may fail mapping; legacy manual constructor represents explicit empty selections.
+
+### AI-071 — Review form and category options (28.3d.3a)
+
+- **Task:** Prepare validated form and staff category-code reference query without changing the existing MVC page.
+- **AI contribution:** Provided five files, including 16 form unit tests and seven category integration tests.
+- **Developer work and verification:** Applied the files and reported all 766 tests passing.
+- **Limitations:** Form and category options were not yet connected to MVC in this substep.
+
+### AI-072 — Final human review interface (28.3d.3b)
+
+- **Task:** Complete the browser workflow with analysis selection, explicit confirmation and final acquisition decision.
+- **AI contribution:** Provided full controller/template/test replacements, review fragment, separate responsive CSS and 33 new MVC tests. Preserved original AI history panel and existing review transaction.
+- **Developer work and verification:** Reported 799 passing tests and successful manual checks. Supplied PostgreSQL output for suggestion #961: APPROVED, reviewer #1094, 2026-12-19 10:45:17.455287 UTC, selected analysis #629, Technology & Computing (`TECHNOLOGY_COMPUTING`), empty confirmed duplicates and member-visible notes. Original attempts #628/#629 remained COMPLETED with 0.9 stub confidence and empty duplicate candidates. AI inspected the supplied output, but did not independently execute tests or browser scenarios.
+- **Limitations:** No live Gemini, measured accuracy, REST adapter, manual duplicate search UI or final Figma verification. Switching review basis resets unsaved form data. CI pending commit/push.
+
 ## Verification summary
 
 ### M1 — 2026-10-29 to 2026-10-30
@@ -1000,8 +1035,9 @@
 | AI history | 27 PostgreSQL integration tests; snapshots, ordering, isolation, mapping and persisted staff authorization. |
 | AI MVC | 22 new tests; explicit execution, CSRF, read-only GET, retry/conflict handling and history rendering. |
 | Browser | Developer confirmed desktop/mobile checks; screenshot shows two attempts and latest completed #629 for suggestion #961, Technology & Computing at 90.0% heuristic confidence, no identified duplicates. |
-| Regression | Developer confirmed 678 passing tests (75 added since CI #37). |
-| CI | Previous Step 28.3a CI #37 successful; current increment pending. |
+| Regression | Developer confirmed 678 passing tests (75 added since CI #37); CI #38 passed. |
+| Regression | Developer confirmed 799 passing tests (121 added since CI #38). |
+| CI | Steps 28.3b–28.3c passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`; Step 28.3d pending. |
 | Scope | Offline stub only, no live AI evaluation or new migration. |
 
 ## Remaining work
@@ -1014,10 +1050,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, final acquisition decision UI and purchase-suggestion REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. CI for this increment is pending commit and push.
+Circulation services, administrator role assignment, purchase-suggestion REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. CI for Step 28.3d is pending commit and push.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff queue/details and offline AI presentation are locally verified. Final decision UI, purchase-suggestion REST access, live Gemini and evaluation cases remain future work.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff queue/details and offline AI presentation are locally verified. Human confirmation and final decision UI are locally verified with 799 tests. Purchase-suggestion REST access, live Gemini and evaluation cases remain future work.
