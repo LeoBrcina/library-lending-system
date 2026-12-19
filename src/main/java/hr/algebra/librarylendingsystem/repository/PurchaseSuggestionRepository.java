@@ -19,6 +19,10 @@ public interface PurchaseSuggestionRepository
             Long memberId
     );
 
+    List<PurchaseSuggestion> findByMember_IdOrderBySubmittedAtDescIdDesc(
+            Long memberId
+    );
+
     @EntityGraph(attributePaths = "member")
     List<PurchaseSuggestion> findByStatusOrderBySubmittedAtAscIdAsc(
             PurchaseSuggestionStatus status

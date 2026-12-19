@@ -12,8 +12,20 @@
               aria-hidden="true"></span>
 
         <span class="workspace-header__label"
-              th:text="${activeNavigation == 'admin-users'} ? 'User administration' : 'Library catalog'">
-            Library catalog
+              th:switch="${activeNavigation}">
+
+            <th:block th:case="'admin-users'">
+                User administration
+            </th:block>
+
+            <th:block th:case="'member-purchase-suggestions'">
+                Purchase suggestions
+            </th:block>
+
+            <th:block th:case="*">
+                Library catalog
+            </th:block>
+
         </span>
     </div>
 
@@ -52,11 +64,19 @@
             </p>
 
             <a class="mobile-navigation__link"
-               th:classappend="${activeNavigation != 'admin-users'} ? 'mobile-navigation__link--active' : ''"
-               th:attr="aria-current=${activeNavigation != 'admin-users' ? 'page' : null}"
+               th:classappend="${activeNavigation == null or activeNavigation == 'catalog'} ? 'mobile-navigation__link--active' : ''"
+               th:attr="aria-current=${activeNavigation == null or activeNavigation == 'catalog' ? 'page' : null}"
                th:href="@{/catalog}"
                th:text="${canManageCatalog} ? 'Book Management' : 'Book Catalog'">
                 Book Catalog
+            </a>
+
+            <a class="mobile-navigation__link"
+               sec:authorize="hasRole('MEMBER')"
+               th:classappend="${activeNavigation == 'member-purchase-suggestions'} ? 'mobile-navigation__link--active' : ''"
+               th:attr="aria-current=${activeNavigation == 'member-purchase-suggestions' ? 'page' : null}"
+               th:href="@{/member/purchase-suggestions}">
+                My Purchase Suggestions
             </a>
 
             <th:block sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">

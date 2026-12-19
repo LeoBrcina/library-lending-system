@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Purchase Suggestions | P03 Library</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/library.css(v=5)}">
+
+    <link rel="stylesheet"
+          th:href="@{/css/book-title-form.css(v=2)}">
+
+    <link rel="stylesheet"
+          th:href="@{/css/purchase-suggestions.css(v=1)}">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <aside th:replace="~{fragments/sidebar :: sidebar}">
+    </aside>
+
+    <div class="app-workspace">
+
+        <header th:replace="~{fragments/workspace-header :: workspaceHeader}">
+        </header>
+
+        <main class="page-content page-content--suggestions">
+
+            <div class="page-heading">
+                <h1>My Purchase Suggestions</h1>
+
+                <p class="page-heading__subtitle">
+                    Recommend books for the library and follow
+                    the progress of your suggestions.
+                </p>
+            </div>
+
+            <div class="form-success"
+                 role="status"
+                 th:if="${successMessage != null}"
+                 th:text="${successMessage}">
+                Your purchase suggestion was submitted successfully.
+            </div>
+
+            <section class="form-panel suggestion-submission"
+                     aria-labelledby="submission-heading">
+
+                <div class="form-panel__heading">
+                    <h2 id="submission-heading">
+                        Suggest a Book
+                    </h2>
+
+                    <p>
+                        Tell us which book you would like the library
+                        to consider acquiring.
+                    </p>
+                </div>
+
+                <form class="suggestion-form"
+                      th:action="@{/member/purchase-suggestions}"
+                      th:object="${suggestionForm}"
+                      method="post">
+
+                    <div class="form-error-summary"
+                         role="alert"
+                         th:if="${#fields.hasAnyErrors()}">
+
+                        <p class="form-error-summary__heading">
+                            Please correct the following errors.
+                        </p>
+
+                        <ul class="form-error-summary__list">
+                            <li th:each="error : ${#fields.allErrors()}"
+                                th:text="${error}">
+                                Validation error
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="form-field">
+
+                        <label for="suggestedTitle">
+                            Suggested title
+                            <span class="required"
+                                  aria-hidden="true">*</span>
+                        </label>
+
+                        <input id="suggestedTitle"
+                               type="text"
+                               th:field="*{suggestedTitle}"
+                               th:errorclass="form-field--invalid"
+                               th:attr="aria-invalid=${#fields.hasErrors('suggestedTitle')}"
+                               aria-describedby="suggested-title-help suggested-title-error"
+                               maxlength="255"
+                               placeholder="Enter the book title"
+                               required>
+
+                        <p class="form-help"
+                           id="suggested-title-help">
+                            Maximum 255 characters.
+                        </p>
+
+                        <p class="field-error"
+                           id="suggested-title-error"
+                           th:errors="*{suggestedTitle}">
+                        </p>
+
+                    </div>
+
+                    <div class="form-field">
+
+                        <label for="description">
+                            Description
+                            <span class="required"
+                                  aria-hidden="true">*</span>
+                        </label>
+
+                        <textarea id="description"
+                                  th:field="*{description}"
+                                  th:errorclass="form-field--invalid"
+                                  th:attr="aria-invalid=${#fields.hasErrors('description')}"
+                                  aria-describedby="suggestion-description-help suggestion-description-error"
+                                  maxlength="4000"
+                                  rows="5"
+                                  placeholder="Describe the book and why it would be a useful addition to the library."
+                                  required></textarea>
+
+                        <p class="form-help"
+                           id="suggestion-description-help">
+                            You may include the author, ISBN or subject
+                            if known. Do not include personal or
+                            confidential information. Maximum 4,000 characters.
+                        </p>
+
+                        <p class="field-error"
+                           id="suggestion-description-error"
+                           th:errors="*{description}">
+                        </p>
+
+                    </div>
+
+                    <div class="suggestion-form__actions">
+
+                        <button class="button button--primary"
+                                type="submit">
+                            Submit Suggestion
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </section>
+
+            <section class="catalog-panel suggestion-history"
+                     aria-labelledby="history-heading">
+
+                <div class="catalog-toolbar">
+
+                    <h2 class="catalog-toolbar__heading"
+                        id="history-heading">
+
+                        Suggestion History
+
+                        <span class="catalog-toolbar__count"
+                              th:text="${#lists.size(suggestions)}">
+                            0
+                        </span>
+
+                    </h2>
+
+                    <p class="catalog-toolbar__description">
+                        Newest suggestions first
+                    </p>
+
+                </div>
+
+                <div class="catalog-empty"
+                     th:if="${#lists.isEmpty(suggestions)}">
+
+                    You have not submitted any purchase suggestions yet.
+
+                </div>
+
+                <div class="suggestion-history__list"
+                     th:unless="${#lists.isEmpty(suggestions)}">
+
+                    <article class="suggestion-history__item"
+                             th:each="suggestion : ${suggestions}">
+
+                        <div class="suggestion-history__header">
+
+                            <div class="suggestion-history__heading">
+
+                                <p class="suggestion-history__reference"
+                                   th:text="|Suggestion #${suggestion.id}|">
+                                    Suggestion #1
+                                </p>
+
+                                <h3 th:text="${suggestion.suggestedTitle}">
+                                    Example Book Title
+                                </h3>
+
+                            </div>
+
+                            <span class="catalog-status suggestion-status"
+                                  th:classappend="|suggestion-status--${#strings.toLowerCase(suggestion.status.name())}|"
+                                  th:switch="${suggestion.status.name()}">
+
+                                <th:block th:case="'PENDING'">
+                                    Pending
+                                </th:block>
+
+                                <th:block th:case="'APPROVED'">
+                                    Approved
+                                </th:block>
+
+                                <th:block th:case="'REJECTED'">
+                                    Rejected
+                                </th:block>
+
+                            </span>
+
+                        </div>
+
+                        <p class="suggestion-history__description"
+                           th:text="${suggestion.description}">
+                            Example description.
+                        </p>
+
+                        <dl class="suggestion-history__dates">
+
+                            <div>
+                                <dt>Submitted</dt>
+
+                                <dd>
+                                    <time th:datetime="${suggestion.submittedAt}"
+                                          th:text="${#temporals.format(suggestion.submittedAt, 'dd MMM yyyy, HH:mm XXX')}">
+                                        18 Dec 2026, 12:00 Z
+                                    </time>
+                                </dd>
+                            </div>
+
+                            <div th:if="${suggestion.reviewedAt != null}">
+                                <dt>Reviewed</dt>
+
+                                <dd>
+                                    <time th:datetime="${suggestion.reviewedAt}"
+                                          th:text="${#temporals.format(suggestion.reviewedAt, 'dd MMM yyyy, HH:mm XXX')}">
+                                        19 Dec 2026, 12:00 Z
+                                    </time>
+                                </dd>
+                            </div>
+
+                        </dl>
+
+                        <div class="suggestion-history__feedback"
+                             th:if="${suggestion.status.name() != 'PENDING'}">
+
+                            <h4>Librarian Feedback</h4>
+
+                            <p th:if="${suggestion.reviewNotes != null}"
+                               th:text="${suggestion.reviewNotes}">
+                                Review feedback.
+                            </p>
+
+                            <p th:unless="${suggestion.reviewNotes != null}"
+                               class="suggestion-history__muted">
+                                No additional feedback was provided.
+                            </p>
+
+                            <p class="suggestion-history__muted"
+                               th:if="${suggestion.status.name() == 'APPROVED'}">
+                                Approval does not mean that the book
+                                has already been purchased.
+                            </p>
+
+                        </div>
+
+                    </article>
+
+                </div>
+
+            </section>
+
+            <div class="suggestion-page__footer">
+
+                <a class="button button--secondary"
+                   th:href="@{/catalog}">
+                    Back to Catalog
+                </a>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</div>
+
+</body>
+</html>

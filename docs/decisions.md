@@ -75,14 +75,14 @@ The professor's official assignment takes precedence over project decisions. An 
 
 | ID | Accepted decision | Implementation status / notes |
 |---|---|---|
-| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Submission and review CI-verified through #35; offline AI workflow locally verified (562 tests). Screens, REST and evaluation pending. |
-| D-030 | Retain multiple AI analysis results for a purchase suggestion and keep AI output separate from the librarian's decision. | Multiple attempts and separate human decisions implemented and locally verified in Step 28.2c. |
+| D-029 | Members submit free-text purchase suggestions. AI proposes categories and possible duplicate titles; an acquisitions librarian makes the final decision. | Offline workflow CI #36 passed; member submission/history UI locally verified with 603 total tests. Staff screens, REST and evaluation pending. |
+| D-030 | Retain multiple AI analysis results for a purchase suggestion and keep AI output separate from the librarian's decision. | Multiple attempts and separate human decisions implemented in Step 28.2c; CI #36 passed. |
 | D-031 | Nightly fine accrual must be idempotent and safe across multiple application instances. Use Quartz JDBC persistence or documented distributed locking. | Fine accrual entity, repository and database uniqueness constraint implemented. Scheduler design pending ADR-003. |
 | D-039 | Use **Google Gemini API** as the primary AI provider. | Accepted; integration not implemented. |
 | D-040 | Start evaluation with **Gemini 2.5 Flash-Lite**, with **Gemini 2.5 Flash** as a possible alternative. | Provisional choice; live availability and behavior not verified. |
 | D-041 | Supply Gemini with the member's suggestion, permitted categories and relevant existing catalog titles. Do not assume the model knows the library inventory. | Step 28.2b loads real categories and relevant title projections; live Gemini transmission pending. |
 | D-042 | Require structured AI output containing category suggestions and possible duplicate candidates. Validate category and title identifiers before accepting results. | Typed output, identifier/score validation and JSONB persistence locally verified; ADR-002 pending. |
-| D-043 | Separate AI integration from business logic through a provider-independent Java interface and a deterministic test stub. | Step 28.2a implemented with 12 passing stub unit tests; full offline workflow verified locally. |
+| D-043 | Separate AI integration from business logic through a provider-independent Java interface and a deterministic test stub. | Step 28.2a implemented with 12 passing stub unit tests; full offline workflow passed CI #36. |
 | D-044 | AI output is advisory. A librarian must confirm the final decision; AI must not independently approve purchases or change catalog records. | Human-only review passed CI #35; Step 28.2c verifies manual review during analysis. Explicit recommendation confirmation UI/REST pending. |
 | D-045 | Keep AI credentials outside Git, limit personal data, control request volume and handle timeouts, quotas and invalid responses. | Planned. |
 | D-046 | Evaluate the live AI integration with at least ten documented cases, including English/Croatian suggestions, duplicates, ambiguous inputs and unmatched titles. | Evaluation pending in `docs/ai-evaluation.md`. |
@@ -92,7 +92,9 @@ The professor's official assignment takes precedence over project decisions. An 
 
 | D-071 | Use immutable typed AI input/output records and an interchangeable provider interface. Default to an offline deterministic English/Croatian keyword and normalized-title stub; scores are advisory heuristics. Limit output to three categories and five duplicates. | Step 28.2a: 12 new tests, 529 locally passing. |
 | D-072 | Retrieve actual category codes/names and up to 30 relevant catalog titles, including inactive records. Rank exact normalized title matches then shared words and ID. Reject the entire invalid output: unknown/repeated identifiers, non-finite or out-of-range scores, excessive recommendations or missing/over-500-character duplicate reasons. Empty output is valid. | Step 28.2b: 18 new tests, 547 locally passing. Lexical retrieval and normalization limitations remain. |
-| D-073 | Allow active staff to analyze pending suggestions explicitly. Serialize attempt creation/completion through parent-row locks, run providers outside transactions, persist validated JSONB snapshots or FAILED without recommendations, retain history and allow explicit retry. Recover stale PENDING attempts on a new request after five minutes; reject late writes to recovered attempts. Keep human decisions independent. | Step 28.2c: 15 new integration tests, 562 locally passing; CI pending. No new migration or external API calls. |
+| D-073 | Allow active staff to analyze pending suggestions explicitly. Serialize attempt creation/completion through parent-row locks, run providers outside transactions, persist validated JSONB snapshots or FAILED without recommendations, retain history and allow explicit retry. Recover stale PENDING attempts on a new request after five minutes; reject late writes to recovered attempts. Keep human decisions independent. | Step 28.2c: 15 new integration tests, 562 locally passing; CI #36 passed at `7fd3a84`. No new migration or external API calls. |
+| D-074 | Provide member history through a MEMBER-only read-only service with no caller-supplied member ID. Resolve the enabled account and persisted MEMBER role from the principal, query only its suggestions, sort by submission timestamp then ID descending and return a dedicated immutable DTO without reviewer identity or AI internals. | Step 28.3a.1: 12 new integration tests; developer reported 574 passing locally. Initial history is unpaginated. |
+| D-075 | Expose member submission and history through GET/POST `/member/purchase-suggestions`, protect `/member/**` with MEMBER authority and CSRF, validate a two-field form, use Post/Redirect/Get and role-aware responsive navigation. Review notes are member-visible feedback. | Step 28.3a.2: 24 controller and five navigation tests; 603 total locally passing and developer-reported manual verification. CI pending. Persisted-role checks for existing submission/review operations remain a follow-up. |
 
 ### AI provider rationale
 
@@ -149,7 +151,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 | Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user management implemented. Disabled database-authenticated sessions are invalidated on their next request; further member/admin workflows remain. |
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Four public GET and nine protected write endpoints implemented for the Book Title/Physical Copy aggregate. Read responses, validated write DTOs, 201/200/204 statuses and 400/404/409 `ProblemDetail` handling are covered. Step 27 adds documented OpenAPI 3.1/Swagger UI and nine integration tests. API-native unauthenticated responses remain a potential future refinement. |
 | AI feature through screen and endpoint | Offline service workflow implemented; screen, endpoint, human recommendation confirmation and Gemini pending. |
-| AI provider abstraction and deterministic stub tests | Implemented and locally verified in Step 28.2 (45 added tests). |
+| AI provider abstraction and deterministic stub tests | Implemented in Step 28.2 (45 added tests); CI #36 passed. |
 | JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | JUnit, MVC, repository, service authorization, security and registration tests implemented. Developer confirmed a passing full local suite after Step 27 (469 tests), including 103 REST write MVC tests and nine OpenAPI integration tests. Testcontainers, remaining required test categories and JaCoCo coverage work pending. |
 | Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
@@ -276,7 +278,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 - The implementation was committed and pushed as `507ec60` (`implement and test purchase suggestion and AI result persistence`).
 - The developer reported that GitHub Actions passed.
 - No Flyway migration or additional dependency was necessary.
-- Member submission, AI processing and librarian review services remain pending.
+- At this persistence checkpoint, member submission, AI processing and librarian review services were still pending; see later checkpoints for implementation.
 
 ### M2 Book Title lifecycle completion — 2026-11-14
 
@@ -440,9 +442,15 @@ Step 28.2 implements a provider-independent AI interface, immutable typed contra
 
 Staff can explicitly analyze pending suggestions. Short transactions lock the parent suggestion when creating and finishing an attempt; provider execution occurs outside a database transaction. Valid results are persisted as COMPLETED JSONB snapshots; failures are recorded as FAILED without recommendations. Prior attempts are retained, retries are explicit and a subsequent request can recover a PENDING attempt after five minutes. Late results cannot overwrite recovered attempts. AI never changes catalog records or makes the final purchase decision.
 
-The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 CI is pending commit and push. No live provider calls, new dependencies or database migrations were introduced.
+The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. No live provider calls, new dependencies or database migrations were introduced.
 
-Lexical candidate retrieval cannot guarantee translated or semantic matches. Stub scores are heuristic, not calibrated probabilities. AI workflow tests simulate interleaved requests, not a parallel load test. Live Gemini, provider/model provenance, privacy and request controls, staff/member screens, REST access, explicit human confirmation of recommendations, ADR-002 and formal evaluation remain outstanding.
+Lexical candidate retrieval cannot guarantee translated or semantic matches. Stub scores are heuristic, not calibrated probabilities. AI workflow tests simulate interleaved requests, not a parallel load test. Live Gemini, provider/model provenance, privacy and request controls, staff screens, REST access, explicit human confirmation of recommendations, ADR-002 and formal evaluation remain outstanding.
+
+### Member purchase suggestion web workflow — 2026-12-19
+
+Members can submit a title (255 characters) and description (4,000 characters) at `/member/purchase-suggestions` and view their own history, status, timestamps and librarian feedback. History requires MEMBER authority and an enabled database account still holding MEMBER; member identity is resolved from the principal, never from request data. Results are ordered by submission timestamp descending, then ID descending. A dedicated DTO excludes reviewer identity and AI data. The MVC form uses validation, CSRF, Post/Redirect/Get and success flash messages; desktop and mobile navigation are role-aware.
+
+Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; CI for Step 28.3a is pending commit and push. The developer verified the browser workflow and corrected a misnamed stylesheet. No new migration or dependency. Existing submission/review authorization harmonization, localization and final Figma checks remain pending.
 
 ### Next development work
 
@@ -452,7 +460,7 @@ Lexical candidate retrieval cannot guarantee translated or semantic matches. Stu
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
 - Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
-- Commit and CI-verify Step 28.2, then implement UI/REST adapters, live Gemini and evaluation, followed by remaining circulation, scheduling, internationalization, testing and deployment requirements.
+- Commit and CI-verify Step 28.3a; continue with staff acquisition queue/details, AI result controls, explicit recommendation confirmation, REST adapters, live Gemini and evaluation, then circulation, scheduling, internationalization, testing and deployment.
 
 ## 9. Change management
 

@@ -666,9 +666,27 @@
 - **Date:** 2026-12-18.
 - **Task:** Step 28.2c: orchestrate authorized analysis, persist outcomes and preserve independent human review.
 - **AI assistance:** Proposed TransactionTemplate boundaries, parent-row locking, provider execution outside transactions, JSONB snapshots, failure/retry behavior, five-minute stale-attempt recovery and 15 Spring/PostgreSQL workflow tests.
-- **Developer work and verification:** Implemented the files and confirmed all 562 tests passing. AI did not run the local suite independently. Step 28.2 CI pending commit/push.
+- **Developer work and verification:** Implemented the files and confirmed all 562 tests passing. AI did not run the local suite independently. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`.
 - **Files:** `PurchaseSuggestionAnalysisResult.java`, `PurchaseSuggestionAnalysisConflictException.java`, `PurchaseSuggestionAnalysisService.java`, `PurchaseSuggestionAnalysisWorkflowIntegrationTests.java`.
 - **Limitations:** Interleaving tests are not a parallel AI stress test. No live Gemini, provider provenance, UI/REST, explicit recommendation confirmation or formal evaluation completed. No new migrations or external API requests.
+
+### AI-063 — Secure member purchase-suggestion history
+
+- **Date:** 2026-12-19.
+- **Task:** Step 28.3a.1: implement personal history before exposing the member interface.
+- **AI assistance:** Inspected the committed suggestion service, repository, user/role entities and integration test conventions. Proposed an immutable member DTO, identity derived from the principal, persisted MEMBER role checks, deterministic ordering and 12 integration tests, including cross-member isolation and stale authority denial.
+- **Developer work and verification:** Applied five files and confirmed all 574 tests passing locally. AI did not independently execute the local suite.
+- **Files:** `PurchaseSuggestionHistoryItem.java`, `PurchaseSuggestionRepository.java`, `PurchaseSuggestionService.java`, `PurchaseSuggestionServiceImpl.java`, `PurchaseSuggestionHistoryIntegrationTests.java`.
+- **Limitations:** No pagination, web interface or migration in this substep. Existing submit/review authorization remains unchanged; review notes are member-visible feedback.
+
+### AI-064 — Member submission and history web interface
+
+- **Date:** 2026-12-19.
+- **Task:** Step 28.3a.2: expose secure member submission and history using Spring MVC and Thymeleaf.
+- **AI assistance:** Proposed a validated form, controller, MEMBER route restriction, CSRF-protected PRG workflow, role-aware navigation, responsive stylesheet and 29 MVC tests. Reviewed screenshots and identified that the dedicated stylesheet was not loading. Corrected two test assertions from a URL pattern to the actual relative `/login` redirect.
+- **Developer work and verification:** Implemented nine affected files, corrected the two redirect assertions and misnamed CSS file, submitted Clean Code in the local browser (suggestion #961), reported successful remaining manual checks and satisfactory styling, and confirmed all 603 tests passing. AI did not execute the local suite or independently verify every browser check.
+- **Files:** `PurchaseSuggestionForm.java`, `MemberPurchaseSuggestionController.java`, `WebSecurityConfig.java`, `member/purchase-suggestions.html`, `fragments/sidebar.html`, `fragments/workspace-header.html`, `purchase-suggestions.css`, `MemberPurchaseSuggestionControllerTests.java`, `PurchaseSuggestionNavigationTests.java`.
+- **Limitations:** Staff UI, purchase-suggestion REST, live Gemini, explicit human recommendation confirmation, full localization and final Figma alignment remain pending. No new migrations or dependencies. Step 28.3a CI pending commit/push.
 
 ## Verification summary
 
@@ -934,8 +952,18 @@
 | Retrieval and validation | 12 validator unit and six PostgreSQL integration tests. |
 | Workflow | 15 integration tests covering persistence, transaction boundaries, authorization, failure/retry, stale recovery and manual review independence. |
 | Regression | Developer confirmed 562 passing tests; 45 new tests in Step 28.2. |
-| CI | Step 28.2 pending commit and push; previous CI #35 passed. |
+| CI | Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. |
 | Scope | No live provider calls, UI/REST, formal evaluation or migration. |
+
+### Member purchase suggestion workflow — 2026-12-19
+
+| Area | Verified result |
+|---|---|
+| History | 12 new Spring/PostgreSQL integration tests; ownership, ordering, status and role checks. |
+| Web | 24 controller and five navigation MVC tests; validation, CSRF, role restrictions, escaping and PRG. |
+| Browser | Developer reported successful checks and corrected stylesheet filename; Clean Code suggestion #961 submitted locally. |
+| Regression | Developer confirmed 603 passing tests, 41 added in Step 28.3a. |
+| CI | Previous Step 28.2 CI #36 successful; Step 28.3a pending. |
 
 ## Remaining work
 
@@ -947,10 +975,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, member/staff purchase-suggestion UI and REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 offline analysis passed 562 local tests; its CI is pending.
+Circulation services, administrator role assignment, staff purchase-suggestion UI and purchase-suggestion REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed 603 local tests; its CI is pending.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow is locally verified. Web/API adapters, live Gemini and evaluation cases remain future work.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff web adapters, purchase-suggestion REST access, live Gemini and evaluation cases remain future work.

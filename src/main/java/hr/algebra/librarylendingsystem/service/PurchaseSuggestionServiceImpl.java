@@ -6,6 +6,7 @@ import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
 import hr.algebra.librarylendingsystem.repository.AppUserRepository;
 import hr.algebra.librarylendingsystem.repository.PurchaseSuggestionRepository;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionHistoryItem;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
@@ -70,6 +71,21 @@ public class PurchaseSuggestionServiceImpl
                 saved.getStatus(),
                 saved.getSubmittedAt()
         );
+    }
+
+    @Override
+    @PreAuthorize("hasRole('MEMBER')")
+    @Transactional(readOnly = true)
+    public List<PurchaseSuggestionHistoryItem> findMySuggestions() {
+        AppUser member = findAuthenticatedMember();
+
+        return purchaseSuggestionRepository
+                .findByMember_IdOrderBySubmittedAtDescIdDesc(
+                        member.getId()
+                )
+                .stream()
+                .map(this::toHistoryItem)
+                .toList();
     }
 
     @Override
@@ -148,6 +164,20 @@ public class PurchaseSuggestionServiceImpl
                 purchaseSuggestionRepository.saveAndFlush(suggestion);
 
         return toReviewDetails(saved);
+    }
+
+    private PurchaseSuggestionHistoryItem toHistoryItem(
+            PurchaseSuggestion suggestion
+    ) {
+        return new PurchaseSuggestionHistoryItem(
+                suggestion.getId(),
+                suggestion.getSuggestedTitle(),
+                suggestion.getDescription(),
+                suggestion.getStatus(),
+                suggestion.getSubmittedAt(),
+                suggestion.getReviewedAt(),
+                suggestion.getReviewNotes()
+        );
     }
 
     private PurchaseSuggestionReviewDetails toReviewDetails(
@@ -255,7 +285,36 @@ public class PurchaseSuggestionServiceImpl
         return notes.trim();
     }
 
+    private AppUser findAuthenticatedMember() {
+        Authentication authentication = requireAuthentication();
+
+        return appUserRepository
+                .findWithRolesByEmailIgnoreCase(
+                        authentication.getName()
+                )
+                .filter(AppUser::isEnabled)
+                .filter(user -> user.getRoles()
+                        .stream()
+                        .anyMatch(role ->
+                                "MEMBER".equals(role.getName())
+                        ))
+                .orElseThrow(() -> new AccessDeniedException(
+                        "The authenticated member account is unavailable."
+                ));
+    }
+
     private AppUser findAuthenticatedAccount() {
+        Authentication authentication = requireAuthentication();
+
+        return appUserRepository
+                .findByEmailIgnoreCase(authentication.getName())
+                .filter(AppUser::isEnabled)
+                .orElseThrow(() -> new AccessDeniedException(
+                        "The authenticated account is unavailable."
+                ));
+    }
+
+    private Authentication requireAuthentication() {
         Authentication authentication = SecurityContextHolder
                 .getContext()
                 .getAuthentication();
@@ -268,11 +327,6 @@ public class PurchaseSuggestionServiceImpl
             );
         }
 
-        return appUserRepository
-                .findByEmailIgnoreCase(authentication.getName())
-                .filter(AppUser::isEnabled)
-                .orElseThrow(() -> new AccessDeniedException(
-                        "The authenticated account is unavailable."
-                ));
+        return authentication;
     }
 }

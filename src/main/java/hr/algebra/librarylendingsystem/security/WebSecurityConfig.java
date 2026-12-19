@@ -107,6 +107,9 @@ public class WebSecurityConfig {
                 .requestMatchers("/admin/**")
                 .hasRole("ADMIN")
 
+                .requestMatchers("/member/**")
+                .hasRole("MEMBER")
+
                 .anyRequest()
                 .authenticated()
         );
