@@ -18,6 +18,11 @@ public interface AiSuggestionResultRepository
             Long purchaseSuggestionId
     );
 
+    Optional<AiSuggestionResult> findByIdAndPurchaseSuggestion_Id(
+            Long analysisId,
+            Long purchaseSuggestionId
+    );
+
     List<AiSuggestionResult> findByProcessingStatus(
             AiProcessingStatus processingStatus
     );

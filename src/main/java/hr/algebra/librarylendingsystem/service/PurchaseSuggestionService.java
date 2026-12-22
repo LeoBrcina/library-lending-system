@@ -16,6 +16,10 @@ public interface PurchaseSuggestionService {
 
     List<PurchaseSuggestionHistoryItem> findMySuggestions();
 
+    PurchaseSuggestionHistoryItem findMySuggestion(
+            Long suggestionId
+    );
+
     List<PurchaseSuggestionReviewDetails> findPendingForReview();
 
     PurchaseSuggestionReviewDetails findReviewDetails(

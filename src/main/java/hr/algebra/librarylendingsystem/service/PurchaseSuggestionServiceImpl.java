@@ -110,6 +110,31 @@ public class PurchaseSuggestionServiceImpl
     }
 
     @Override
+    @PreAuthorize("hasRole('MEMBER')")
+    @Transactional(readOnly = true)
+    public PurchaseSuggestionHistoryItem findMySuggestion(
+            Long suggestionId
+    ) {
+        validateSuggestionId(suggestionId);
+
+        AppUser member = findAuthenticatedMember();
+
+        PurchaseSuggestion suggestion =
+                purchaseSuggestionRepository
+                        .findByIdAndMember_Id(
+                                suggestionId,
+                                member.getId()
+                        )
+                        .orElseThrow(() ->
+                                new PurchaseSuggestionNotFoundException(
+                                        suggestionId
+                                )
+                        );
+
+        return toHistoryItem(suggestion);
+    }
+
+    @Override
     @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
     @Transactional(readOnly = true)
     public List<PurchaseSuggestionReviewDetails> findPendingForReview() {

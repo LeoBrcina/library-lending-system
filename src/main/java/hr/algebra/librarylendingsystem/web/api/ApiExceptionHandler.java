@@ -5,7 +5,15 @@ import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundExcept
 import hr.algebra.librarylendingsystem.service.exception.DuplicateInventoryCodeException;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionConfirmationException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisConflictException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionReviewConflictException;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionReviewRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -43,14 +51,11 @@ public class ApiExceptionHandler
                 "Request validation failed."
         );
 
-        boolean copyRequest = exception.getParameter()
-                .getParameterType()
-                .equals(BookCopyCreateRequest.class);
+        Class<?> requestType = exception.getParameter()
+                .getParameterType();
 
         problem.setTitle(
-                copyRequest
-                        ? "Invalid book copy data"
-                        : "Invalid book title data"
+                validationTitle(requestType)
         );
 
         List<Map<String, String>> errors = exception
@@ -86,6 +91,26 @@ public class ApiExceptionHandler
                 .status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body((Object) problem);
+    }
+
+    private String validationTitle(Class<?> requestType) {
+        if (requestType.equals(BookCopyCreateRequest.class)) {
+            return "Invalid book copy data";
+        }
+
+        if (requestType.equals(
+                PurchaseSuggestionCreateRequest.class
+        )) {
+            return "Invalid purchase suggestion data";
+        }
+
+        if (requestType.equals(
+                PurchaseSuggestionReviewRequest.class
+        )) {
+            return "Invalid purchase suggestion review data";
+        }
+
+        return "Invalid book title data";
     }
 
     @ExceptionHandler(InvalidBookTitleException.class)
@@ -161,6 +186,92 @@ public class ApiExceptionHandler
         return problem(
                 HttpStatus.NOT_FOUND,
                 "Book copy not found",
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(InvalidPurchaseSuggestionException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidPurchaseSuggestion(
+            InvalidPurchaseSuggestionException exception,
+            HttpServletRequest request
+    ) {
+        return problem(
+                HttpStatus.BAD_REQUEST,
+                "Invalid purchase suggestion data",
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(PurchaseSuggestionNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handlePurchaseSuggestionNotFound(
+            PurchaseSuggestionNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return problem(
+                HttpStatus.NOT_FOUND,
+                "Purchase suggestion not found",
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            PurchaseSuggestionAnalysisNotFoundException.class
+    )
+    public ResponseEntity<ProblemDetail> handleAnalysisNotFound(
+            PurchaseSuggestionAnalysisNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return problem(
+                HttpStatus.NOT_FOUND,
+                "AI analysis not found",
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            PurchaseSuggestionAnalysisConflictException.class
+    )
+    public ResponseEntity<ProblemDetail> handleAnalysisConflict(
+            PurchaseSuggestionAnalysisConflictException exception,
+            HttpServletRequest request
+    ) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "AI analysis conflict",
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            PurchaseSuggestionReviewConflictException.class
+    )
+    public ResponseEntity<ProblemDetail> handleReviewConflict(
+            PurchaseSuggestionReviewConflictException exception,
+            HttpServletRequest request
+    ) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "Purchase suggestion review conflict",
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            InvalidPurchaseSuggestionConfirmationException.class
+    )
+    public ResponseEntity<ProblemDetail> handleInvalidConfirmation(
+            InvalidPurchaseSuggestionConfirmationException exception,
+            HttpServletRequest request
+    ) {
+        return problem(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "Invalid purchase suggestion confirmation",
                 exception.getMessage(),
                 request
         );

@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @EnableWebSecurity
@@ -19,7 +20,8 @@ public class WebSecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            ObjectProvider<AppUserRepository> appUserRepository
+            ObjectProvider<AppUserRepository> appUserRepository,
+            JsonMapper jsonMapper
     ) throws Exception {
 
         http.authorizeHttpRequests(authorize -> authorize
@@ -91,6 +93,12 @@ public class WebSecurityConfig {
                         "/api/v1/book-titles/{bookTitleId}/copies/{copyId}"
                 ).hasAnyRole("LIBRARIAN", "ADMIN")
 
+                .requestMatchers("/api/v1/member/**")
+                .hasRole("MEMBER")
+
+                .requestMatchers("/api/v1/staff/**")
+                .hasAnyRole("LIBRARIAN", "ADMIN")
+
                 .requestMatchers(
                         HttpMethod.GET,
                         "/catalog"
@@ -115,6 +123,12 @@ public class WebSecurityConfig {
 
                 .anyRequest()
                 .authenticated()
+        );
+
+        http.exceptionHandling(exceptions -> exceptions
+                .accessDeniedHandler(
+                        new ApiAccessDeniedHandler(jsonMapper)
+                )
         );
 
         http.formLogin(form -> form

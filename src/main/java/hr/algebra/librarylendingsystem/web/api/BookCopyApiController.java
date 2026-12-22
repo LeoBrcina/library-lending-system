@@ -219,7 +219,13 @@ public class BookCopyApiController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Insufficient role or invalid/missing CSRF token"
+                    description = "Insufficient role or invalid/missing CSRF token",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
             )
     })
     @PostMapping(
@@ -312,7 +318,13 @@ public class BookCopyApiController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Insufficient role or invalid/missing CSRF token"
+                    description = "Insufficient role or invalid/missing CSRF token",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
             )
     })
     @PutMapping(
@@ -399,7 +411,13 @@ public class BookCopyApiController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Insufficient role or invalid/missing CSRF token"
+                    description = "Insufficient role or invalid/missing CSRF token",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
             )
     })
     @PostMapping(
@@ -492,7 +510,13 @@ public class BookCopyApiController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Insufficient role or invalid/missing CSRF token"
+                    description = "Insufficient role or invalid/missing CSRF token",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
             )
     })
     @PostMapping(
@@ -579,7 +603,13 @@ public class BookCopyApiController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Insufficient role or invalid/missing CSRF token"
+                    description = "Insufficient role or invalid/missing CSRF token",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
             )
     })
     @DeleteMapping("/{copyId}")

@@ -10,6 +10,7 @@ import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHis
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem.CategoryRecommendation;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem.DuplicateRecommendation;
 import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -60,6 +61,38 @@ public class PurchaseSuggestionAnalysisHistoryService {
                 .stream()
                 .map(result -> toHistoryItem(result, suggestionId))
                 .toList();
+    }
+
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
+    @Transactional(readOnly = true)
+    public PurchaseSuggestionAnalysisHistoryItem findAnalysis(
+            Long suggestionId,
+            Long analysisId
+    ) {
+        validateSuggestionId(suggestionId);
+        validateAnalysisId(analysisId);
+
+        requireActiveStaffAccount();
+
+        if (!suggestionRepository.existsById(suggestionId)) {
+            throw new PurchaseSuggestionNotFoundException(
+                    suggestionId
+            );
+        }
+
+        AiSuggestionResult result = aiResultRepository
+                .findByIdAndPurchaseSuggestion_Id(
+                        analysisId,
+                        suggestionId
+                )
+                .orElseThrow(() ->
+                        new PurchaseSuggestionAnalysisNotFoundException(
+                                suggestionId,
+                                analysisId
+                        )
+                );
+
+        return toHistoryItem(result, suggestionId);
     }
 
     private PurchaseSuggestionAnalysisHistoryItem toHistoryItem(
@@ -258,6 +291,14 @@ public class PurchaseSuggestionAnalysisHistoryService {
         if (suggestionId == null || suggestionId <= 0) {
             throw new InvalidPurchaseSuggestionException(
                     "Purchase suggestion ID must be positive."
+            );
+        }
+    }
+
+    private void validateAnalysisId(Long analysisId) {
+        if (analysisId == null || analysisId <= 0) {
+            throw new InvalidPurchaseSuggestionException(
+                    "AI analysis ID must be positive."
             );
         }
     }

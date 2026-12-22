@@ -3,7 +3,7 @@
 **Project:** P03 Library Lending System  
 **Course:** Rapid Development of Java Applications Using Programming Frameworks (2026/27)  
 **Started:** 2026-10-29  
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-22
 
 ## M1 — Planning and project setup
 
@@ -748,7 +748,39 @@
 - **Task:** Complete the browser workflow with analysis selection, explicit confirmation and final acquisition decision.
 - **AI contribution:** Provided full controller/template/test replacements, review fragment, separate responsive CSS and 33 new MVC tests. Preserved original AI history panel and existing review transaction.
 - **Developer work and verification:** Reported 799 passing tests and successful manual checks. Supplied PostgreSQL output for suggestion #961: APPROVED, reviewer #1094, 2026-12-19 10:45:17.455287 UTC, selected analysis #629, Technology & Computing (`TECHNOLOGY_COMPUTING`), empty confirmed duplicates and member-visible notes. Original attempts #628/#629 remained COMPLETED with 0.9 stub confidence and empty duplicate candidates. AI inspected the supplied output, but did not independently execute tests or browser scenarios.
-- **Limitations:** No live Gemini, measured accuracy, REST adapter, manual duplicate search UI or final Figma verification. Switching review basis resets unsaved form data. CI pending commit/push.
+- **Limitations:** No live Gemini, measured accuracy, REST adapter, manual duplicate search UI or final Figma verification. Switching review basis resets unsaved form data. Step 28.3d subsequently passed CI #39.
+
+### AI-073 — Acquisition REST adapters and ownership (28.3e.1–3b)
+
+- **Date:** 2026-12-22 (checkpoint reconciliation).
+- **Task/prompt summary:** Extend the member and staff acquisition workflow through REST while preserving the existing services and human decision authority.
+- **AI assistance:** Proposed DTOs, owner-scoped and parent-scoped queries, timestamp normalization, member submission/history/details, staff queue/details/categories and analysis execution/history/detail adapters, with OpenAPI contracts and tests.
+- **Developer work and verification:** Applied changes incrementally and reported passing totals 833, 854, 889, 918, 945 and 978. Immediate and persisted submission timestamps use PostgreSQL microsecond precision. No new migration/dependency.
+
+### AI-074 — Final review semantics and full REST integration (28.3e.3c–4a)
+
+- **Task/prompt summary:** Expose the final human review and distinguish invalid structure from unacceptable business confirmation selections.
+- **AI assistance:** Proposed the semantic confirmation exception subtype, 422 mapping, review controller and real PostgreSQL workflow tests with actual form login, separate roles, preserved history and rollback checks.
+- **Developer work and verification:** Reported 997, 1,036 and 1,043 passing tests after the respective increments. Seven new full-workflow tests use the deterministic stub, not live AI.
+
+### AI-075 — Strict review JSON identifier contract (28.3e.4b.1)
+
+- **Task/prompt summary:** Verify strict integer IDs and avoid Jackson silently coercing inappropriate values.
+- **AI assistance:** Proposed 26 JSON contract tests and a scoped Jackson 3 deserializer for the review analysis ID and duplicate ID array elements. Ten tests initially exposed unexpected HTTP 200 responses. The assistant supplied corrected DTO/deserializer files without a global mapper change.
+- **Developer work and verification:** Ran the tests and reported all 1,069 passing. Later authenticated Swagger retests with fractional IDs returned 400. An initial unexpected 422 was investigated; the supplied Swagger curl showed its example body rather than the intended fractional ID. Corrected payload verified the application behavior.
+
+### AI-076 — Security ProblemDetail and OpenAPI (28.3e.4b.3a)
+
+- **Task/prompt summary:** Complete the REST error contract after the LO5 review without changing role rules or MVC behavior.
+- **AI assistance:** Proposed the API access-denied handler, security wiring and 18 tests. Initial direct ProblemDetail serialization failed thirteen assertions for missing `type`; assistant supplied explicit mapping of the five standard properties. Proposed guarded source updater for nineteen OpenAPI annotations and one integration test.
+- **Developer work and verification:** Supplied the current security config and local controller/test sources, applied fixes and source updater, inspected diff, removed temporary script and reported 1,088 tests passing. All original assertions remained unchanged. No global mapper or dependency changes.
+
+### AI-077 — Strategic review, manual Swagger and documentation (28.3e.4b.2–4c)
+
+- **Task/prompt summary:** Reconcile the whole project roadmap and finish the acquisition REST checkpoint before live AI and circulation.
+- **AI assistance:** Reviewed outstanding requirements, proposed a bounded sequence, prepared the private roadmap, guided authenticated Swagger and seven sequential retests, and prepared this guarded documentation update using exact committed documentation and the verified CI result.
+- **Developer work and verification:** Uploaded the revised private roadmap, executed the browser workflow and provided actual response bodies. Suggestion #4978 and analysis #2403 demonstrate a completed stub attempt, human approval by reviewer #1094 and unchanged final snapshots after rejected requests. Both fractional identifier tests returned 400, valid integer replay 409, invalid CSRF 403, final queue/details/history checks passed. Member history showed final notes without internal staff data. No live model or accuracy measurement. Creation Location headers are tested automatically but were not included in manual output. CI #39 verified for the preceding commit; this new commit's CI is not yet verified.
+- **Files:** README, decision register, AI usage log, acquisition REST DTOs/controllers/services/repositories, API error/security handling and tests. The private roadmap and temporary updater are not repository deliverables.
 
 ## Verification summary
 
@@ -1037,8 +1069,49 @@
 | Browser | Developer confirmed desktop/mobile checks; screenshot shows two attempts and latest completed #629 for suggestion #961, Technology & Computing at 90.0% heuristic confidence, no identified duplicates. |
 | Regression | Developer confirmed 678 passing tests (75 added since CI #37); CI #38 passed. |
 | Regression | Developer confirmed 799 passing tests (121 added since CI #38). |
-| CI | Steps 28.3b–28.3c passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`; Step 28.3d pending. |
+| CI | Steps 28.3b–28.3c passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`; Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. |
 | Scope | Offline stub only, no live AI evaluation or new migration. |
+
+### Step 28.3e — Acquisition REST and security error contract (2026-12-22)
+
+Ten acquisition operations extend the existing thirteen catalog operations: 23 operations across 15 paths, with four public reads, seven protected reads and twelve protected writes. Session login and CSRF remain in place. All acquisition requests use dedicated DTOs and existing service-layer authorization; member identity is resolved from the authenticated account, and a member cannot retrieve another member's suggestion. A persisted analysis is retrieved by its exact suggestion/analysis pair. Submission timestamps are normalized to PostgreSQL microsecond precision so immediate creation and subsequent retrieval agree.
+
+| Method | Path (relative to `/api/v1`) | Success |
+|---|---|---|
+| POST | `/member/purchase-suggestions` | 201 + Location |
+| GET | `/member/purchase-suggestions` | 200 |
+| GET | `/member/purchase-suggestions/{id}` | 200 |
+| GET | `/staff/acquisitions` | 200 |
+| GET | `/staff/acquisitions/{id}` | 200 |
+| GET | `/staff/acquisitions/categories` | 200 |
+| POST | `/staff/acquisitions/{id}/analyses` | 201 + Location |
+| GET | `/staff/acquisitions/{id}/analyses` | 200 |
+| GET | `/staff/acquisitions/{id}/analyses/{analysisId}` | 200 |
+| POST | `/staff/acquisitions/{id}/review` | 200 |
+
+Analysis creation returns the exact persisted attempt, including a FAILED attempt when processing fails; GET requests never execute AI. Member responses exclude reviewer identity, internal analysis data and staff confirmation snapshots. Staff review requires explicit confirmation arrays (empty permitted), optionally selects a completed analysis and records the final decision without purchasing or modifying catalog records. Structural validation returns 400, missing resources 404, state conflicts 409 and unacceptable but structurally valid business confirmation selections 422. Strict Jackson 3 integer deserialization is scoped to the review request's selected analysis ID and duplicate title ID elements; no global coercion change. API access denials (including missing/invalid CSRF and service authorization) return 403 with `application/problem+json` and explicit type, title, status, detail and instance fields. Other MVC access denials retain default handling. Anonymous protected requests retain login redirects when CSRF requirements are satisfied. OpenAPI documents all 19 protected operations with the 403 ProblemDetail schema.
+
+| Increment | Added tests | Local passing total |
+|---|---:|---:|
+| 28.3d baseline | — | 799 |
+| 28.3e.1 request DTOs | 34 | 833 |
+| 28.3e.2a owner-scoped retrieval | 21 | 854 |
+| 28.3e.2b member API | 35 | 889 |
+| 28.3e.3a staff reads | 29 | 918 |
+| 28.3e.3b.1 exact analysis retrieval | 27 | 945 |
+| 28.3e.3b.2 analysis API | 33 | 978 |
+| 28.3e.3c.1 semantic confirmation errors | 19 | 997 |
+| 28.3e.3c.2 final review API | 39 | 1,036 |
+| 28.3e.4a PostgreSQL REST workflow | 7 | 1,043 |
+| 28.3e.4b.1 strict JSON contract | 26 | 1,069 |
+| 28.3e.4b.3a.1 security error contract | 18 | 1,087 |
+| 28.3e.4b.3a.2 OpenAPI contract | 1 | 1,088 |
+
+The developer confirmed all 1,088 tests passing locally. The seven full REST workflow integration tests use PostgreSQL and form-authenticated sessions with the offline stub. The JSON contract suite initially exposed ten unexpected successful requests; scoped strict integer handling corrected them. The security suite initially failed thirteen assertions for the missing type field; explicitly mapping the standard ProblemDetail properties resolved the failures without relaxing assertions. The OpenAPI integration suite now has ten tests. No new migration or dependency was needed.
+
+Authenticated Swagger verification: suggestion #4978 (Clean Code), member #1093, submitted 2026-12-22 18:21:46.895710 UTC. Stub analysis #2403 completed at 18:26:08.638145 UTC and recommended Technology & Computing (`TECHNOLOGY_COMPUTING`) with heuristic confidence 0.9 and no duplicate candidates. Reviewer #1094 approved at 18:29:39.541103 UTC, confirmed analysis #2403 and the technology category with empty confirmed duplicates, and recorded notes: “Relevant addition to the library's software development collection.” Member history exposed the decision and notes without staff-only details. Member-to-staff access and invalid CSRF returned the generic 403 ProblemDetail; fractional analysis/duplicate IDs returned 400; valid integer replay and repeated analysis returned 409; an unknown category returned 422. The initial Swagger fractional-ID discrepancy was traced to the submitted default example body; the corrected request was rejected with 400. The final pending queue excluded #4978, the recorded review remained unchanged and original analysis #2403 remained intact. Creation Location headers are covered by automated tests; they were not included in the pasted manual evidence. Missing CSRF was reported blocked, with the exact body not supplied; invalid CSRF was explicitly verified. No live Gemini calls or model accuracy claims are made.
+
+Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, formal coverage, additional required test categories, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Next: bounded UI/Figma alignment, live Gemini integration and ten genuine evaluation cases, then early engineering foundations and circulation. New CI remains pending.
 
 ## Remaining work
 
@@ -1050,10 +1123,10 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, purchase-suggestion REST adapters, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. CI for Step 28.3d is pending commit and push.
+Circulation services, administrator role assignment, Gemini integration, scheduling, internationalization and deployment remain pending. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e is locally verified with 1,088 passing tests (289 added since Step 28.3d); CI for the new increment is pending commit and push.
 
 Additional test categories, broader concurrency verification, service coverage and performance measurements are also required. No coverage percentages, AI evaluation scores or production deployment results have been claimed.
 
 The M2 Figma work includes reusable components, desktop and mobile screens, a clickable prototype, contrast measurements, design rationale and PDF export. The implemented application's accessibility and functional behavior must be tested separately from the prototype.
 
-Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff queue/details and offline AI presentation are locally verified. Human confirmation and final decision UI are locally verified with 799 tests. Purchase-suggestion REST access, live Gemini and evaluation cases remain future work.
+Shared mobile navigation and disabled-account session enforcement are implemented and checked. Disabled user sessions are rejected on their next request, not proactively terminated everywhere. The Book Title/Physical Copy API has four public reads and nine protected writes; Springdoc documents all 13 routes. Steps 28.1a–28.1b add secured member submission and staff review services, including V5 integrity rules and row locking. The offline AI stub/provider workflow passed CI #36. The member submission and history web interface is locally verified with 603 total passing tests. Staff queue/details and offline AI presentation are locally verified. Human confirmation and final decision UI are locally verified with 799 tests. Purchase-suggestion REST access is locally verified with 1,088 total passing tests. Live Gemini and evaluation cases remain future work.

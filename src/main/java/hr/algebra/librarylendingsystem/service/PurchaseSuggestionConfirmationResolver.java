@@ -8,6 +8,7 @@ import hr.algebra.librarylendingsystem.repository.AiSuggestionResultRepository;
 import hr.algebra.librarylendingsystem.repository.BookTitleRepository;
 import hr.algebra.librarylendingsystem.repository.CategoryRepository;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionConfirmation;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionConfirmationException;
 import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -107,7 +108,7 @@ public class PurchaseSuggestionConfirmationResolver {
         AiSuggestionResult analysis = aiResultRepository
                 .findById(reviewedAiResultId)
                 .orElseThrow(() ->
-                        new InvalidPurchaseSuggestionException(
+                        new InvalidPurchaseSuggestionConfirmationException(
                                 "The selected AI analysis is unavailable."
                         )
                 );
@@ -115,7 +116,7 @@ public class PurchaseSuggestionConfirmationResolver {
         if (!suggestionId.equals(
                 analysis.getPurchaseSuggestion().getId()
         )) {
-            throw new InvalidPurchaseSuggestionException(
+            throw new InvalidPurchaseSuggestionConfirmationException(
                     "The selected AI analysis is unavailable."
             );
         }
@@ -123,7 +124,7 @@ public class PurchaseSuggestionConfirmationResolver {
         if (analysis.getProcessingStatus()
                 != AiProcessingStatus.COMPLETED) {
 
-            throw new InvalidPurchaseSuggestionException(
+            throw new InvalidPurchaseSuggestionConfirmationException(
                     "Only completed AI analyses can be confirmed."
             );
         }
@@ -164,7 +165,7 @@ public class PurchaseSuggestionConfirmationResolver {
             }
 
             if (!normalizedCodes.add(normalizedCode)) {
-                throw new InvalidPurchaseSuggestionException(
+                throw new InvalidPurchaseSuggestionConfirmationException(
                         "Confirmed categories must not contain duplicates."
                 );
             }
@@ -193,7 +194,7 @@ public class PurchaseSuggestionConfirmationResolver {
             );
 
             if (!uniqueTitleIds.add(titleId)) {
-                throw new InvalidPurchaseSuggestionException(
+                throw new InvalidPurchaseSuggestionConfirmationException(
                         "Confirmed duplicate titles must not contain repeated IDs."
                 );
             }
@@ -232,7 +233,7 @@ public class PurchaseSuggestionConfirmationResolver {
         if (!recommendedTitleIds.containsAll(
                 confirmedTitleIds
         )) {
-            throw new InvalidPurchaseSuggestionException(
+            throw new InvalidPurchaseSuggestionConfirmationException(
                     "Confirmed duplicate titles must belong to "
                             + "the selected AI analysis."
             );
@@ -262,10 +263,10 @@ public class PurchaseSuggestionConfirmationResolver {
         }
     }
 
-    private InvalidPurchaseSuggestionException
+    private InvalidPurchaseSuggestionConfirmationException
     invalidStoredRecommendation() {
 
-        return new InvalidPurchaseSuggestionException(
+        return new InvalidPurchaseSuggestionConfirmationException(
                 "The selected AI analysis contains invalid duplicate "
                         + "recommendation data. Select another completed "
                         + "analysis or continue with a manual review."
@@ -296,7 +297,7 @@ public class PurchaseSuggestionConfirmationResolver {
                     categoriesByCode.get(categoryCode);
 
             if (category == null) {
-                throw new InvalidPurchaseSuggestionException(
+                throw new InvalidPurchaseSuggestionConfirmationException(
                         "A confirmed category is no longer available."
                 );
             }
@@ -336,7 +337,7 @@ public class PurchaseSuggestionConfirmationResolver {
                     titlesById.get(titleId);
 
             if (title == null) {
-                throw new InvalidPurchaseSuggestionException(
+                throw new InvalidPurchaseSuggestionConfirmationException(
                         "A confirmed duplicate title is no longer available."
                 );
             }

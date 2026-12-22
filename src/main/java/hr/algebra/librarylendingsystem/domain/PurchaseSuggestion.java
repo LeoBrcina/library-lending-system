@@ -17,6 +17,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -104,7 +105,8 @@ public class PurchaseSuggestion {
     @PrePersist
     protected void onCreate() {
         if (submittedAt == null) {
-            submittedAt = OffsetDateTime.now(ZoneOffset.UTC);
+            submittedAt = OffsetDateTime.now(ZoneOffset.UTC)
+                    .truncatedTo(ChronoUnit.MICROS);
         }
     }
 

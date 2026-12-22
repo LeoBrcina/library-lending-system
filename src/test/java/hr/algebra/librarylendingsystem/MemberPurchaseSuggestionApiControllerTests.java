@@ -1,0 +1,746 @@
+package hr.algebra.librarylendingsystem;
+
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
+import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionHistoryItem;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import hr.algebra.librarylendingsystem.web.api.ApiExceptionHandler;
+import hr.algebra.librarylendingsystem.web.api.MemberPurchaseSuggestionApiController;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(MemberPurchaseSuggestionApiController.class)
+@Import({
+        WebSecurityConfig.class,
+        ApiExceptionHandler.class
+})
+@WithMockUser(
+        username = "member@library.test",
+        roles = "MEMBER"
+)
+class MemberPurchaseSuggestionApiControllerTests {
+
+    private static final String PATH =
+            "/api/v1/member/purchase-suggestions";
+
+    private static final String DETAILS_PATH =
+            PATH + "/10";
+
+    private static final OffsetDateTime SUBMITTED_AT =
+            OffsetDateTime.parse("2026-12-22T10:00:00Z");
+
+    private static final OffsetDateTime REVIEWED_AT =
+            OffsetDateTime.parse("2026-12-22T12:00:00Z");
+
+    private static final String VALID_REQUEST = """
+            {
+                "suggestedTitle": "Clean Code",
+                "description": "A useful addition to the library."
+            }
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private PurchaseSuggestionService purchaseSuggestionService;
+
+    @Test
+    void memberCanSubmitPurchaseSuggestion() throws Exception {
+        when(purchaseSuggestionService.submit(any()))
+                .thenReturn(submission());
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(
+                        "Location", DETAILS_PATH))
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.suggestedTitle")
+                        .value("Clean Code"))
+                .andExpect(jsonPath("$.description")
+                        .value("A useful addition to the library."))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.submittedAt").exists())
+                .andExpect(jsonPath("$.reviewedAt").value(nullValue()))
+                .andExpect(jsonPath("$.reviewNotes").value(nullValue()));
+
+        verify(purchaseSuggestionService).submit(
+                new PurchaseSuggestionCommand(
+                        "Clean Code",
+                        "A useful addition to the library."
+                )
+        );
+    }
+
+    @Test
+    void submissionNormalizesWhitespaceBeforeMappingCommand()
+            throws Exception {
+
+        when(purchaseSuggestionService.submit(any()))
+                .thenReturn(submission());
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "suggestedTitle": "  Clean Code  ",
+                                    "description": "  A useful addition to the library.  "
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        verify(purchaseSuggestionService).submit(
+                new PurchaseSuggestionCommand(
+                        "Clean Code",
+                        "A useful addition to the library."
+                )
+        );
+    }
+
+    @Test
+    void creationLocationPointsToIndividualRetrievalEndpoint()
+            throws Exception {
+
+        when(purchaseSuggestionService.submit(any()))
+                .thenReturn(submission());
+
+        when(purchaseSuggestionService.findMySuggestion(10L))
+                .thenReturn(pendingSuggestion(10L));
+
+        MvcResult created = mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(
+                        "Location", DETAILS_PATH))
+                .andReturn();
+
+        String location = created.getResponse()
+                .getHeader("Location");
+
+        mockMvc.perform(get(location))
+                .andExpect(status().isOk())
+                .andExpect(content().json(
+                        created.getResponse().getContentAsString()
+                ));
+
+        verify(purchaseSuggestionService).findMySuggestion(10L);
+    }
+
+    @Test
+    void memberCanRetrievePersonalSuggestionHistory()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions())
+                .thenReturn(List.of(
+                        pendingSuggestion(12L),
+                        reviewedSuggestion(
+                                11L,
+                                PurchaseSuggestionStatus.APPROVED,
+                                "Approved for acquisition."
+                        ),
+                        reviewedSuggestion(
+                                10L,
+                                PurchaseSuggestionStatus.REJECTED,
+                                "Already represented in the collection."
+                        )
+                ));
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(12))
+                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[1].id").value(11))
+                .andExpect(jsonPath("$[1].status").value("APPROVED"))
+                .andExpect(jsonPath("$[1].reviewNotes")
+                        .value("Approved for acquisition."))
+                .andExpect(jsonPath("$[2].id").value(10))
+                .andExpect(jsonPath("$[2].status").value("REJECTED"))
+                .andExpect(jsonPath("$[2].reviewNotes")
+                        .value("Already represented in the collection."));
+
+        verify(purchaseSuggestionService).findMySuggestions();
+    }
+
+    @Test
+    void emptyHistoryReturnsEmptyJsonArray()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions())
+                .thenReturn(List.of());
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(purchaseSuggestionService).findMySuggestions();
+    }
+
+    @Test
+    void memberCanRetrieveOwnPendingSuggestion()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(10L))
+                .thenReturn(pendingSuggestion(10L));
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.suggestedTitle")
+                        .value("Clean Code"))
+                .andExpect(jsonPath("$.description")
+                        .value("A useful addition to the library."))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.submittedAt").exists())
+                .andExpect(jsonPath("$.reviewedAt").value(nullValue()))
+                .andExpect(jsonPath("$.reviewNotes").value(nullValue()));
+
+        verify(purchaseSuggestionService).findMySuggestion(10L);
+    }
+
+    @Test
+    void memberCanRetrieveOwnApprovedSuggestion()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(10L))
+                .thenReturn(reviewedSuggestion(
+                        10L,
+                        PurchaseSuggestionStatus.APPROVED,
+                        "Relevant addition to the collection."
+                ));
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.reviewedAt").exists())
+                .andExpect(jsonPath("$.reviewNotes")
+                        .value("Relevant addition to the collection."));
+    }
+
+    @Test
+    void memberCanRetrieveOwnRejectedSuggestion()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(10L))
+                .thenReturn(reviewedSuggestion(
+                        10L,
+                        PurchaseSuggestionStatus.REJECTED,
+                        "Already available in the catalog."
+                ));
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.reviewedAt").exists())
+                .andExpect(jsonPath("$.reviewNotes")
+                        .value("Already available in the catalog."));
+    }
+
+    @Test
+    void memberResponsesExcludeStaffOnlyInformation()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(10L))
+                .thenReturn(reviewedSuggestion(
+                        10L,
+                        PurchaseSuggestionStatus.APPROVED,
+                        "Approved."
+                ));
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.memberEmail").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.reviewedById").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.reviewedByEmail").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.reviewedAiResultId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.confirmation").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.confirmedCategories").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.confirmedDuplicates").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.analysisHistory").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.passwordHash").doesNotHaveJsonPath());
+    }
+
+    @Test
+    void missingOrUnownedSuggestionReturnsNotFoundProblem()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(999L))
+                .thenThrow(new PurchaseSuggestionNotFoundException(999L));
+
+        mockMvc.perform(get(PATH + "/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title")
+                        .value("Purchase suggestion not found"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Purchase suggestion not found: 999"))
+                .andExpect(jsonPath("$.instance")
+                        .value(PATH + "/999"));
+    }
+
+    @Test
+    void malformedSuggestionIdentifierReturnsBadRequest()
+            throws Exception {
+
+        mockMvc.perform(get(PATH + "/invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void nonPositiveSuggestionIdentifierReturnsBadRequest()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(0L))
+                .thenThrow(new InvalidPurchaseSuggestionException(
+                        "Purchase suggestion ID must be positive."
+                ));
+
+        mockMvc.perform(get(PATH + "/0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title")
+                        .value("Invalid purchase suggestion data"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Purchase suggestion ID must be positive."));
+    }
+
+    @Test
+    void missingTitleProducesValidationProblem()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "description": "A valid description."
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title")
+                        .value("Invalid purchase suggestion data"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Request validation failed."))
+                .andExpect(jsonPath("$.errors[*].field",
+                        hasItem("suggestedTitle")))
+                .andExpect(jsonPath("$.errors[*].message",
+                        hasItem("Suggested title is required.")));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void blankDescriptionProducesValidationProblem()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "suggestedTitle": "Clean Code",
+                                    "description": "   "
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field",
+                        hasItem("description")))
+                .andExpect(jsonPath("$.errors[*].message",
+                        hasItem("Description is required.")));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void oversizedTitleProducesValidationProblem()
+            throws Exception {
+
+        String request = """
+                {
+                    "suggestedTitle": "%s",
+                    "description": "A valid description."
+                }
+                """.formatted("A".repeat(256));
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field",
+                        hasItem("suggestedTitle")))
+                .andExpect(jsonPath("$.errors[*].message",
+                        hasItem("Suggested title must not exceed 255 characters.")));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void oversizedDescriptionProducesValidationProblem()
+            throws Exception {
+
+        String request = """
+                {
+                    "suggestedTitle": "Clean Code",
+                    "description": "%s"
+                }
+                """.formatted("A".repeat(4001));
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field",
+                        hasItem("description")))
+                .andExpect(jsonPath("$.errors[*].message",
+                        hasItem("Description must not exceed 4000 characters.")));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void malformedJsonProducesBadRequestProblem()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void missingRequestBodyProducesBadRequest()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void unsupportedContentTypeIsRejected()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("Clean Code"))
+                .andExpect(status().isUnsupportedMediaType());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void serviceValidationFailureProducesBadRequestProblem()
+            throws Exception {
+
+        when(purchaseSuggestionService.submit(any()))
+                .thenThrow(new InvalidPurchaseSuggestionException(
+                        "Invalid purchase suggestion details."
+                ));
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title")
+                        .value("Invalid purchase suggestion data"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Invalid purchase suggestion details."));
+    }
+
+    @Test
+    void submissionWithoutCsrfIsForbidden()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void submissionWithInvalidCsrfIsForbidden()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void anonymousVisitorCannotSubmitSuggestion()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void anonymousVisitorCannotRetrieveHistory()
+            throws Exception {
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void anonymousVisitorCannotRetrieveIndividualSuggestion()
+            throws Exception {
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianWithoutMemberRoleCannotSubmitSuggestion()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianWithoutMemberRoleCannotRetrieveHistory()
+            throws Exception {
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianWithoutMemberRoleCannotRetrieveIndividualSuggestion()
+            throws Exception {
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void administratorWithoutMemberRoleCannotSubmitSuggestion()
+            throws Exception {
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void administratorWithoutMemberRoleCannotRetrieveHistory()
+            throws Exception {
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void administratorWithoutMemberRoleCannotRetrieveIndividualSuggestion()
+            throws Exception {
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void persistedAccountAccessDenialPreventsSubmission()
+            throws Exception {
+
+        when(purchaseSuggestionService.submit(any()))
+                .thenThrow(new AccessDeniedException(
+                        "The authenticated member account is unavailable."
+                ));
+
+        mockMvc.perform(post(PATH)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void persistedAccountAccessDenialPreventsHistoryRetrieval()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions())
+                .thenThrow(new AccessDeniedException(
+                        "The authenticated member account is unavailable."
+                ));
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void persistedAccountAccessDenialPreventsIndividualRetrieval()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestion(10L))
+                .thenThrow(new AccessDeniedException(
+                        "The authenticated member account is unavailable."
+                ));
+
+        mockMvc.perform(get(DETAILS_PATH))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = {"MEMBER", "LIBRARIAN"})
+    void memberWithAdditionalStaffRoleCanRetrieveHistory()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions())
+                .thenReturn(List.of());
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(purchaseSuggestionService).findMySuggestions();
+    }
+
+    private PurchaseSuggestionSubmission submission() {
+        return new PurchaseSuggestionSubmission(
+                10L,
+                "Clean Code",
+                "A useful addition to the library.",
+                PurchaseSuggestionStatus.PENDING,
+                SUBMITTED_AT
+        );
+    }
+
+    private PurchaseSuggestionHistoryItem pendingSuggestion(
+            Long id
+    ) {
+        return new PurchaseSuggestionHistoryItem(
+                id,
+                "Clean Code",
+                "A useful addition to the library.",
+                PurchaseSuggestionStatus.PENDING,
+                SUBMITTED_AT,
+                null,
+                null
+        );
+    }
+
+    private PurchaseSuggestionHistoryItem reviewedSuggestion(
+            Long id,
+            PurchaseSuggestionStatus status,
+            String notes
+    ) {
+        return new PurchaseSuggestionHistoryItem(
+                id,
+                "Clean Code",
+                "A useful addition to the library.",
+                status,
+                SUBMITTED_AT,
+                REVIEWED_AT,
+                notes
+        );
+    }
+}
