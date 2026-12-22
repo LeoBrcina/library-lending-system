@@ -128,6 +128,8 @@ The AI feature must be accessible through both a Thymeleaf screen and a REST end
 
 ADR-002 will document the provider interface, structured output, error handling and verification approach.
 
+| D-087 | Preserve the submitted AI review basis across MVC validation failures. If the identifier is invalid or its completed analysis is unavailable, require explicit reselection and suppress final review submission. Intentional manual review remains available. | Step 28.3f: eight regression tests, six reproduced failures corrected, 1,096 local tests passing; CI pending. |
+
 ## 6. Technology, repository and workflow
 
 | ID | Accepted decision | Implementation status / notes |
@@ -485,7 +487,7 @@ Developer-provided PostgreSQL output confirms V6 applied successfully and all fo
 
 Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`.
 
-Remaining work includes live Gemini with provider/model provenance and privacy/request controls, formal evaluation, localization and final Figma alignment. Analysis history remains unpaginated; malformed stored AI history degrades to a manual-review notice. Malformed stored human-confirmation snapshots may cause a mapping error. Switching review basis clears unsaved selections and notes; manual duplicate searching is not exposed in the MVC form. Historical catalog links may return 404 if titles are deleted. The database allows legacy reviews without confirmation, but the review service records both collections for every new decision.
+Remaining work includes live Gemini with provider/model provenance and privacy/request controls, formal evaluation, localization and final Figma/PDF acceptance. Analysis history remains unpaginated; malformed stored AI history allows intentional manual review; an unresolved submitted AI basis requires explicit reselection before resubmission. Malformed stored human-confirmation snapshots may cause a mapping error. Switching review basis clears unsaved selections and notes; manual duplicate searching is not exposed in the MVC form. Historical catalog links may return 404 if titles are deleted. The database allows legacy reviews without confirmation, but the review service records both collections for every new decision.
 
 ### Step 28.3e — Acquisition REST and security error contract (2026-12-22)
 
@@ -526,7 +528,17 @@ The developer confirmed all 1,088 tests passing locally. The seven full REST wor
 
 Authenticated Swagger verification: suggestion #4978 (Clean Code), member #1093, submitted 2026-12-22 18:21:46.895710 UTC. Stub analysis #2403 completed at 18:26:08.638145 UTC and recommended Technology & Computing (`TECHNOLOGY_COMPUTING`) with heuristic confidence 0.9 and no duplicate candidates. Reviewer #1094 approved at 18:29:39.541103 UTC, confirmed analysis #2403 and the technology category with empty confirmed duplicates, and recorded notes: “Relevant addition to the library's software development collection.” Member history exposed the decision and notes without staff-only details. Member-to-staff access and invalid CSRF returned the generic 403 ProblemDetail; fractional analysis/duplicate IDs returned 400; valid integer replay and repeated analysis returned 409; an unknown category returned 422. The initial Swagger fractional-ID discrepancy was traced to the submitted default example body; the corrected request was rejected with 400. The final pending queue excluded #4978, the recorded review remained unchanged and original analysis #2403 remained intact. Creation Location headers are covered by automated tests; they were not included in the pasted manual evidence. Missing CSRF was reported blocked, with the exact body not supplied; invalid CSRF was explicitly verified. No live Gemini calls or model accuracy claims are made.
 
-Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, formal coverage, additional required test categories, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Next: bounded UI/Figma alignment, live Gemini integration and ten genuine evaluation cases, then early engineering foundations and circulation. New CI remains pending.
+Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, formal coverage, additional required test categories, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f is locally verified. Next: investigate the intermittent login redirect, then live Gemini integration and ten genuine evaluation cases, followed by early engineering foundations and circulation.
+
+### Step 28.3f — Explicit review basis and bounded UI alignment (2026-12-22)
+
+An invalid MVC review submission previously risked losing its selected AI analysis when the form was redisplayed. The controller now distinguishes unresolved or invalid submitted analysis identifiers from intentional manual reviews. If a submitted basis cannot be resolved, the interface displays an explicit warning and requires the librarian to load a review basis before presenting the final review form again. Reloading clears unsaved selections and notes. Initial manual review and intentional manual selection remain available, including when AI history is unavailable. The service remains the authority for business validation and authorization; no REST contract, dependency or schema change was introduced.
+
+The developer ran eight new `AcquisitionReviewBasisTests`: six initially failed and two positive controls passed, with no execution errors. After the correction, the developer reported the focused and full suites passing, bringing the local baseline from 1,088 to 1,096. Temporary updater removed. CI for this increment remains pending.
+
+The developer applied an engineered Figma AI prompt to the existing AI-Assisted Purchase Suggestion Review frame. Read-only MCP inspection confirmed the updated content and preserved frame ID `40:1494`, 1440px width and increased height from 2747 to 2983px. The six desktop screens and two 390px mobile variants remain represented. The prototype now shows explicit analysis execution and review-basis selection, optional category confirmation without a primary category, individual duplicate confirmation, member-visible notes and final decision warnings. Google Gemini remains labeled as the intended provider and findings as illustrative. The developer confirmed the implemented acquisition review at 1440 × 900 and 390 × 844; the mobile console check `document.documentElement.scrollWidth <= window.innerWidth` returned `true`. No new contrast measurement or comprehensive visual/accessibility audit is claimed. The existing prototype PDF predates this alignment and must be regenerated at final design acceptance.
+
+An intermittent post-login 404 was observed during account switching at `/.well-known/appspecific/com.chrome.devtools.json?continue`. The saved-request mechanism is a plausible cause based on the committed security configuration, but not yet proven. Reproduce and correct separately before live Gemini work; preserve intentional protected-page login redirects. No live AI call or evaluation result is claimed.
 
 ### Next development work
 
@@ -536,7 +548,7 @@ Catalog title search is paginated; physical-copy collections and growing acquisi
 - Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
 - Prepare ADR-002 and ADR-003 when the corresponding architecture is implemented.
-- Commit and CI-verify Step 28.3e; continue with bounded acquisition UI/Figma review, live Gemini and ten genuine evaluation cases, then early engineering foundations, circulation, scheduling, internationalization, testing and deployment.
+- CI-verify Step 28.3f; investigate the intermittent login redirect in a separate increment, then implement live Gemini and ten genuine evaluation cases, followed by early engineering foundations, circulation, scheduling, internationalization, testing and deployment.
 
 ## 9. Change management
 

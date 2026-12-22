@@ -77,10 +77,18 @@
                 </label>
 
                 <select id="analysisId"
-                        name="analysisId">
+                        name="analysisId"
+                        required>
+
+                    <option value=""
+                            disabled
+                            th:if="${reviewBasisSelectionRequired}"
+                            selected>
+                        Select a review basis
+                    </option>
 
                     <option value="0"
-                            th:selected="${selectedReviewAnalysis == null}">
+                            th:selected="${!reviewBasisSelectionRequired and selectedReviewAnalysis == null}">
 
                         Manual Review — no AI analysis
 
@@ -109,8 +117,24 @@
 
         </form>
 
+        <div class="form-error-summary"
+             role="alert"
+             th:if="${reviewBasisSelectionRequired}">
+
+            <p class="form-error-summary__heading">
+                The submitted review basis is unavailable or invalid.
+            </p>
+
+            <p>
+                Select a completed analysis or explicitly choose manual
+                review, then select Load Review Basis before submitting
+                a new decision. Reloading clears unsaved selections and notes.
+            </p>
+
+        </div>
+
         <p class="acquisition-detail__notice"
-           th:if="${selectedReviewAnalysis == null}">
+           th:if="${!reviewBasisSelectionRequired and selectedReviewAnalysis == null}">
 
             Manual review selected. You can independently
             classify this suggestion and make a final acquisition
@@ -129,6 +153,7 @@
     </div>
 
     <form class="acquisition-review__form"
+          th:unless="${reviewBasisSelectionRequired}"
           th:action="@{/staff/acquisitions/{id}/review(id=${suggestion.id})}"
           th:object="${reviewForm}"
           method="post">

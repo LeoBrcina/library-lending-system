@@ -62,7 +62,24 @@ The implemented application must additionally be tested for keyboard navigation,
 
 The design supports accessibility through labeled fields, textual status indicators, visible validation messages, responsive layouts and reusable focus-state components.
 
-## 6. Conclusion
+## 6. Acquisition UI alignment — 22 December 2026
+
+The developer used an engineered Figma AI prompt to align the existing AI-Assisted Purchase Suggestion Review frame with the implemented workflow. The assistant used read-only MCP inspection, not direct Figma edits. Frame `40:1494` retained its 1440px width and grew from 2747 to 2983px in height. The other desktop frame IDs and dimensions were unchanged; the existing mobile catalog and form variants remain in the design.
+
+| Design topic | Alignment and rationale |
+|---|---|
+| Member input | Suggested title and free-text description replace separate author/ISBN fields, matching the implemented submission model. |
+| AI analysis | Explicit execution action; Gemini identified as intended provider; illustrative prototype findings remain distinct from live results. |
+| Review basis | Completed analysis or independent manual review, with a load action and warning that switching clears unsaved input. |
+| Category confirmation | Optional individual selections and AI recommendation labels; no mandatory primary category. |
+| Duplicate confirmation | Individual candidate confirmation, catalog links and warning that a duplicate does not automatically require rejection. |
+| Final decision | Approval/rejection, optional member-visible notes limited to 2,000 characters, irreversible submission and no automatic purchase/catalog creation. |
+
+Remaining intentional deviations include illustrative category names, example identities and candidate metadata. Operational states (failed or historical analysis, unavailable submitted review basis and recorded confirmation snapshots) are implemented without requiring a separate prototype frame for every state. The corrected MVC interaction requires explicit review-basis reselection when the submitted basis is invalid or unavailable.
+
+The developer confirmed browser checks at 1440 × 900 and 390 × 844, including mobile horizontal-overflow expression returning `true`. This establishes the reported responsive check, not complete WCAG compliance. MCP confirmed the updated frame structure and text content; checkbox states, pixel-level layout, updated contrast ratios and all prototype interactions were not exhaustively reverified. The earlier contrast measurements apply to the previously inspected design. The existing `docs/prototype.pdf` predates the alignment; regenerate and audit the PDF at final design acceptance.
+
+## 7. Conclusion
 
 The Figma prototype establishes a consistent visual and interaction foundation for the P03 Library Lending System. The inspected text contrast combinations satisfy WCAG AA requirements, while identified lighter colors have documented usage restrictions.
 

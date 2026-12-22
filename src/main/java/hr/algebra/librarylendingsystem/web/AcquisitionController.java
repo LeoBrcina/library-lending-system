@@ -127,6 +127,7 @@ public class AcquisitionController {
             }
 
             model.addAttribute("reviewForm", form);
+            model.addAttribute("reviewBasisSelectionRequired", false);
 
             prepareReviewModel(
                     completed,
@@ -165,7 +166,7 @@ public class AcquisitionController {
         }
 
         if (bindingResult.hasErrors()) {
-            return renderReviewErrors(id, form, model);
+            return renderReviewErrors(id, form, bindingResult, model);
         }
 
         try {
@@ -181,7 +182,7 @@ public class AcquisitionController {
                     exception.getMessage()
             );
 
-            return renderReviewErrors(id, form, model);
+            return renderReviewErrors(id, form, bindingResult, model);
 
         } catch (PurchaseSuggestionReviewConflictException exception) {
 
@@ -271,6 +272,7 @@ public class AcquisitionController {
     private String renderReviewErrors(
             Long id,
             PurchaseSuggestionReviewForm form,
+            BindingResult bindingResult,
             Model model
     ) {
         PurchaseSuggestionReviewDetails suggestion =
@@ -304,9 +306,19 @@ public class AcquisitionController {
                         .findFirst()
                         .orElse(null);
 
+        boolean reviewBasisSelectionRequired =
+                bindingResult.hasFieldErrors("reviewedAiResultId")
+                        || (form.getReviewedAiResultId() != null
+                        && selected == null);
+
+        model.addAttribute(
+                "reviewBasisSelectionRequired",
+                reviewBasisSelectionRequired
+        );
+
         prepareReviewModel(
                 completed,
-                selected,
+                reviewBasisSelectionRequired ? null : selected,
                 model
         );
 
