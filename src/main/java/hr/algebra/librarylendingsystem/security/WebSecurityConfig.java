@@ -35,6 +35,13 @@ public class WebSecurityConfig {
                         "/error"
                 ).permitAll()
 
+                // Prevent Chrome DevTools discovery requests
+                // from becoming saved login destinations.
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/.well-known/appspecific/com.chrome.devtools.json"
+                ).permitAll()
+
                 .requestMatchers(
                         HttpMethod.GET,
                         "/swagger-ui.html",

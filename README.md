@@ -21,7 +21,7 @@ The application includes PostgreSQL persistence managed through Flyway, Book Tit
 
 Step 28.1a passed CI #34, Step 28.1b passed CI #35 and Step 28.2 passed CI #36. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`.
 
-Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f is locally verified with 1,096 passing tests (eight additional regression tests); CI for this increment remains pending. Acquisition REST and the authenticated Swagger workflow are locally verified with the deterministic stub.
+Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g is locally verified with 1,106 passing tests (ten additional login regression tests); CI for Step 28.3g remains pending. Acquisition REST and the authenticated Swagger workflow are locally verified with the deterministic stub.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
@@ -283,17 +283,25 @@ The developer confirmed all 1,088 tests passing locally. The seven full REST wor
 
 Authenticated Swagger verification: suggestion #4978 (Clean Code), member #1093, submitted 2026-12-22 18:21:46.895710 UTC. Stub analysis #2403 completed at 18:26:08.638145 UTC and recommended Technology & Computing (`TECHNOLOGY_COMPUTING`) with heuristic confidence 0.9 and no duplicate candidates. Reviewer #1094 approved at 18:29:39.541103 UTC, confirmed analysis #2403 and the technology category with empty confirmed duplicates, and recorded notes: “Relevant addition to the library's software development collection.” Member history exposed the decision and notes without staff-only details. Member-to-staff access and invalid CSRF returned the generic 403 ProblemDetail; fractional analysis/duplicate IDs returned 400; valid integer replay and repeated analysis returned 409; an unknown category returned 422. The initial Swagger fractional-ID discrepancy was traced to the submitted default example body; the corrected request was rejected with 400. The final pending queue excluded #4978, the recorded review remained unchanged and original analysis #2403 remained intact. Creation Location headers are covered by automated tests; they were not included in the pasted manual evidence. Missing CSRF was reported blocked, with the exact body not supplied; invalid CSRF was explicitly verified. No live Gemini calls or model accuracy claims are made.
 
-Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, formal coverage, additional required test categories, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f is locally verified. Next: investigate the intermittent login redirect, then live Gemini integration and ten genuine evaluation cases, followed by early engineering foundations and circulation.
+Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, formal coverage, additional required test categories, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolves the reproduced login redirect defect locally. Next: live Gemini integration and ten genuine evaluation cases, followed by early engineering foundations and circulation.
 
 ### Step 28.3f — Explicit review basis and bounded UI alignment (2026-12-22)
 
 An invalid MVC review submission previously risked losing its selected AI analysis when the form was redisplayed. The controller now distinguishes unresolved or invalid submitted analysis identifiers from intentional manual reviews. If a submitted basis cannot be resolved, the interface displays an explicit warning and requires the librarian to load a review basis before presenting the final review form again. Reloading clears unsaved selections and notes. Initial manual review and intentional manual selection remain available, including when AI history is unavailable. The service remains the authority for business validation and authorization; no REST contract, dependency or schema change was introduced.
 
-The developer ran eight new `AcquisitionReviewBasisTests`: six initially failed and two positive controls passed, with no execution errors. After the correction, the developer reported the focused and full suites passing, bringing the local baseline from 1,088 to 1,096. Temporary updater removed. CI for this increment remains pending.
+The developer ran eight new `AcquisitionReviewBasisTests`: six initially failed and two positive controls passed, with no execution errors. After the correction, the developer reported the focused and full suites passing, bringing the local baseline from 1,088 to 1,096. Temporary updater removed. Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5`.
 
 The developer applied an engineered Figma AI prompt to the existing AI-Assisted Purchase Suggestion Review frame. Read-only MCP inspection confirmed the updated content and preserved frame ID `40:1494`, 1440px width and increased height from 2747 to 2983px. The six desktop screens and two 390px mobile variants remain represented. The prototype now shows explicit analysis execution and review-basis selection, optional category confirmation without a primary category, individual duplicate confirmation, member-visible notes and final decision warnings. Google Gemini remains labeled as the intended provider and findings as illustrative. The developer confirmed the implemented acquisition review at 1440 × 900 and 390 × 844; the mobile console check `document.documentElement.scrollWidth <= window.innerWidth` returned `true`. No new contrast measurement or comprehensive visual/accessibility audit is claimed. The existing prototype PDF predates this alignment and must be regenerated at final design acceptance.
 
-An intermittent post-login 404 was observed during account switching at `/.well-known/appspecific/com.chrome.devtools.json?continue`. The saved-request mechanism is a plausible cause based on the committed security configuration, but not yet proven. Reproduce and correct separately before live Gemini work; preserve intentional protected-page login redirects. No live AI call or evaluation result is claimed.
+An intermittent post-login 404 was observed during account switching at `/.well-known/appspecific/com.chrome.devtools.json?continue`. The saved-request mechanism was subsequently confirmed and corrected in Step 28.3g, preserving intentional protected-page login redirects. No live AI call or evaluation result is claimed.
+
+### Step 28.3g — Chrome DevTools saved-request correction (2026-12-22)
+
+The developer observed intermittent post-login 404 responses when switching accounts with DevTools open. Ten new `LoginSavedRequestIntegrationTests` use real PostgreSQL-backed accounts, BCrypt form login and HTTP sessions. The initial run produced six failures and four passes, with no errors or skips. An anonymous GET to `/.well-known/appspecific/com.chrome.devtools.json` returned 302 rather than 404, became the saved login destination for both member and librarian accounts, and overwrote legitimate saved member/staff destinations. Account switching after logout reproduced the same redirect ending in `?continue`.
+
+`WebSecurityConfig` now permits anonymous GET requests to that exact discovery path only. There is no new endpoint: the missing resource can return 404 without becoming a saved login destination. The existing default success URL `/catalog` and legitimate saved-request navigation remain intact; no broad `/.well-known/**` exception, new dependency, migration or change to CSRF, role restrictions or disabled-account enforcement was introduced.
+
+The developer confirmed all 1,106 tests passing after the correction (ten added since Step 28.3f) and successful manual account switching with DevTools open. A harmless background discovery 404 may still occur; it must not become the main login destination. This is a targeted regression correction, not a comprehensive security audit. CI for Step 28.3g remains pending. Next: live Gemini integration and ten genuine evaluation cases.
 
 ## 4. Key Business Rules
 
@@ -862,7 +870,7 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f is locally verified with 1,096 passing tests (eight additional regression tests); CI for this increment remains pending.
+**Latest verified CI checkpoint:** Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g is locally verified with 1,106 passing tests (ten additional login regression tests); CI for Step 28.3g remains pending.
 
 The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
 
@@ -995,6 +1003,8 @@ Implemented:
 - Steps 28.3b–28.3c staff acquisition interface, persisted AI history and explicit offline analysis UI; 75 added tests, 678 locally passing and developer-reported manual checks successful; CI #38 passed.
 - Step 28.3d human confirmation persistence, validation, transactional review and final review UI; 121 added tests, 799 locally passing and developer-reported manual/database checks successful; CI #39 passed.
 - Step 28.3e acquisition REST, strict JSON IDs, semantic 422, security ProblemDetail and OpenAPI; 289 additional tests, 1,088 locally passing; authenticated Swagger checked, CI #40 passed.
+- Step 28.3f review-basis correction and prototype alignment; eight additional tests, 1,096 locally passing, CI #41 passed.
+- Step 28.3g targeted login redirect correction; ten additional tests, 1,106 locally passing, browser check passed, CI pending.
 
 Planned:
 
@@ -1052,7 +1062,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-**Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and offline acquisition/human review are CI-verified through #40. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f is locally verified with 1,096 passing tests (eight additional regression tests); CI for this increment remains pending. Live Gemini and evaluation remain pending.
+**Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and offline acquisition/human review are CI-verified through #41. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g is locally verified with 1,106 passing tests (ten additional login regression tests); CI for Step 28.3g remains pending. Live Gemini and evaluation remain pending.
 
 **Implemented and verified:**
 
@@ -1091,7 +1101,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - LIBRARIAN/ADMIN purchase-suggestion review service with pending queue/details, final decisions, reviewer identity, timestamp, optional notes, row locking, conflict handling and AI-independent manual review. V5 schema and new tests passed locally.
 - The developer reported 799 passing tests after Step 28.3d (121 additional tests since CI #38). Member/staff suggestion interfaces, offline analysis and human review were manually checked by the developer. Step 27 OpenAPI remains CI-verified with nine dedicated integration tests and the documented authenticated Swagger UI check.
 - Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`.
-- Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f is locally verified with 1,096 passing tests (eight additional regression tests); CI for this increment remains pending.
+- Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g is locally verified with 1,106 passing tests (ten additional login regression tests); CI for Step 28.3g remains pending.
 
 **Prepared and reviewed:**
 
