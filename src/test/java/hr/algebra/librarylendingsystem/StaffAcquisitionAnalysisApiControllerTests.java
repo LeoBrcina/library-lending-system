@@ -388,7 +388,15 @@ class StaffAcquisitionAnalysisApiControllerTests {
 
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$.length()").value(10))
+                .andExpect(jsonPath("$.provider")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.requestedModel")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.reportedModel")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.promptVersion")
+                        .hasJsonPath())
                 .andExpect(jsonPath("$.output")
                         .doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.rawResponse")
@@ -404,6 +412,10 @@ class StaffAcquisitionAnalysisApiControllerTests {
                 .andExpect(jsonPath("$.passwordHash")
                         .doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.confirmation")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.systemInstruction")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.requestBody")
                         .doesNotHaveJsonPath());
     }
 

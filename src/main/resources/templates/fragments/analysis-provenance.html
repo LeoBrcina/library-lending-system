@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Provider identity belonging to an individual analysis attempt. -->
+
+<span th:fragment="providerLabel(attempt)"
+      th:text="${attempt.provider == null
+            ? 'Provenance not recorded'
+            : attempt.provider.name() == 'STUB'
+                ? 'Local deterministic stub'
+                : 'Google Gemini'}">
+
+    Provenance not recorded
+
+</span>
+
+
+<!-- Detailed provenance for a single persisted analysis. -->
+
+<dl th:fragment="provenanceDetails(attempt)"
+    class="acquisition-metadata acquisition-metadata--details">
+
+    <div>
+
+        <dt>Provider</dt>
+
+        <dd>
+
+            <span th:replace="~{fragments/analysis-provenance :: providerLabel(${attempt})}">
+            </span>
+
+        </dd>
+
+    </div>
+
+    <th:block th:if="${attempt.provider != null
+            and attempt.provider.name() == 'GEMINI'}">
+
+        <div>
+
+            <dt>Requested model</dt>
+
+            <dd th:text="${attempt.requestedModel}">
+                gemini-3.5-flash-lite
+            </dd>
+
+        </div>
+
+        <div>
+
+            <dt>Reported model</dt>
+
+            <dd th:text="${attempt.reportedModel != null
+                    ? attempt.reportedModel
+                    : 'Not reported'}">
+
+                Not reported
+
+            </dd>
+
+        </div>
+
+        <div>
+
+            <dt>Prompt version</dt>
+
+            <dd th:text="${attempt.promptVersion}">
+                acquisition-v1
+            </dd>
+
+        </div>
+
+    </th:block>
+
+</dl>
+
+</body>
+</html>

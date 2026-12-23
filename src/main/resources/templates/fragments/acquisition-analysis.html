@@ -96,6 +96,19 @@
 
                 </div>
 
+                <div>
+
+                    <dt>Provider</dt>
+
+                    <dd>
+
+                        <span th:replace="~{fragments/analysis-provenance :: providerLabel(${latestAnalysis})}">
+                        </span>
+
+                    </dd>
+
+                </div>
+
             </dl>
 
             <p class="acquisition-analysis__state-notice"
@@ -195,6 +208,13 @@
                         Latest
                     </span>
 
+                    <span class="acquisition-analysis__latest-label">
+
+                        <span th:replace="~{fragments/analysis-provenance :: providerLabel(${attempt})}">
+                        </span>
+
+                    </span>
+
                     <time th:datetime="${attempt.createdAt}"
                           th:text="${#temporals.format(attempt.createdAt, 'dd MMM yyyy, HH:mm XXX')}">
                         19 Dec 2026, 12:00 Z
@@ -208,6 +228,13 @@
             </summary>
 
             <div class="acquisition-analysis__attempt-content">
+
+                <div class="acquisition-analysis__overview">
+
+                    <dl th:replace="~{fragments/analysis-provenance :: provenanceDetails(${attempt})}">
+                    </dl>
+
+                </div>
 
                 <th:block th:if="${attempt.processingStatus.name() == 'COMPLETED'}">
 

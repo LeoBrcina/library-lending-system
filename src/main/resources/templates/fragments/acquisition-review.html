@@ -150,6 +150,13 @@
 
         </p>
 
+        <div th:if="${selectedReviewAnalysis != null}">
+
+            <dl th:replace="~{fragments/analysis-provenance :: provenanceDetails(${selectedReviewAnalysis})}">
+            </dl>
+
+        </div>
+
     </div>
 
     <form class="acquisition-review__form"

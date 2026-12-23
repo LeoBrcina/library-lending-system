@@ -1,3 +1,4 @@
+
 package hr.algebra.librarylendingsystem.service.ai;
 
 import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
@@ -120,7 +121,11 @@ public class PurchaseSuggestionAnalysisHistoryService {
                 result.getProcessingStatus(),
                 result.getCreatedAt(),
                 categories,
-                duplicates
+                duplicates,
+                result.getProvider(),
+                result.getRequestedModel(),
+                result.getReportedModel(),
+                result.getPromptVersion()
         );
     }
 

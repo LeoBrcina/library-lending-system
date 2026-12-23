@@ -762,7 +762,11 @@ class OpenApiIntegrationTests {
                         "processingStatus",
                         "createdAt",
                         "suggestedCategories",
-                        "duplicateCandidates"
+                        "duplicateCandidates",
+                        "provider",
+                        "requestedModel",
+                        "reportedModel",
+                        "promptVersion"
                 )
         );
 

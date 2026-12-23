@@ -31,6 +31,8 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/library_lending
       DB_USERNAME: library_app
       DB_PASSWORD: ci_test_password
+      AI_PROVIDER: stub
+      GEMINI_API_KEY: ""
 
     steps:
       - name: Check out repository
