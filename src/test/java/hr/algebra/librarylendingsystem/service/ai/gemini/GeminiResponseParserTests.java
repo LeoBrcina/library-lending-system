@@ -1,14 +1,11 @@
 
-package hr.algebra.librarylendingsystem;
+package hr.algebra.librarylendingsystem.service.ai.gemini;
 
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput.CatalogCandidate;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput.CategoryCandidate;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisValidator;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiParsedResponse;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProviderException;
 import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProviderException.Reason;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiResponseParser;
 import hr.algebra.librarylendingsystem.service.exception.InvalidAiAnalysisOutputException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

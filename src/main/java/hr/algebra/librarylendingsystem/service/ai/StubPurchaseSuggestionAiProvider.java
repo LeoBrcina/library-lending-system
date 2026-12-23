@@ -1,3 +1,4 @@
+
 package hr.algebra.librarylendingsystem.service.ai;
 
 import hr.algebra.librarylendingsystem.service.ai
@@ -126,6 +127,12 @@ public class StubPurchaseSuggestionAiProvider
                             )
                     )
             );
+
+    @Override
+    public AiProviderMetadata metadata() {
+
+        return AiProviderMetadata.stub();
+    }
 
     @Override
     public PurchaseSuggestionAnalysisOutput analyze(

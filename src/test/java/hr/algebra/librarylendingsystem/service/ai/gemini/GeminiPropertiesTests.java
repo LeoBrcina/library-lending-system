@@ -1,8 +1,6 @@
 
-package hr.algebra.librarylendingsystem;
+package hr.algebra.librarylendingsystem.service.ai.gemini;
 
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiConfiguration;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 

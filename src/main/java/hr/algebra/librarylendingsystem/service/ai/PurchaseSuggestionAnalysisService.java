@@ -1,6 +1,8 @@
+
 package hr.algebra.librarylendingsystem.service.ai;
 
 import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
+import hr.algebra.librarylendingsystem.domain.AiProviderType;
 import hr.algebra.librarylendingsystem.domain.AiSuggestionResult;
 import hr.algebra.librarylendingsystem.domain.AppUser;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestion;
@@ -60,6 +62,7 @@ public class PurchaseSuggestionAnalysisService {
             PurchaseSuggestionAnalysisValidator validator,
             PlatformTransactionManager transactionManager
     ) {
+
         this.suggestionRepository = suggestionRepository;
         this.aiResultRepository = aiResultRepository;
         this.appUserRepository = appUserRepository;
@@ -76,6 +79,7 @@ public class PurchaseSuggestionAnalysisService {
     public PurchaseSuggestionAnalysisResult analyze(
             Long suggestionId
     ) {
+
         validateSuggestionId(suggestionId);
 
         AnalysisAttempt attempt = Objects.requireNonNull(
@@ -84,44 +88,55 @@ public class PurchaseSuggestionAnalysisService {
                 )
         );
 
-        AnalysisPayload payload;
+        AnalysisPayload payload = null;
+
+        String reportedModel = null;
 
         try {
+
             PurchaseSuggestionAnalysisInput input =
                     inputFactory.create(
                             attempt.suggestedTitle(),
                             attempt.description()
                     );
 
+            AiProviderExecutionResult execution =
+                    Objects.requireNonNull(
+                            provider.execute(input),
+                            "AI provider execution result is required."
+                    );
+
+            reportedModel = validateReportedModel(
+                    attempt.metadata(),
+                    execution.reportedModel()
+            );
+
             PurchaseSuggestionAnalysisOutput output =
-                    provider.analyze(input);
+                    execution.output();
 
             validator.validate(input, output);
 
             payload = createPayload(input, output);
 
         } catch (RuntimeException exception) {
+
             LOGGER.warn(
                     "Purchase suggestion analysis {} failed ({}).",
                     attempt.id(),
                     exception.getClass().getSimpleName()
             );
-
-            return Objects.requireNonNull(
-                    transactionTemplate.execute(
-                            status -> finishAnalysis(
-                                    attempt,
-                                    null
-                            )
-                    )
-            );
         }
+
+        AnalysisPayload finalPayload = payload;
+
+        String finalReportedModel = reportedModel;
 
         return Objects.requireNonNull(
                 transactionTemplate.execute(
                         status -> finishAnalysis(
                                 attempt,
-                                payload
+                                finalPayload,
+                                finalReportedModel
                         )
                 )
         );
@@ -130,6 +145,7 @@ public class PurchaseSuggestionAnalysisService {
     private AnalysisAttempt beginAnalysis(
             Long suggestionId
     ) {
+
         requireActiveStaffAccount();
 
         PurchaseSuggestion suggestion =
@@ -137,6 +153,7 @@ public class PurchaseSuggestionAnalysisService {
 
         if (suggestion.getStatus()
                 != PurchaseSuggestionStatus.PENDING) {
+
             throw new PurchaseSuggestionAnalysisConflictException(
                     "Only pending purchase suggestions can be analyzed."
             );
@@ -148,8 +165,19 @@ public class PurchaseSuggestionAnalysisService {
                 )
                 .ifPresent(this::handlePreviousAttempt);
 
+        AiProviderMetadata metadata =
+                Objects.requireNonNull(
+                        provider.metadata(),
+                        "AI provider metadata is required."
+                );
+
         AiSuggestionResult result =
-                new AiSuggestionResult(suggestion);
+                new AiSuggestionResult(
+                        suggestion,
+                        metadata.provider(),
+                        metadata.requestedModel(),
+                        metadata.promptVersion()
+                );
 
         AiSuggestionResult saved =
                 aiResultRepository.saveAndFlush(result);
@@ -158,15 +186,18 @@ public class PurchaseSuggestionAnalysisService {
                 saved.getId(),
                 suggestion.getId(),
                 suggestion.getSuggestedTitle(),
-                suggestion.getDescription()
+                suggestion.getDescription(),
+                metadata
         );
     }
 
     private void handlePreviousAttempt(
             AiSuggestionResult previous
     ) {
+
         if (previous.getProcessingStatus()
                 != AiProcessingStatus.PENDING) {
+
             return;
         }
 
@@ -176,14 +207,19 @@ public class PurchaseSuggestionAnalysisService {
 
         if (previous.getCreatedAt()
                 .isAfter(expirationThreshold)) {
+
             throw new PurchaseSuggestionAnalysisConflictException(
                     "AI analysis is already in progress."
             );
         }
 
         previous.setSuggestedCategories(null);
+
         previous.setDuplicateCandidates(null);
-        previous.setProcessingStatus(AiProcessingStatus.FAILED);
+
+        previous.setProcessingStatus(
+                AiProcessingStatus.FAILED
+        );
 
         aiResultRepository.saveAndFlush(previous);
 
@@ -193,10 +229,32 @@ public class PurchaseSuggestionAnalysisService {
         );
     }
 
+    private String validateReportedModel(
+            AiProviderMetadata metadata,
+            String reportedModel
+    ) {
+
+        if (reportedModel == null) {
+
+            return null;
+        }
+
+        if (metadata.provider() != AiProviderType.GEMINI) {
+
+            throw new IllegalStateException(
+                    "The selected AI provider cannot report a model."
+            );
+        }
+
+        return reportedModel;
+    }
+
     private PurchaseSuggestionAnalysisResult finishAnalysis(
             AnalysisAttempt attempt,
-            AnalysisPayload payload
+            AnalysisPayload payload,
+            String reportedModel
     ) {
+
         lockSuggestion(attempt.purchaseSuggestionId());
 
         AiSuggestionResult result =
@@ -209,16 +267,27 @@ public class PurchaseSuggestionAnalysisService {
 
         if (result.getProcessingStatus()
                 != AiProcessingStatus.PENDING) {
+
             return toResult(result, attempt, null);
         }
 
+        if (reportedModel != null) {
+
+            result.recordReportedModel(reportedModel);
+        }
+
         if (payload == null) {
+
             result.setSuggestedCategories(null);
+
             result.setDuplicateCandidates(null);
+
             result.setProcessingStatus(
                     AiProcessingStatus.FAILED
             );
+
         } else {
+
             result.setSuggestedCategories(
                     payload.categories()
             );
@@ -246,10 +315,12 @@ public class PurchaseSuggestionAnalysisService {
             PurchaseSuggestionAnalysisInput input,
             PurchaseSuggestionAnalysisOutput output
     ) {
+
         List<Map<String, Object>> categories =
                 output.suggestedCategories()
                         .stream()
                         .map(recommendation -> {
+
                             String categoryName =
                                     input.allowedCategories()
                                             .stream()
@@ -276,6 +347,7 @@ public class PurchaseSuggestionAnalysisService {
                 output.duplicateCandidates()
                         .stream()
                         .map(recommendation -> {
+
                             String title =
                                     input.catalogCandidates()
                                             .stream()
@@ -313,6 +385,7 @@ public class PurchaseSuggestionAnalysisService {
             AnalysisAttempt attempt,
             PurchaseSuggestionAnalysisOutput output
     ) {
+
         return new PurchaseSuggestionAnalysisResult(
                 result.getId(),
                 attempt.purchaseSuggestionId(),
@@ -325,6 +398,7 @@ public class PurchaseSuggestionAnalysisService {
     private PurchaseSuggestion lockSuggestion(
             Long suggestionId
     ) {
+
         return suggestionRepository
                 .findByIdForUpdate(suggestionId)
                 .orElseThrow(() ->
@@ -334,10 +408,10 @@ public class PurchaseSuggestionAnalysisService {
                 );
     }
 
-    private void validateSuggestionId(
-            Long suggestionId
-    ) {
+    private void validateSuggestionId(Long suggestionId) {
+
         if (suggestionId == null || suggestionId <= 0) {
+
             throw new InvalidPurchaseSuggestionException(
                     "Purchase suggestion ID must be positive."
             );
@@ -345,6 +419,7 @@ public class PurchaseSuggestionAnalysisService {
     }
 
     private void requireActiveStaffAccount() {
+
         Authentication authentication = SecurityContextHolder
                 .getContext()
                 .getAuthentication();
@@ -352,6 +427,7 @@ public class PurchaseSuggestionAnalysisService {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
+
             throw new AccessDeniedException(
                     "Staff authentication is required."
             );
@@ -376,6 +452,7 @@ public class PurchaseSuggestionAnalysisService {
                 );
 
         if (!staff) {
+
             throw new AccessDeniedException(
                     "An active staff role is required."
             );
@@ -383,17 +460,28 @@ public class PurchaseSuggestionAnalysisService {
     }
 
     private record AnalysisAttempt(
+
             Long id,
+
             Long purchaseSuggestionId,
+
             String suggestedTitle,
-            String description
+
+            String description,
+
+            AiProviderMetadata metadata
+
     ) {
     }
 
     private record AnalysisPayload(
+
             PurchaseSuggestionAnalysisOutput output,
+
             List<Map<String, Object>> categories,
+
             List<Map<String, Object>> duplicates
+
     ) {
     }
 }

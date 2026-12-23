@@ -1,13 +1,9 @@
 
-package hr.algebra.librarylendingsystem;
+package hr.algebra.librarylendingsystem.service.ai.gemini;
 
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput.CatalogCandidate;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput.CategoryCandidate;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiPromptFactory;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProperties;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiRequestFactory;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiResponseSchema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;

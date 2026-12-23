@@ -1,10 +1,7 @@
 
-package hr.algebra.librarylendingsystem;
+package hr.algebra.librarylendingsystem.service.ai.gemini;
 
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProperties;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProviderException;
 import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProviderException.Reason;
-import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiRequestLimiter;
 import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiRequestLimiter.Permit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
