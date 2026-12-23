@@ -1,3 +1,4 @@
+
 package hr.algebra.librarylendingsystem.service.ai.gemini;
 
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput;
@@ -15,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Objects;
 
 public class GeminiHttpClient {
@@ -34,6 +36,7 @@ public class GeminiHttpClient {
     private final GeminiProperties properties;
     private final GeminiRequestFactory requestFactory;
     private final GeminiResponseParser responseParser;
+    private final GeminiRequestLimiter requestLimiter;
 
     public GeminiHttpClient(
             RestClient restClient,
@@ -46,6 +49,9 @@ public class GeminiHttpClient {
         this.properties = properties;
         this.requestFactory = requestFactory;
         this.responseParser = responseParser;
+
+        this.requestLimiter =
+                new GeminiRequestLimiter(properties);
     }
 
     public GeminiParsedResponse analyze(
@@ -62,7 +68,11 @@ public class GeminiHttpClient {
             throw failure(Reason.MISSING_API_KEY);
         }
 
-        try {
+        Map<String, Object> requestBody =
+                requestFactory.create(input);
+
+        try (GeminiRequestLimiter.Permit permit =
+                     requestLimiter.acquire()) {
 
             return restClient.post()
                     .uri(INTERACTIONS_URI)
@@ -72,7 +82,7 @@ public class GeminiHttpClient {
                     )
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
-                    .body(requestFactory.create(input))
+                    .body(requestBody)
                     .exchange(
                             (request, response) ->
                                     handleResponse(response)
