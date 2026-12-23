@@ -446,7 +446,8 @@ class AiProviderActivationTests {
     }
 
     @Test
-    void geminiHttpClientIsShutDownWhenContextCloses() {
+    void geminiHttpClientIsShutDownWhenContextCloses()
+            throws InterruptedException {
 
         HttpClient[] clientReference =
                 new HttpClient[1];
@@ -466,6 +467,10 @@ class AiProviderActivationTests {
                     assertThat(clientReference[0])
                             .isNotNull();
                 });
+
+        assertThat(clientReference[0].awaitTermination(
+                Duration.ofSeconds(5)
+        )).isTrue();
 
         assertThat(clientReference[0].isTerminated())
                 .isTrue();

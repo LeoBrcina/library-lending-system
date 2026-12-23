@@ -141,27 +141,47 @@
         </a>
 
         <form th:action="@{/staff/acquisitions/{id}/analyze(id=${suggestion.id})}"
-              method="post">
+              method="post"
+              data-analysis-form="true">
 
-            <button class="button button--primary"
+            <button class="button button--primary acquisition-analysis__submit"
                     type="submit"
-                    th:text="${analysisHistoryUnavailable == true
-                        ? 'Run AI Analysis'
-                        : latestAnalysis == null
-                            ? 'Run AI Analysis'
-                            : latestAnalysis.processingStatus.name() == 'FAILED'
-                                ? 'Retry Analysis'
-                                : latestAnalysis.processingStatus.name() == 'PENDING'
-                                    ? 'Retry Analysis'
-                                    : 'Run Analysis Again'}">
+                    data-analysis-submit="true"
+                    autocomplete="off">
 
-                Run AI Analysis
+                <span class="acquisition-analysis__spinner"
+                      data-analysis-spinner="true"
+                      aria-hidden="true"
+                      hidden="hidden">
+                </span>
+
+                <span data-analysis-label="true"
+                      th:text="${analysisHistoryUnavailable == true
+                          ? 'Run AI Analysis'
+                          : latestAnalysis == null
+                              ? 'Run AI Analysis'
+                              : latestAnalysis.processingStatus.name() == 'FAILED'
+                                  ? 'Retry Analysis'
+                                  : latestAnalysis.processingStatus.name() == 'PENDING'
+                                      ? 'Retry Analysis'
+                                      : 'Run Analysis Again'}">
+
+                    Run AI Analysis
+
+                </span>
 
             </button>
 
         </form>
 
     </div>
+
+    <div class="acquisition-analysis__loading-status"
+         data-analysis-status="true"
+         role="status"
+         aria-live="polite"
+         aria-atomic="true"
+         th:if="${suggestion.status.name() == 'PENDING'}"></div>
 
     <p class="acquisition-detail__notice"
        th:unless="${suggestion.status.name() == 'PENDING'}">
