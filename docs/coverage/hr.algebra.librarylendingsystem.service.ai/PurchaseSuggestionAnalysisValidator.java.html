@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PurchaseSuggestionAnalysisValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai</a> &gt; <span class="el_source">PurchaseSuggestionAnalysisValidator.java</span></div><h1>PurchaseSuggestionAnalysisValidator.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service.ai;
+
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisInput.CatalogCandidate;
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisInput.CategoryCandidate;
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisOutput.CategoryRecommendation;
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisOutput.DuplicateRecommendation;
+import hr.algebra.librarylendingsystem.service.exception.InvalidAiAnalysisOutputException;
+import org.springframework.stereotype.Component;
+
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Component
+<span class="fc" id="L20">public class PurchaseSuggestionAnalysisValidator {</span>
+
+    private static final int MAX_CATEGORY_RECOMMENDATIONS = 3;
+    private static final int MAX_DUPLICATE_CANDIDATES = 5;
+    private static final int MAX_REASON_LENGTH = 500;
+
+    public void validate(
+            PurchaseSuggestionAnalysisInput input,
+            PurchaseSuggestionAnalysisOutput output
+    ) {
+<span class="fc" id="L30">        Objects.requireNonNull(</span>
+                input,
+                &quot;Analysis input is required.&quot;
+        );
+
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (output == null) {</span>
+<span class="fc" id="L36">            throw new InvalidAiAnalysisOutputException(</span>
+                    &quot;The AI provider returned no analysis output.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (output.suggestedCategories().size()</span>
+                &gt; MAX_CATEGORY_RECOMMENDATIONS) {
+<span class="fc" id="L43">            throw new InvalidAiAnalysisOutputException(</span>
+                    &quot;The AI provider returned too many categories.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (output.duplicateCandidates().size()</span>
+                &gt; MAX_DUPLICATE_CANDIDATES) {
+<span class="fc" id="L50">            throw new InvalidAiAnalysisOutputException(</span>
+                    &quot;The AI provider returned too many duplicate candidates.&quot;
+            );
+        }
+
+<span class="fc" id="L55">        validateCategories(input, output);</span>
+<span class="fc" id="L56">        validateDuplicates(input, output);</span>
+<span class="fc" id="L57">    }</span>
+
+    private void validateCategories(
+            PurchaseSuggestionAnalysisInput input,
+            PurchaseSuggestionAnalysisOutput output
+    ) {
+<span class="fc" id="L63">        Set&lt;String&gt; allowedCodes =</span>
+<span class="fc" id="L64">                input.allowedCategories()</span>
+<span class="fc" id="L65">                        .stream()</span>
+<span class="fc" id="L66">                        .map(CategoryCandidate::code)</span>
+<span class="fc" id="L67">                        .collect(Collectors.toSet());</span>
+
+<span class="fc" id="L69">        Set&lt;String&gt; returnedCodes = new HashSet&lt;&gt;();</span>
+
+        for (CategoryRecommendation recommendation
+<span class="fc bfc" id="L72" title="All 2 branches covered.">                : output.suggestedCategories()) {</span>
+
+<span class="fc" id="L74">            String code = recommendation.code();</span>
+
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">            if (code == null</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                    || !allowedCodes.contains(code)) {</span>
+<span class="fc" id="L78">                throw new InvalidAiAnalysisOutputException(</span>
+                        &quot;The AI provider returned an unknown category.&quot;
+                );
+            }
+
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (!returnedCodes.add(code)) {</span>
+<span class="fc" id="L84">                throw new InvalidAiAnalysisOutputException(</span>
+                        &quot;The AI provider returned a repeated category.&quot;
+                );
+            }
+
+<span class="fc" id="L89">            validateScore(</span>
+<span class="fc" id="L90">                    recommendation.confidence(),</span>
+                    &quot;Category confidence&quot;
+            );
+<span class="fc" id="L93">        }</span>
+<span class="fc" id="L94">    }</span>
+
+    private void validateDuplicates(
+            PurchaseSuggestionAnalysisInput input,
+            PurchaseSuggestionAnalysisOutput output
+    ) {
+<span class="fc" id="L100">        Set&lt;Long&gt; allowedTitleIds =</span>
+<span class="fc" id="L101">                input.catalogCandidates()</span>
+<span class="fc" id="L102">                        .stream()</span>
+<span class="fc" id="L103">                        .map(CatalogCandidate::titleId)</span>
+<span class="fc" id="L104">                        .collect(Collectors.toSet());</span>
+
+<span class="fc" id="L106">        Set&lt;Long&gt; returnedTitleIds = new HashSet&lt;&gt;();</span>
+
+        for (DuplicateRecommendation recommendation
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                : output.duplicateCandidates()) {</span>
+
+<span class="fc" id="L111">            Long titleId = recommendation.titleId();</span>
+
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">            if (titleId == null</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">                    || titleId &lt;= 0</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">                    || !allowedTitleIds.contains(titleId)) {</span>
+<span class="fc" id="L116">                throw new InvalidAiAnalysisOutputException(</span>
+                        &quot;The AI provider returned an unknown catalog title.&quot;
+                );
+            }
+
+<span class="fc bfc" id="L121" title="All 2 branches covered.">            if (!returnedTitleIds.add(titleId)) {</span>
+<span class="fc" id="L122">                throw new InvalidAiAnalysisOutputException(</span>
+                        &quot;The AI provider returned a repeated catalog title.&quot;
+                );
+            }
+
+<span class="fc" id="L127">            validateScore(</span>
+<span class="fc" id="L128">                    recommendation.similarity(),</span>
+                    &quot;Duplicate similarity&quot;
+            );
+
+<span class="fc" id="L132">            validateReason(recommendation.reason());</span>
+<span class="fc" id="L133">        }</span>
+<span class="fc" id="L134">    }</span>
+
+    private void validateScore(
+            Double score,
+            String fieldName
+    ) {
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (score == null</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                || !Double.isFinite(score)</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">                || score &lt; 0.0</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                || score &gt; 1.0) {</span>
+<span class="fc" id="L144">            throw new InvalidAiAnalysisOutputException(</span>
+                    fieldName + &quot; must be between 0 and 1.&quot;
+            );
+        }
+<span class="fc" id="L148">    }</span>
+
+    private void validateReason(String reason) {
+<span class="fc bfc" id="L151" title="All 4 branches covered.">        if (reason == null || reason.isBlank()) {</span>
+<span class="fc" id="L152">            throw new InvalidAiAnalysisOutputException(</span>
+                    &quot;A duplicate recommendation requires a reason.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (reason.length() &gt; MAX_REASON_LENGTH) {</span>
+<span class="fc" id="L158">            throw new InvalidAiAnalysisOutputException(</span>
+                    &quot;A duplicate explanation must not exceed &quot;
+                            + MAX_REASON_LENGTH + &quot; characters.&quot;
+            );
+        }
+<span class="fc" id="L163">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminUserServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">AdminUserServiceImpl.java</span></div><h1>AdminUserServiceImpl.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.AppUser;
+import hr.algebra.librarylendingsystem.domain.Role;
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import hr.algebra.librarylendingsystem.service.dto.UserAccountSummary;
+import hr.algebra.librarylendingsystem.service.exception.InvalidUserAccountOperationException;
+import hr.algebra.librarylendingsystem.service.exception.UserAccountNotFoundException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class AdminUserServiceImpl implements AdminUserService {
+
+    private final AppUserRepository appUserRepository;
+
+    public AdminUserServiceImpl(
+            AppUserRepository appUserRepository
+<span class="fc" id="L23">    ) {</span>
+<span class="fc" id="L24">        this.appUserRepository = appUserRepository;</span>
+<span class="fc" id="L25">    }</span>
+
+    @Override
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    @Transactional(readOnly = true)
+    public List&lt;UserAccountSummary&gt; findAllUsers() {
+<span class="fc" id="L31">        return appUserRepository.findAllWithRolesOrderByEmailAsc()</span>
+<span class="fc" id="L32">                .stream()</span>
+<span class="fc" id="L33">                .map(this::toSummary)</span>
+<span class="fc" id="L34">                .toList();</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    @Transactional
+    public void setAccountEnabled(Long userId, boolean enabled) {
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">        if (userId == null) {</span>
+<span class="nc" id="L42">            throw new IllegalArgumentException(</span>
+                    &quot;User ID is required.&quot;
+            );
+        }
+
+<span class="fc" id="L47">        AppUser account = appUserRepository.findByIdForUpdate(userId)</span>
+<span class="fc" id="L48">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L49">                        new UserAccountNotFoundException(userId)</span>
+                );
+
+        String currentUserEmail = SecurityContextHolder
+<span class="fc" id="L53">                .getContext()</span>
+<span class="fc" id="L54">                .getAuthentication()</span>
+<span class="fc" id="L55">                .getName();</span>
+
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (!enabled &amp;&amp; account.getEmail()</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                .equalsIgnoreCase(currentUserEmail)) {</span>
+<span class="fc" id="L59">            throw new InvalidUserAccountOperationException(</span>
+                    &quot;You cannot disable your own account.&quot;
+            );
+        }
+
+<span class="fc" id="L64">        boolean isAdministrator = account.getRoles()</span>
+<span class="fc" id="L65">                .stream()</span>
+<span class="fc" id="L66">                .map(Role::getName)</span>
+<span class="fc" id="L67">                .anyMatch(&quot;ADMIN&quot;::equals);</span>
+
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (isAdministrator) {</span>
+<span class="fc" id="L70">            throw new InvalidUserAccountOperationException(</span>
+                    &quot;Administrator accounts cannot be enabled or disabled.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (account.isEnabled() == enabled) {</span>
+<span class="fc" id="L76">            return;</span>
+        }
+
+<span class="fc" id="L79">        account.setEnabled(enabled);</span>
+
+<span class="fc" id="L81">        appUserRepository.saveAndFlush(account);</span>
+<span class="fc" id="L82">    }</span>
+
+    private UserAccountSummary toSummary(AppUser user) {
+<span class="fc" id="L85">        List&lt;String&gt; roles = user.getRoles()</span>
+<span class="fc" id="L86">                .stream()</span>
+<span class="fc" id="L87">                .map(Role::getName)</span>
+<span class="fc" id="L88">                .sorted()</span>
+<span class="fc" id="L89">                .toList();</span>
+
+<span class="fc" id="L91">        return new UserAccountSummary(</span>
+<span class="fc" id="L92">                user.getId(),</span>
+<span class="fc" id="L93">                user.getEmail(),</span>
+<span class="fc" id="L94">                user.getFirstName(),</span>
+<span class="fc" id="L95">                user.getLastName(),</span>
+<span class="fc" id="L96">                user.isEnabled(),</span>
+                roles
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

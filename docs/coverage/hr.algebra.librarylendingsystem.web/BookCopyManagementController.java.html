@@ -1,0 +1,403 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookCopyManagementController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web</a> &gt; <span class="el_source">BookCopyManagementController.java</span></div><h1>BookCopyManagementController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web;
+
+import hr.algebra.librarylendingsystem.service.BookCopyService;
+import hr.algebra.librarylendingsystem.service.BookTitleService;
+import hr.algebra.librarylendingsystem.service.dto.BookCopyCommand;
+import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
+import hr.algebra.librarylendingsystem.service.dto.BookTitleDetails;
+import hr.algebra.librarylendingsystem.service.exception.BookCopyNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
+import hr.algebra.librarylendingsystem.web.form.BookCopyForm;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+@RequestMapping(&quot;/catalog/{bookTitleId}/copies&quot;)
+public class BookCopyManagementController {
+
+    private final BookCopyService bookCopyService;
+    private final BookTitleService bookTitleService;
+
+    public BookCopyManagementController(
+            BookCopyService bookCopyService,
+            BookTitleService bookTitleService
+<span class="fc" id="L35">    ) {</span>
+<span class="fc" id="L36">        this.bookCopyService = bookCopyService;</span>
+<span class="fc" id="L37">        this.bookTitleService = bookTitleService;</span>
+<span class="fc" id="L38">    }</span>
+
+    @GetMapping(&quot;/new&quot;)
+    public String showCreateForm(
+            @PathVariable Long bookTitleId,
+            Model model
+    ) {
+<span class="fc" id="L45">        BookTitleDetails book = findBookTitle(bookTitleId);</span>
+<span class="fc" id="L46">        ensureActive(book);</span>
+
+<span class="fc" id="L48">        model.addAttribute(&quot;copyForm&quot;, new BookCopyForm());</span>
+<span class="fc" id="L49">        model.addAttribute(&quot;book&quot;, book);</span>
+
+<span class="fc" id="L51">        return &quot;catalog/copies/create&quot;;</span>
+    }
+
+    @PostMapping(&quot;/new&quot;)
+    public String createCopy(
+            @PathVariable Long bookTitleId,
+            @Valid @ModelAttribute(&quot;copyForm&quot;) BookCopyForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L62">        BookTitleDetails book = findBookTitle(bookTitleId);</span>
+<span class="fc" id="L63">        ensureActive(book);</span>
+
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (bindingResult.hasErrors()) {</span>
+<span class="fc" id="L66">            model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L67">            return &quot;catalog/copies/create&quot;;</span>
+        }
+
+        try {
+<span class="fc" id="L71">            bookCopyService.create(bookTitleId, toCommand(form));</span>
+<span class="fc" id="L72">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L73">            bindingResult.reject(</span>
+                    &quot;invalid.bookCopy&quot;,
+<span class="fc" id="L75">                    exception.getMessage()</span>
+            );
+<span class="fc" id="L77">            model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L78">            return &quot;catalog/copies/create&quot;;</span>
+<span class="fc" id="L79">        }</span>
+
+<span class="fc" id="L81">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Physical copy added successfully.&quot;
+        );
+
+<span class="fc" id="L86">        return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+    }
+
+    @GetMapping(&quot;/{copyId}/edit&quot;)
+    public String showEditForm(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            Model model
+    ) {
+<span class="fc" id="L95">        BookTitleDetails book = findBookTitle(bookTitleId);</span>
+<span class="fc" id="L96">        BookCopyDetails copy = findEditableCopy(bookTitleId, copyId);</span>
+
+<span class="fc" id="L98">        BookCopyForm form = new BookCopyForm();</span>
+<span class="fc" id="L99">        form.setInventoryCode(copy.inventoryCode());</span>
+<span class="fc" id="L100">        form.setCopyCondition(copy.copyCondition());</span>
+<span class="fc" id="L101">        form.setAcquiredAt(copy.acquiredAt());</span>
+
+<span class="fc" id="L103">        model.addAttribute(&quot;copyForm&quot;, form);</span>
+<span class="fc" id="L104">        model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L105">        model.addAttribute(&quot;copyId&quot;, copy.id());</span>
+
+<span class="fc" id="L107">        return &quot;catalog/copies/edit&quot;;</span>
+    }
+
+    @PostMapping(&quot;/{copyId}/edit&quot;)
+    public String updateCopy(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            @Valid @ModelAttribute(&quot;copyForm&quot;) BookCopyForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L119">        BookTitleDetails book = findBookTitle(bookTitleId);</span>
+<span class="fc" id="L120">        findEditableCopy(bookTitleId, copyId);</span>
+
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (bindingResult.hasErrors()) {</span>
+<span class="fc" id="L123">            addEditContext(model, book, copyId);</span>
+<span class="fc" id="L124">            return &quot;catalog/copies/edit&quot;;</span>
+        }
+
+        try {
+<span class="fc" id="L128">            bookCopyService.update(</span>
+                    bookTitleId,
+                    copyId,
+<span class="fc" id="L131">                    toCommand(form)</span>
+            );
+<span class="nc" id="L133">        } catch (BookCopyNotFoundException exception) {</span>
+<span class="nc" id="L134">            throw copyNotFound(exception);</span>
+<span class="fc" id="L135">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L136">            bindingResult.reject(</span>
+                    &quot;invalid.bookCopy&quot;,
+<span class="fc" id="L138">                    exception.getMessage()</span>
+            );
+<span class="fc" id="L140">            addEditContext(model, book, copyId);</span>
+<span class="fc" id="L141">            return &quot;catalog/copies/edit&quot;;</span>
+<span class="fc" id="L142">        }</span>
+
+<span class="fc" id="L144">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Physical copy updated successfully.&quot;
+        );
+
+<span class="fc" id="L149">        return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+    }
+
+    @PostMapping(&quot;/{copyId}/release&quot;)
+    public String releaseCopyFromMaintenance(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L158">        findBookTitle(bookTitleId);</span>
+
+        try {
+<span class="fc" id="L161">            bookCopyService.releaseFromMaintenance(</span>
+                    bookTitleId,
+                    copyId
+            );
+<span class="fc" id="L165">        } catch (BookCopyNotFoundException exception) {</span>
+<span class="fc" id="L166">            throw copyNotFound(exception);</span>
+<span class="nc" id="L167">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="nc" id="L168">            throw titleNotFound(exception);</span>
+<span class="fc" id="L169">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L170">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L172">                    exception.getMessage()</span>
+            );
+<span class="fc" id="L174">            return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+<span class="fc" id="L175">        }</span>
+
+<span class="fc" id="L177">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Physical copy released from maintenance successfully.&quot;
+        );
+
+<span class="fc" id="L182">        return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+    }
+
+    @GetMapping(&quot;/{copyId}/withdraw&quot;)
+    public String showWithdrawConfirmation(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            Model model
+    ) {
+<span class="fc" id="L191">        BookTitleDetails book = findBookTitle(bookTitleId);</span>
+<span class="fc" id="L192">        BookCopyDetails copy = findWithdrawableCopy(</span>
+                bookTitleId,
+                copyId
+        );
+
+<span class="fc" id="L197">        model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L198">        model.addAttribute(&quot;copy&quot;, copy);</span>
+
+<span class="fc" id="L200">        return &quot;catalog/copies/withdraw&quot;;</span>
+    }
+
+    @PostMapping(&quot;/{copyId}/withdraw&quot;)
+    public String withdrawCopy(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L209">        findBookTitle(bookTitleId);</span>
+<span class="fc" id="L210">        findWithdrawableCopy(bookTitleId, copyId);</span>
+
+        try {
+<span class="fc" id="L213">            bookCopyService.withdraw(bookTitleId, copyId);</span>
+<span class="nc" id="L214">        } catch (BookCopyNotFoundException exception) {</span>
+<span class="nc" id="L215">            throw copyNotFound(exception);</span>
+<span class="nc" id="L216">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="nc" id="L217">            throw titleNotFound(exception);</span>
+<span class="fc" id="L218">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L219">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L221">                    exception.getMessage()</span>
+            );
+<span class="fc" id="L223">            return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+<span class="fc" id="L224">        }</span>
+
+<span class="fc" id="L226">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Physical copy withdrawn successfully.&quot;
+        );
+
+<span class="fc" id="L231">        return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+    }
+
+    @GetMapping(&quot;/{copyId}/delete&quot;)
+    public String showDeleteConfirmation(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            Model model
+    ) {
+<span class="fc" id="L240">        BookTitleDetails book = findBookTitle(bookTitleId);</span>
+<span class="fc" id="L241">        BookCopyDetails copy = findDeletableStatusCopy(</span>
+                bookTitleId,
+                copyId
+        );
+
+<span class="fc" id="L246">        model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L247">        model.addAttribute(&quot;copy&quot;, copy);</span>
+
+<span class="fc" id="L249">        return &quot;catalog/copies/delete&quot;;</span>
+    }
+
+    @PostMapping(&quot;/{copyId}/delete&quot;)
+    public String deleteCopy(
+            @PathVariable Long bookTitleId,
+            @PathVariable Long copyId,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L258">        findBookTitle(bookTitleId);</span>
+<span class="fc" id="L259">        findDeletableStatusCopy(bookTitleId, copyId);</span>
+
+        try {
+<span class="fc" id="L262">            bookCopyService.delete(bookTitleId, copyId);</span>
+<span class="fc" id="L263">        } catch (BookCopyNotFoundException exception) {</span>
+<span class="fc" id="L264">            throw copyNotFound(exception);</span>
+<span class="nc" id="L265">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="nc" id="L266">            throw titleNotFound(exception);</span>
+<span class="fc" id="L267">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L268">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L270">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L273">            return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+<span class="fc" id="L274">        }</span>
+
+<span class="fc" id="L276">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Physical copy deleted successfully.&quot;
+        );
+
+<span class="fc" id="L281">        return &quot;redirect:/catalog/&quot; + bookTitleId;</span>
+    }
+
+    private BookTitleDetails findBookTitle(Long id) {
+        try {
+<span class="fc" id="L286">            return bookTitleService.findById(id);</span>
+<span class="fc" id="L287">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="fc" id="L288">            throw titleNotFound(exception);</span>
+        }
+    }
+
+    private BookCopyDetails findCopy(
+            Long bookTitleId,
+            Long copyId
+    ) {
+        try {
+<span class="fc" id="L297">            return bookCopyService.findById(bookTitleId, copyId);</span>
+<span class="fc" id="L298">        } catch (BookCopyNotFoundException exception) {</span>
+<span class="fc" id="L299">            throw copyNotFound(exception);</span>
+<span class="nc" id="L300">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="nc" id="L301">            throw titleNotFound(exception);</span>
+        }
+    }
+
+    private BookCopyDetails findEditableCopy(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L309">        BookCopyDetails copy = findCopy(bookTitleId, copyId);</span>
+
+<span class="fc bfc" id="L311" title="All 2 branches covered.">        if (!&quot;AVAILABLE&quot;.equals(copy.status())</span>
+<span class="pc bpc" id="L312" title="1 of 2 branches missed.">                &amp;&amp; !&quot;MAINTENANCE&quot;.equals(copy.status())) {</span>
+<span class="fc" id="L313">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;This physical copy cannot be edited in its current status.&quot;
+            );
+        }
+
+<span class="fc" id="L319">        return copy;</span>
+    }
+
+    private BookCopyDetails findWithdrawableCopy(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L326">        BookCopyDetails copy = findCopy(bookTitleId, copyId);</span>
+
+<span class="fc bfc" id="L328" title="All 2 branches covered.">        if (!&quot;AVAILABLE&quot;.equals(copy.status())</span>
+<span class="fc bfc" id="L329" title="All 2 branches covered.">                &amp;&amp; !&quot;MAINTENANCE&quot;.equals(copy.status())) {</span>
+<span class="fc" id="L330">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;This physical copy cannot be withdrawn in its current status.&quot;
+            );
+        }
+
+<span class="fc" id="L336">        return copy;</span>
+    }
+
+    private BookCopyDetails findDeletableStatusCopy(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L343">        BookCopyDetails copy = findCopy(bookTitleId, copyId);</span>
+
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        if (!&quot;AVAILABLE&quot;.equals(copy.status())</span>
+<span class="fc bfc" id="L346" title="All 2 branches covered.">                &amp;&amp; !&quot;MAINTENANCE&quot;.equals(copy.status())</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">                &amp;&amp; !&quot;WITHDRAWN&quot;.equals(copy.status())) {</span>
+<span class="fc" id="L348">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;This physical copy cannot be deleted in its current status.&quot;
+            );
+        }
+
+<span class="fc" id="L354">        return copy;</span>
+    }
+
+    private ResponseStatusException copyNotFound(
+            BookCopyNotFoundException exception
+    ) {
+<span class="fc" id="L360">        return new ResponseStatusException(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;Physical copy not found&quot;,
+                exception
+        );
+    }
+
+    private ResponseStatusException titleNotFound(
+            BookTitleNotFoundException exception
+    ) {
+<span class="fc" id="L370">        return new ResponseStatusException(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;Book title not found&quot;,
+                exception
+        );
+    }
+
+    private void ensureActive(BookTitleDetails book) {
+<span class="fc bfc" id="L378" title="All 2 branches covered.">        if (!book.active()) {</span>
+<span class="fc" id="L379">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Cannot add physical copies to an inactive book title.&quot;
+            );
+        }
+<span class="fc" id="L384">    }</span>
+
+    private BookCopyCommand toCommand(BookCopyForm form) {
+<span class="fc" id="L387">        return new BookCopyCommand(</span>
+<span class="fc" id="L388">                form.getInventoryCode(),</span>
+<span class="fc" id="L389">                form.getCopyCondition(),</span>
+<span class="fc" id="L390">                form.getAcquiredAt()</span>
+        );
+    }
+
+    private void addEditContext(
+            Model model,
+            BookTitleDetails book,
+            Long copyId
+    ) {
+<span class="fc" id="L399">        model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L400">        model.addAttribute(&quot;copyId&quot;, copyId);</span>
+<span class="fc" id="L401">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

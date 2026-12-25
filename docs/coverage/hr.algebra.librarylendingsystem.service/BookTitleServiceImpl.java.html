@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookTitleServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">BookTitleServiceImpl.java</span></div><h1>BookTitleServiceImpl.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.BookCategory;
+import hr.algebra.librarylendingsystem.domain.BookTitle;
+import hr.algebra.librarylendingsystem.domain.Category;
+import hr.algebra.librarylendingsystem.repository.BookCategoryRepository;
+import hr.algebra.librarylendingsystem.repository.BookTitleRepository;
+import hr.algebra.librarylendingsystem.repository.CategoryRepository;
+import hr.algebra.librarylendingsystem.service.dto.BookCatalogItem;
+import hr.algebra.librarylendingsystem.service.dto.BookCatalogSearchCriteria;
+import hr.algebra.librarylendingsystem.service.dto.BookTitleCommand;
+import hr.algebra.librarylendingsystem.service.dto.BookTitleDetails;
+import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
+import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@Service
+public class BookTitleServiceImpl implements BookTitleService {
+
+    private final BookTitleRepository bookTitleRepository;
+    private final CategoryRepository categoryRepository;
+    private final BookCategoryRepository bookCategoryRepository;
+    private final BookCatalogQueryService catalogQueryService;
+
+    public BookTitleServiceImpl(
+            BookTitleRepository bookTitleRepository,
+            CategoryRepository categoryRepository,
+            BookCategoryRepository bookCategoryRepository,
+            BookCatalogQueryService catalogQueryService
+<span class="fc" id="L41">    ) {</span>
+<span class="fc" id="L42">        this.bookTitleRepository = bookTitleRepository;</span>
+<span class="fc" id="L43">        this.categoryRepository = categoryRepository;</span>
+<span class="fc" id="L44">        this.bookCategoryRepository = bookCategoryRepository;</span>
+<span class="fc" id="L45">        this.catalogQueryService = catalogQueryService;</span>
+<span class="fc" id="L46">    }</span>
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public BookTitleDetails create(BookTitleCommand command) {
+<span class="fc" id="L52">        validateCommand(command);</span>
+
+<span class="fc" id="L54">        Map&lt;Long, Category&gt; categories = resolveCategories(command);</span>
+
+<span class="fc" id="L56">        BookTitle title = new BookTitle(</span>
+<span class="fc" id="L57">                command.title().trim(),</span>
+<span class="fc" id="L58">                command.authors().trim()</span>
+        );
+
+<span class="fc" id="L61">        applyMetadata(title, command);</span>
+
+<span class="fc" id="L63">        title = bookTitleRepository.saveAndFlush(title);</span>
+
+<span class="fc" id="L65">        synchronizeCategories(</span>
+                title,
+                categories,
+<span class="fc" id="L68">                command.primaryCategoryId()</span>
+        );
+
+<span class="fc" id="L71">        return toDetails(title);</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookTitleDetails findById(Long id) {
+<span class="fc" id="L77">        BookTitle title = findTitle(id);</span>
+<span class="fc" id="L78">        return toDetails(title);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public BookTitleDetails update(
+            Long id,
+            BookTitleCommand command
+    ) {
+<span class="fc" id="L88">        BookTitle title = findTitle(id);</span>
+
+<span class="fc" id="L90">        validateCommand(command);</span>
+
+<span class="fc" id="L92">        Map&lt;Long, Category&gt; categories = resolveCategories(command);</span>
+
+<span class="fc" id="L94">        applyMetadata(title, command);</span>
+
+<span class="fc" id="L96">        synchronizeCategories(</span>
+                title,
+                categories,
+<span class="fc" id="L99">                command.primaryCategoryId()</span>
+        );
+
+<span class="fc" id="L102">        return toDetails(title);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public void deactivate(Long id) {
+<span class="fc" id="L109">        BookTitle title = findTitleForUpdate(id);</span>
+
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        if (!title.isActive()) {</span>
+<span class="fc" id="L112">            throw new InvalidBookTitleException(</span>
+                    &quot;Book title is already inactive.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (bookTitleRepository.existsActiveLoans(id)</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                || bookTitleRepository.existsActiveReservations(id)</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">                || bookTitleRepository.existsCopiesInCirculation(id)) {</span>
+<span class="fc" id="L120">            throw new InvalidBookTitleException(</span>
+                    &quot;Cannot deactivate a book title with active loans &quot; +
+                            &quot;or reservations.&quot;
+            );
+        }
+
+<span class="fc" id="L126">        title.setActive(false);</span>
+<span class="fc" id="L127">        bookTitleRepository.saveAndFlush(title);</span>
+<span class="fc" id="L128">    }</span>
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public void delete(Long id) {
+<span class="fc" id="L134">        BookTitle title = findTitleForUpdate(id);</span>
+
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (bookTitleRepository.existsPhysicalCopies(id)) {</span>
+<span class="fc" id="L137">            throw new InvalidBookTitleException(</span>
+                    &quot;Cannot delete a book title with physical copies. &quot; +
+                            &quot;Deactivate the title instead.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (bookTitleRepository.existsReservationHistory(id)) {</span>
+<span class="fc" id="L144">            throw new InvalidBookTitleException(</span>
+                    &quot;Cannot delete a book title with reservation history. &quot; +
+                            &quot;Deactivate the title instead.&quot;
+            );
+        }
+
+<span class="fc" id="L150">        bookTitleRepository.delete(title);</span>
+<span class="fc" id="L151">        bookTitleRepository.flush();</span>
+<span class="fc" id="L152">    }</span>
+
+    @Override
+    public Page&lt;BookCatalogItem&gt; search(
+            BookCatalogSearchCriteria criteria
+    ) {
+<span class="fc" id="L158">        return catalogQueryService.search(criteria);</span>
+    }
+
+    private BookTitle findTitle(Long id) {
+<span class="pc bpc" id="L162" title="2 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="nc" id="L163">            throw new BookTitleNotFoundException(id);</span>
+        }
+
+<span class="fc" id="L166">        return bookTitleRepository.findById(id)</span>
+<span class="fc" id="L167">                .orElseThrow(</span>
+<span class="fc" id="L168">                        () -&gt; new BookTitleNotFoundException(id)</span>
+                );
+    }
+
+    private BookTitle findTitleForUpdate(Long id) {
+<span class="pc bpc" id="L173" title="1 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="fc" id="L174">            throw new BookTitleNotFoundException(id);</span>
+        }
+
+<span class="fc" id="L177">        return bookTitleRepository.findByIdForUpdate(id)</span>
+<span class="fc" id="L178">                .orElseThrow(</span>
+<span class="fc" id="L179">                        () -&gt; new BookTitleNotFoundException(id)</span>
+                );
+    }
+
+    private void validateCommand(BookTitleCommand command) {
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        if (command == null) {</span>
+<span class="nc" id="L185">            throw new InvalidBookTitleException(</span>
+                    &quot;Book title data is required.&quot;
+            );
+        }
+
+<span class="fc" id="L190">        validateRequiredText(command.title(), 255, &quot;Title&quot;);</span>
+<span class="fc" id="L191">        validateRequiredText(command.authors(), 500, &quot;Authors&quot;);</span>
+
+<span class="fc" id="L193">        validateOptionalText(command.isbn(), 20, &quot;ISBN&quot;);</span>
+<span class="fc" id="L194">        validateOptionalText(command.publisher(), 255, &quot;Publisher&quot;);</span>
+
+<span class="fc" id="L196">        Integer year = command.publicationYear();</span>
+
+<span class="pc bpc" id="L198" title="3 of 6 branches missed.">        if (year != null &amp;&amp; (year &lt; 1450 || year &gt; 2200)) {</span>
+<span class="nc" id="L199">            throw new InvalidBookTitleException(</span>
+                    &quot;Publication year must be between 1450 and 2200.&quot;
+            );
+        }
+
+<span class="fc" id="L204">        List&lt;Long&gt; categoryIds = command.categoryIds();</span>
+
+<span class="pc bpc" id="L206" title="2 of 4 branches missed.">        if (categoryIds == null || categoryIds.isEmpty()) {</span>
+<span class="nc" id="L207">            throw new InvalidBookTitleException(</span>
+                    &quot;Select at least one category.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        for (Long categoryId : categoryIds) {</span>
+<span class="pc bpc" id="L213" title="2 of 4 branches missed.">            if (categoryId == null || categoryId &lt;= 0) {</span>
+<span class="nc" id="L214">                throw new InvalidBookTitleException(</span>
+                        &quot;Category identifiers must be valid.&quot;
+                );
+            }
+<span class="fc" id="L218">        }</span>
+
+<span class="fc" id="L220">        Long primaryCategoryId = command.primaryCategoryId();</span>
+
+<span class="pc bpc" id="L222" title="1 of 2 branches missed.">        if (primaryCategoryId == null</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">                || !categoryIds.contains(primaryCategoryId)) {</span>
+<span class="fc" id="L224">            throw new InvalidBookTitleException(</span>
+                    &quot;The primary category must be one of the selected categories.&quot;
+            );
+        }
+<span class="fc" id="L228">    }</span>
+
+    private void validateRequiredText(
+            String value,
+            int maximumLength,
+            String fieldName
+    ) {
+<span class="pc bpc" id="L235" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L236">            throw new InvalidBookTitleException(</span>
+                    fieldName + &quot; is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L241" title="1 of 2 branches missed.">        if (value.trim().length() &gt; maximumLength) {</span>
+<span class="nc" id="L242">            throw new InvalidBookTitleException(</span>
+                    fieldName + &quot; exceeds &quot; + maximumLength + &quot; characters.&quot;
+            );
+        }
+<span class="fc" id="L246">    }</span>
+
+    private void validateOptionalText(
+            String value,
+            int maximumLength,
+            String fieldName
+    ) {
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        if (value != null</span>
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">                &amp;&amp; value.trim().length() &gt; maximumLength) {</span>
+<span class="nc" id="L255">            throw new InvalidBookTitleException(</span>
+                    fieldName + &quot; exceeds &quot; + maximumLength + &quot; characters.&quot;
+            );
+        }
+<span class="fc" id="L259">    }</span>
+
+    private Map&lt;Long, Category&gt; resolveCategories(
+            BookTitleCommand command
+    ) {
+<span class="fc" id="L264">        Set&lt;Long&gt; selectedIds =</span>
+<span class="fc" id="L265">                new LinkedHashSet&lt;&gt;(command.categoryIds());</span>
+
+<span class="fc" id="L267">        List&lt;Category&gt; foundCategories =</span>
+<span class="fc" id="L268">                categoryRepository.findAllById(selectedIds);</span>
+
+<span class="fc" id="L270">        Map&lt;Long, Category&gt; categories = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L272" title="All 2 branches covered.">        for (Category category : foundCategories) {</span>
+<span class="fc" id="L273">            categories.put(category.getId(), category);</span>
+<span class="fc" id="L274">        }</span>
+
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        if (categories.size() != selectedIds.size()) {</span>
+<span class="fc" id="L277">            throw new InvalidBookTitleException(</span>
+                    &quot;One or more selected categories do not exist.&quot;
+            );
+        }
+
+<span class="fc" id="L282">        return categories;</span>
+    }
+
+    private void applyMetadata(
+            BookTitle title,
+            BookTitleCommand command
+    ) {
+<span class="fc" id="L289">        title.setTitle(command.title().trim());</span>
+<span class="fc" id="L290">        title.setAuthors(command.authors().trim());</span>
+
+<span class="fc" id="L292">        title.setIsbn(trimToNull(command.isbn()));</span>
+<span class="fc" id="L293">        title.setPublisher(trimToNull(command.publisher()));</span>
+<span class="fc" id="L294">        title.setPublicationYear(command.publicationYear());</span>
+<span class="fc" id="L295">        title.setDescription(trimToNull(command.description()));</span>
+<span class="fc" id="L296">    }</span>
+
+    private String trimToNull(String value) {
+<span class="pc bpc" id="L299" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L300">            return null;</span>
+        }
+
+<span class="fc" id="L303">        return value.trim();</span>
+    }
+
+    private void synchronizeCategories(
+            BookTitle title,
+            Map&lt;Long, Category&gt; selectedCategories,
+            Long primaryCategoryId
+    ) {
+<span class="fc" id="L311">        List&lt;BookCategory&gt; existingAssociations =</span>
+<span class="fc" id="L312">                bookCategoryRepository.findByBookTitle_Id(title.getId());</span>
+
+<span class="fc" id="L314">        Map&lt;Long, BookCategory&gt; existingByCategoryId =</span>
+                new HashMap&lt;&gt;();
+
+<span class="fc bfc" id="L317" title="All 2 branches covered.">        for (BookCategory association : existingAssociations) {</span>
+<span class="fc" id="L318">            existingByCategoryId.put(</span>
+<span class="fc" id="L319">                    association.getCategory().getId(),</span>
+                    association
+            );
+<span class="fc" id="L322">        }</span>
+
+<span class="fc" id="L324">        boolean primaryChanged = false;</span>
+
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        for (BookCategory association : existingAssociations) {</span>
+<span class="fc" id="L327">            Long categoryId = association.getCategory().getId();</span>
+
+<span class="fc bfc" id="L329" title="All 2 branches covered.">            if (association.isPrimary()</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">                    &amp;&amp; !categoryId.equals(primaryCategoryId)) {</span>
+<span class="fc" id="L331">                association.setPrimary(false);</span>
+<span class="fc" id="L332">                primaryChanged = true;</span>
+            }
+<span class="fc" id="L334">        }</span>
+
+<span class="fc bfc" id="L336" title="All 2 branches covered.">        if (primaryChanged) {</span>
+<span class="fc" id="L337">            bookCategoryRepository.flush();</span>
+        }
+
+<span class="fc" id="L340">        List&lt;BookCategory&gt; associationsToRemove = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        for (BookCategory association : existingAssociations) {</span>
+<span class="fc" id="L343">            Long categoryId = association.getCategory().getId();</span>
+
+<span class="fc bfc" id="L345" title="All 2 branches covered.">            if (!selectedCategories.containsKey(categoryId)) {</span>
+<span class="fc" id="L346">                associationsToRemove.add(association);</span>
+<span class="fc" id="L347">                existingByCategoryId.remove(categoryId);</span>
+            }
+<span class="fc" id="L349">        }</span>
+
+<span class="fc bfc" id="L351" title="All 2 branches covered.">        if (!associationsToRemove.isEmpty()) {</span>
+<span class="fc" id="L352">            bookCategoryRepository.deleteAll(associationsToRemove);</span>
+<span class="fc" id="L353">            bookCategoryRepository.flush();</span>
+        }
+
+        for (Map.Entry&lt;Long, Category&gt; entry
+<span class="fc bfc" id="L357" title="All 2 branches covered.">                : selectedCategories.entrySet()) {</span>
+
+<span class="fc" id="L359">            Long categoryId = entry.getKey();</span>
+<span class="fc" id="L360">            BookCategory association =</span>
+<span class="fc" id="L361">                    existingByCategoryId.get(categoryId);</span>
+
+<span class="fc" id="L363">            boolean shouldBePrimary =</span>
+<span class="fc" id="L364">                    categoryId.equals(primaryCategoryId);</span>
+
+<span class="fc bfc" id="L366" title="All 2 branches covered.">            if (association == null) {</span>
+<span class="fc" id="L367">                BookCategory newAssociation = new BookCategory(</span>
+                        title,
+<span class="fc" id="L369">                        entry.getValue(),</span>
+                        shouldBePrimary
+                );
+
+<span class="fc" id="L373">                bookCategoryRepository.save(newAssociation);</span>
+<span class="fc" id="L374">            } else {</span>
+<span class="fc" id="L375">                association.setPrimary(shouldBePrimary);</span>
+            }
+<span class="fc" id="L377">        }</span>
+
+<span class="fc" id="L379">        bookCategoryRepository.flush();</span>
+<span class="fc" id="L380">    }</span>
+
+    private BookTitleDetails toDetails(BookTitle title) {
+<span class="fc" id="L383">        List&lt;BookCategory&gt; associations =</span>
+<span class="fc" id="L384">                bookCategoryRepository.findByBookTitle_Id(title.getId());</span>
+
+<span class="fc" id="L386">        List&lt;Long&gt; categoryIds = associations.stream()</span>
+<span class="fc" id="L387">                .map(association -&gt; association.getCategory().getId())</span>
+<span class="fc" id="L388">                .sorted()</span>
+<span class="fc" id="L389">                .toList();</span>
+
+<span class="fc" id="L391">        Long primaryCategoryId = associations.stream()</span>
+<span class="fc" id="L392">                .filter(BookCategory::isPrimary)</span>
+<span class="fc" id="L393">                .map(association -&gt; association.getCategory().getId())</span>
+<span class="fc" id="L394">                .findFirst()</span>
+<span class="fc" id="L395">                .orElse(null);</span>
+
+<span class="fc" id="L397">        return new BookTitleDetails(</span>
+<span class="fc" id="L398">                title.getId(),</span>
+<span class="fc" id="L399">                title.getTitle(),</span>
+<span class="fc" id="L400">                title.getAuthors(),</span>
+<span class="fc" id="L401">                title.getIsbn(),</span>
+<span class="fc" id="L402">                title.getPublisher(),</span>
+<span class="fc" id="L403">                title.getPublicationYear(),</span>
+<span class="fc" id="L404">                title.getDescription(),</span>
+<span class="fc" id="L405">                title.isActive(),</span>
+                categoryIds,
+                primaryCategoryId
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

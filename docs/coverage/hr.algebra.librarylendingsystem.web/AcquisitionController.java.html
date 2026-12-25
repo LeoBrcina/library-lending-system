@@ -1,0 +1,511 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AcquisitionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web</a> &gt; <span class="el_source">AcquisitionController.java</span></div><h1>AcquisitionController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web;
+
+import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.service.AcquisitionCategoryQueryService;
+import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisHistoryService;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisService;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisResult;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisConflictException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionReviewConflictException;
+import hr.algebra.librarylendingsystem.web.form.PurchaseSuggestionReviewForm;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+import java.util.Objects;
+
+@Controller
+@RequestMapping(&quot;/staff/acquisitions&quot;)
+public class AcquisitionController {
+
+<span class="fc" id="L42">    private static final Logger LOGGER =</span>
+<span class="fc" id="L43">            LoggerFactory.getLogger(AcquisitionController.class);</span>
+
+    private static final String DETAILS_VIEW =
+            &quot;staff/acquisitions/details&quot;;
+
+    private final PurchaseSuggestionService purchaseSuggestionService;
+    private final PurchaseSuggestionAnalysisService analysisService;
+    private final PurchaseSuggestionAnalysisHistoryService historyService;
+    private final AcquisitionCategoryQueryService categoryQueryService;
+
+    public AcquisitionController(
+            PurchaseSuggestionService purchaseSuggestionService,
+            PurchaseSuggestionAnalysisService analysisService,
+            PurchaseSuggestionAnalysisHistoryService historyService,
+            AcquisitionCategoryQueryService categoryQueryService
+<span class="fc" id="L58">    ) {</span>
+<span class="fc" id="L59">        this.purchaseSuggestionService =</span>
+                purchaseSuggestionService;
+
+<span class="fc" id="L62">        this.analysisService =</span>
+                analysisService;
+
+<span class="fc" id="L65">        this.historyService =</span>
+                historyService;
+
+<span class="fc" id="L68">        this.categoryQueryService =</span>
+                categoryQueryService;
+<span class="fc" id="L70">    }</span>
+
+    @InitBinder(&quot;reviewForm&quot;)
+    public void configureReviewBinding(WebDataBinder binder) {
+<span class="fc" id="L74">        binder.setAllowedFields(</span>
+                &quot;decision&quot;,
+                &quot;reviewNotes&quot;,
+                &quot;reviewedAiResultId&quot;,
+                &quot;confirmedCategoryCodes&quot;,
+                &quot;confirmedDuplicateTitleIds&quot;
+        );
+<span class="fc" id="L81">    }</span>
+
+    @GetMapping
+    public String showQueue(Model model) {
+<span class="fc" id="L85">        model.addAttribute(</span>
+                &quot;suggestions&quot;,
+<span class="fc" id="L87">                purchaseSuggestionService.findPendingForReview()</span>
+        );
+
+<span class="fc" id="L90">        model.addAttribute(</span>
+                &quot;activeNavigation&quot;,
+                &quot;staff-acquisitions&quot;
+        );
+
+<span class="fc" id="L95">        return &quot;staff/acquisitions/list&quot;;</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public String showDetails(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long analysisId,
+            Model model
+    ) {
+<span class="fc" id="L104">        PurchaseSuggestionReviewDetails suggestion =</span>
+<span class="fc" id="L105">                findSuggestion(id);</span>
+
+<span class="fc" id="L107">        List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; history =</span>
+<span class="fc" id="L108">                prepareDetailsModel(suggestion, model);</span>
+
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (suggestion.status()</span>
+                == PurchaseSuggestionStatus.PENDING) {
+
+<span class="fc" id="L113">            List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; completed =</span>
+<span class="fc" id="L114">                    completedAnalyses(history);</span>
+
+<span class="fc" id="L116">            PurchaseSuggestionReviewForm form =</span>
+                    new PurchaseSuggestionReviewForm();
+
+<span class="fc" id="L119">            PurchaseSuggestionAnalysisHistoryItem selected =</span>
+<span class="fc" id="L120">                    selectAnalysis(</span>
+                            analysisId,
+                            completed
+                    );
+
+<span class="fc bfc" id="L125" title="All 2 branches covered.">            if (selected != null) {</span>
+<span class="fc" id="L126">                form.setReviewedAiResultId(selected.id());</span>
+            }
+
+<span class="fc" id="L129">            model.addAttribute(&quot;reviewForm&quot;, form);</span>
+<span class="fc" id="L130">            model.addAttribute(&quot;reviewBasisSelectionRequired&quot;, false);</span>
+
+<span class="fc" id="L132">            prepareReviewModel(</span>
+                    completed,
+                    selected,
+                    model
+            );
+        }
+
+<span class="fc" id="L139">        return DETAILS_VIEW;</span>
+    }
+
+    @PostMapping(&quot;/{id}/review&quot;)
+    public String reviewSuggestion(
+            @PathVariable Long id,
+            @Valid @ModelAttribute(&quot;reviewForm&quot;)
+            PurchaseSuggestionReviewForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="pc bpc" id="L151" title="1 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="fc" id="L152">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Purchase suggestion ID must be positive.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (form.getDecision()</span>
+                == PurchaseSuggestionStatus.PENDING) {
+
+<span class="fc" id="L161">            bindingResult.rejectValue(</span>
+                    &quot;decision&quot;,
+                    &quot;purchaseSuggestion.review.decision.invalid&quot;,
+                    &quot;Select APPROVED or REJECTED.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (bindingResult.hasErrors()) {</span>
+<span class="fc" id="L169">            return renderReviewErrors(id, form, bindingResult, model);</span>
+        }
+
+        try {
+<span class="fc" id="L173">            purchaseSuggestionService.review(</span>
+                    id,
+<span class="fc" id="L175">                    form.toCommand()</span>
+            );
+
+<span class="fc" id="L178">        } catch (InvalidPurchaseSuggestionException exception) {</span>
+
+<span class="fc" id="L180">            bindingResult.reject(</span>
+                    &quot;purchaseSuggestion.review.invalid&quot;,
+<span class="fc" id="L182">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L185">            return renderReviewErrors(id, form, bindingResult, model);</span>
+
+<span class="fc" id="L187">        } catch (PurchaseSuggestionReviewConflictException exception) {</span>
+
+<span class="fc" id="L189">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L191">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L194">            return &quot;redirect:/staff/acquisitions/&quot; + id;</span>
+
+<span class="fc" id="L196">        } catch (PurchaseSuggestionNotFoundException exception) {</span>
+
+<span class="fc" id="L198">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Purchase suggestion not found.&quot;,
+                    exception
+            );
+<span class="fc" id="L203">        }</span>
+
+<span class="fc" id="L205">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Purchase suggestion reviewed successfully.&quot;
+        );
+
+<span class="fc" id="L210">        return &quot;redirect:/staff/acquisitions/&quot; + id;</span>
+    }
+
+    @PostMapping(&quot;/{id}/analyze&quot;)
+    public String analyzeSuggestion(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+<span class="fc" id="L219">            PurchaseSuggestionAnalysisResult result =</span>
+<span class="fc" id="L220">                    analysisService.analyze(id);</span>
+
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (result.processingStatus()</span>
+                    == AiProcessingStatus.COMPLETED) {
+
+<span class="fc" id="L225">                redirectAttributes.addFlashAttribute(</span>
+                        &quot;successMessage&quot;,
+                        &quot;AI analysis completed successfully.&quot;
+                );
+
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            } else if (result.processingStatus()</span>
+                    == AiProcessingStatus.FAILED) {
+
+<span class="fc" id="L233">                redirectAttributes.addFlashAttribute(</span>
+                        &quot;errorMessage&quot;,
+                        &quot;AI analysis failed. You may retry or continue with a manual review.&quot;
+                );
+
+            } else {
+<span class="fc" id="L239">                redirectAttributes.addFlashAttribute(</span>
+                        &quot;infoMessage&quot;,
+                        &quot;AI analysis is still being processed.&quot;
+                );
+            }
+
+<span class="fc" id="L245">        } catch (PurchaseSuggestionAnalysisConflictException exception) {</span>
+
+<span class="fc" id="L247">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L249">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L252">        } catch (PurchaseSuggestionNotFoundException exception) {</span>
+
+<span class="fc" id="L254">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Purchase suggestion not found.&quot;,
+                    exception
+            );
+
+<span class="fc" id="L260">        } catch (InvalidPurchaseSuggestionException exception) {</span>
+
+<span class="fc" id="L262">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+<span class="fc" id="L264">                    exception.getMessage(),</span>
+                    exception
+            );
+<span class="fc" id="L267">        }</span>
+
+<span class="fc" id="L269">        return &quot;redirect:/staff/acquisitions/&quot; + id;</span>
+    }
+
+    private String renderReviewErrors(
+            Long id,
+            PurchaseSuggestionReviewForm form,
+            BindingResult bindingResult,
+            Model model
+    ) {
+<span class="fc" id="L278">        PurchaseSuggestionReviewDetails suggestion =</span>
+<span class="fc" id="L279">                findSuggestion(id);</span>
+
+<span class="fc" id="L281">        List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; history =</span>
+<span class="fc" id="L282">                prepareDetailsModel(suggestion, model);</span>
+
+<span class="pc bpc" id="L284" title="1 of 2 branches missed.">        if (suggestion.status()</span>
+                != PurchaseSuggestionStatus.PENDING) {
+
+<span class="nc" id="L287">            model.addAttribute(</span>
+                    &quot;errorMessage&quot;,
+                    &quot;This suggestion has already been reviewed.&quot;
+            );
+
+<span class="nc" id="L292">            return DETAILS_VIEW;</span>
+        }
+
+<span class="fc" id="L295">        List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; completed =</span>
+<span class="fc" id="L296">                completedAnalyses(history);</span>
+
+<span class="fc" id="L298">        PurchaseSuggestionAnalysisHistoryItem selected =</span>
+<span class="fc" id="L299">                completed.stream()</span>
+<span class="fc" id="L300">                        .filter(attempt -&gt;</span>
+<span class="fc" id="L301">                                Objects.equals(</span>
+<span class="fc" id="L302">                                        attempt.id(),</span>
+<span class="fc" id="L303">                                        form.getReviewedAiResultId()</span>
+                                )
+                        )
+<span class="fc" id="L306">                        .findFirst()</span>
+<span class="fc" id="L307">                        .orElse(null);</span>
+
+<span class="fc" id="L309">        boolean reviewBasisSelectionRequired =</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                bindingResult.hasFieldErrors(&quot;reviewedAiResultId&quot;)</span>
+<span class="fc bfc" id="L311" title="All 4 branches covered.">                        || (form.getReviewedAiResultId() != null</span>
+                        &amp;&amp; selected == null);
+
+<span class="fc" id="L314">        model.addAttribute(</span>
+                &quot;reviewBasisSelectionRequired&quot;,
+<span class="fc" id="L316">                reviewBasisSelectionRequired</span>
+        );
+
+<span class="fc" id="L319">        prepareReviewModel(</span>
+                completed,
+<span class="fc bfc" id="L321" title="All 2 branches covered.">                reviewBasisSelectionRequired ? null : selected,</span>
+                model
+        );
+
+<span class="fc" id="L325">        return DETAILS_VIEW;</span>
+    }
+
+    private PurchaseSuggestionReviewDetails findSuggestion(
+            Long id
+    ) {
+        try {
+<span class="fc" id="L332">            return purchaseSuggestionService</span>
+<span class="fc" id="L333">                    .findReviewDetails(id);</span>
+
+<span class="fc" id="L335">        } catch (PurchaseSuggestionNotFoundException exception) {</span>
+
+<span class="fc" id="L337">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Purchase suggestion not found.&quot;,
+                    exception
+            );
+
+<span class="fc" id="L343">        } catch (InvalidPurchaseSuggestionException exception) {</span>
+
+<span class="fc" id="L345">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+<span class="fc" id="L347">                    exception.getMessage(),</span>
+                    exception
+            );
+        }
+    }
+
+    private List&lt;PurchaseSuggestionAnalysisHistoryItem&gt;
+    prepareDetailsModel(
+            PurchaseSuggestionReviewDetails suggestion,
+            Model model
+    ) {
+<span class="fc" id="L358">        model.addAttribute(</span>
+                &quot;suggestion&quot;,
+                suggestion
+        );
+
+<span class="fc" id="L363">        model.addAttribute(</span>
+                &quot;activeNavigation&quot;,
+                &quot;staff-acquisitions&quot;
+        );
+
+        try {
+<span class="fc" id="L369">            return loadAnalysisHistory(</span>
+<span class="fc" id="L370">                    suggestion.id(),</span>
+                    model
+            );
+
+<span class="nc" id="L374">        } catch (PurchaseSuggestionNotFoundException exception) {</span>
+
+<span class="nc" id="L376">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Purchase suggestion not found.&quot;,
+                    exception
+            );
+
+<span class="nc" id="L382">        } catch (InvalidPurchaseSuggestionException exception) {</span>
+
+<span class="nc" id="L384">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+<span class="nc" id="L386">                    exception.getMessage(),</span>
+                    exception
+            );
+        }
+    }
+
+    private void prepareReviewModel(
+            List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; completed,
+            PurchaseSuggestionAnalysisHistoryItem selected,
+            Model model
+    ) {
+<span class="fc" id="L397">        model.addAttribute(</span>
+                &quot;completedAnalyses&quot;,
+                completed
+        );
+
+<span class="fc" id="L402">        model.addAttribute(</span>
+                &quot;selectedReviewAnalysis&quot;,
+                selected
+        );
+
+<span class="fc" id="L407">        model.addAttribute(</span>
+                &quot;reviewCategoryOptions&quot;,
+<span class="fc" id="L409">                categoryQueryService.findAll()</span>
+        );
+
+<span class="fc" id="L412">        model.addAttribute(</span>
+                &quot;recommendedCategoryCodes&quot;,
+<span class="fc bfc" id="L414" title="All 2 branches covered.">                selected == null</span>
+<span class="fc" id="L415">                        ? List.of()</span>
+<span class="fc" id="L416">                        : selected.suggestedCategories()</span>
+<span class="fc" id="L417">                        .stream()</span>
+<span class="fc" id="L418">                        .map(</span>
+                                PurchaseSuggestionAnalysisHistoryItem
+                                        .CategoryRecommendation::code
+                        )
+<span class="fc" id="L422">                        .toList()</span>
+        );
+<span class="fc" id="L424">    }</span>
+
+    private List&lt;PurchaseSuggestionAnalysisHistoryItem&gt;
+    completedAnalyses(
+            List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; history
+    ) {
+<span class="fc" id="L430">        return history.stream()</span>
+<span class="fc" id="L431">                .filter(attempt -&gt;</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">                        attempt.processingStatus()</span>
+                                == AiProcessingStatus.COMPLETED
+                )
+<span class="fc" id="L435">                .toList();</span>
+    }
+
+    private PurchaseSuggestionAnalysisHistoryItem selectAnalysis(
+            Long analysisId,
+            List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; completed
+    ) {
+<span class="fc bfc" id="L442" title="All 2 branches covered.">        if (analysisId == null) {</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">            return completed.isEmpty()</span>
+<span class="fc" id="L444">                    ? null</span>
+<span class="fc" id="L445">                    : completed.getFirst();</span>
+        }
+
+<span class="fc bfc" id="L448" title="All 2 branches covered.">        if (analysisId == 0L) {</span>
+<span class="fc" id="L449">            return null;</span>
+        }
+
+<span class="fc" id="L452">        return completed.stream()</span>
+<span class="fc" id="L453">                .filter(attempt -&gt;</span>
+<span class="fc" id="L454">                        analysisId.equals(attempt.id())</span>
+                )
+<span class="fc" id="L456">                .findFirst()</span>
+<span class="fc" id="L457">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L458">                        new ResponseStatusException(</span>
+                                HttpStatus.BAD_REQUEST,
+                                &quot;The selected completed analysis is unavailable.&quot;
+                        )
+                );
+    }
+
+    private List&lt;PurchaseSuggestionAnalysisHistoryItem&gt;
+    loadAnalysisHistory(
+            Long suggestionId,
+            Model model
+    ) {
+        List&lt;PurchaseSuggestionAnalysisHistoryItem&gt; history;
+
+<span class="fc" id="L472">        model.addAttribute(</span>
+                &quot;analysisHistoryUnavailable&quot;,
+<span class="fc" id="L474">                false</span>
+        );
+
+        try {
+<span class="fc" id="L478">            history = historyService.findHistory(suggestionId);</span>
+
+<span class="fc" id="L480">        } catch (IllegalStateException exception) {</span>
+
+<span class="fc" id="L482">            LOGGER.warn(</span>
+                    &quot;Unable to display AI history for purchase suggestion {} ({}).&quot;,
+                    suggestionId,
+<span class="fc" id="L485">                    exception.getClass().getSimpleName()</span>
+            );
+
+<span class="fc" id="L488">            model.addAttribute(</span>
+                    &quot;analysisHistoryUnavailable&quot;,
+<span class="fc" id="L490">                    true</span>
+            );
+
+<span class="fc" id="L493">            history = List.of();</span>
+<span class="fc" id="L494">        }</span>
+
+<span class="fc" id="L496">        model.addAttribute(</span>
+                &quot;analysisHistory&quot;,
+                history
+        );
+
+<span class="fc" id="L501">        model.addAttribute(</span>
+                &quot;latestAnalysis&quot;,
+<span class="fc bfc" id="L503" title="All 2 branches covered.">                history.isEmpty()</span>
+<span class="fc" id="L504">                        ? null</span>
+<span class="fc" id="L505">                        : history.getFirst()</span>
+        );
+
+<span class="fc" id="L508">        return history;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

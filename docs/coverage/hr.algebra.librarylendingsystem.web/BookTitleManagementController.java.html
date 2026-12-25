@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookTitleManagementController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web</a> &gt; <span class="el_source">BookTitleManagementController.java</span></div><h1>BookTitleManagementController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web;
+
+import hr.algebra.librarylendingsystem.service.BookCopyService;
+import hr.algebra.librarylendingsystem.service.BookTitleService;
+import hr.algebra.librarylendingsystem.service.CategoryQueryService;
+import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
+import hr.algebra.librarylendingsystem.service.dto.BookTitleCommand;
+import hr.algebra.librarylendingsystem.service.dto.BookTitleDetails;
+import hr.algebra.librarylendingsystem.service.dto.CategoryOption;
+import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
+import hr.algebra.librarylendingsystem.web.form.BookTitleForm;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+
+@Controller
+@RequestMapping(&quot;/catalog&quot;)
+public class BookTitleManagementController {
+
+    private final BookTitleService bookTitleService;
+    private final BookCopyService bookCopyService;
+    private final CategoryQueryService categoryQueryService;
+
+    public BookTitleManagementController(
+            BookTitleService bookTitleService,
+            BookCopyService bookCopyService,
+            CategoryQueryService categoryQueryService
+<span class="fc" id="L40">    ) {</span>
+<span class="fc" id="L41">        this.bookTitleService = bookTitleService;</span>
+<span class="fc" id="L42">        this.bookCopyService = bookCopyService;</span>
+<span class="fc" id="L43">        this.categoryQueryService = categoryQueryService;</span>
+<span class="fc" id="L44">    }</span>
+
+    @GetMapping(&quot;/new&quot;)
+    public String showCreateForm(Model model) {
+<span class="fc" id="L48">        model.addAttribute(&quot;bookTitleForm&quot;, new BookTitleForm());</span>
+<span class="fc" id="L49">        addFormOptions(model);</span>
+
+<span class="fc" id="L51">        return &quot;catalog/create&quot;;</span>
+    }
+
+    @PostMapping(&quot;/new&quot;)
+    public String createBookTitle(
+            @Valid @ModelAttribute(&quot;bookTitleForm&quot;) BookTitleForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L61">        validatePrimaryCategory(form, bindingResult);</span>
+
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (bindingResult.hasErrors()) {</span>
+<span class="fc" id="L64">            addFormOptions(model);</span>
+<span class="fc" id="L65">            return &quot;catalog/create&quot;;</span>
+        }
+
+        BookTitleDetails createdBook;
+
+        try {
+<span class="fc" id="L71">            createdBook = bookTitleService.create(toCommand(form));</span>
+<span class="fc" id="L72">        } catch (InvalidBookTitleException exception) {</span>
+<span class="fc" id="L73">            bindingResult.reject(</span>
+                    &quot;invalid.bookTitle&quot;,
+<span class="fc" id="L75">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L78">            addFormOptions(model);</span>
+<span class="fc" id="L79">            return &quot;catalog/create&quot;;</span>
+<span class="fc" id="L80">        }</span>
+
+<span class="fc" id="L82">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Book title created successfully.&quot;
+        );
+
+<span class="fc" id="L87">        return &quot;redirect:/catalog/&quot; + createdBook.id();</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public String showBookTitleDetails(
+            @PathVariable Long id,
+            Model model
+    ) {
+<span class="fc" id="L95">        BookTitleDetails book = findBookTitle(id);</span>
+
+<span class="fc" id="L97">        List&lt;CategoryOption&gt; selectedCategories =</span>
+<span class="fc" id="L98">                categoryQueryService.findAll()</span>
+<span class="fc" id="L99">                        .stream()</span>
+<span class="fc" id="L100">                        .filter(category -&gt;</span>
+<span class="fc" id="L101">                                book.categoryIds().contains(category.id())</span>
+                        )
+<span class="fc" id="L103">                        .toList();</span>
+
+<span class="fc" id="L105">        List&lt;BookCopyDetails&gt; copies =</span>
+<span class="fc" id="L106">                bookCopyService.findByBookTitleId(id);</span>
+
+<span class="fc" id="L108">        long availableCopyCount = copies.stream()</span>
+<span class="fc" id="L109">                .filter(copy -&gt; &quot;AVAILABLE&quot;.equals(copy.status()))</span>
+<span class="fc" id="L110">                .count();</span>
+
+<span class="fc" id="L112">        model.addAttribute(&quot;book&quot;, book);</span>
+<span class="fc" id="L113">        model.addAttribute(&quot;selectedCategories&quot;, selectedCategories);</span>
+<span class="fc" id="L114">        model.addAttribute(&quot;copies&quot;, copies);</span>
+<span class="fc" id="L115">        model.addAttribute(&quot;availableCopyCount&quot;, availableCopyCount);</span>
+
+<span class="fc" id="L117">        return &quot;catalog/details&quot;;</span>
+    }
+
+    @GetMapping(&quot;/{id}/edit&quot;)
+    public String showEditForm(
+            @PathVariable Long id,
+            Model model
+    ) {
+<span class="fc" id="L125">        BookTitleDetails book = findBookTitle(id);</span>
+
+<span class="fc" id="L127">        BookTitleForm form = new BookTitleForm();</span>
+<span class="fc" id="L128">        form.setTitle(book.title());</span>
+<span class="fc" id="L129">        form.setAuthors(book.authors());</span>
+<span class="fc" id="L130">        form.setIsbn(book.isbn());</span>
+<span class="fc" id="L131">        form.setPublisher(book.publisher());</span>
+<span class="fc" id="L132">        form.setPublicationYear(book.publicationYear());</span>
+<span class="fc" id="L133">        form.setDescription(book.description());</span>
+<span class="fc" id="L134">        form.setCategoryIds(book.categoryIds());</span>
+<span class="fc" id="L135">        form.setPrimaryCategoryId(book.primaryCategoryId());</span>
+
+<span class="fc" id="L137">        model.addAttribute(&quot;bookTitleForm&quot;, form);</span>
+<span class="fc" id="L138">        model.addAttribute(&quot;bookId&quot;, book.id());</span>
+<span class="fc" id="L139">        addFormOptions(model);</span>
+
+<span class="fc" id="L141">        return &quot;catalog/edit&quot;;</span>
+    }
+
+    @PostMapping(&quot;/{id}/edit&quot;)
+    public String updateBookTitle(
+            @PathVariable Long id,
+            @Valid @ModelAttribute(&quot;bookTitleForm&quot;) BookTitleForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+<span class="fc" id="L152">        validatePrimaryCategory(form, bindingResult);</span>
+
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        if (bindingResult.hasErrors()) {</span>
+<span class="fc" id="L155">            addEditFormOptions(model, id);</span>
+<span class="fc" id="L156">            return &quot;catalog/edit&quot;;</span>
+        }
+
+        try {
+<span class="fc" id="L160">            bookTitleService.update(id, toCommand(form));</span>
+<span class="fc" id="L161">        } catch (InvalidBookTitleException exception) {</span>
+<span class="fc" id="L162">            bindingResult.reject(</span>
+                    &quot;invalid.bookTitle&quot;,
+<span class="fc" id="L164">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L167">            addEditFormOptions(model, id);</span>
+<span class="fc" id="L168">            return &quot;catalog/edit&quot;;</span>
+<span class="fc" id="L169">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="fc" id="L170">            throw notFound(exception);</span>
+<span class="fc" id="L171">        }</span>
+
+<span class="fc" id="L173">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Book title updated successfully.&quot;
+        );
+
+<span class="fc" id="L178">        return &quot;redirect:/catalog/&quot; + id;</span>
+    }
+
+    @GetMapping(&quot;/{id}/deactivate&quot;)
+    public String showDeactivateConfirmation(
+            @PathVariable Long id,
+            Model model
+    ) {
+<span class="fc" id="L186">        BookTitleDetails book = findBookTitle(id);</span>
+
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        if (!book.active()) {</span>
+<span class="fc" id="L189">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Book title is already inactive.&quot;
+            );
+        }
+
+<span class="fc" id="L195">        model.addAttribute(&quot;book&quot;, book);</span>
+
+<span class="fc" id="L197">        return &quot;catalog/deactivate&quot;;</span>
+    }
+
+    @PostMapping(&quot;/{id}/deactivate&quot;)
+    public String deactivateBookTitle(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+<span class="fc" id="L206">            bookTitleService.deactivate(id);</span>
+<span class="fc" id="L207">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="fc" id="L208">            throw notFound(exception);</span>
+<span class="fc" id="L209">        } catch (InvalidBookTitleException exception) {</span>
+<span class="fc" id="L210">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L212">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L215">            return &quot;redirect:/catalog/&quot; + id;</span>
+<span class="fc" id="L216">        }</span>
+
+<span class="fc" id="L218">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Book title deactivated successfully.&quot;
+        );
+
+<span class="fc" id="L223">        return &quot;redirect:/catalog/&quot; + id;</span>
+    }
+
+    @GetMapping(&quot;/{id}/delete&quot;)
+    public String showDeleteConfirmation(
+            @PathVariable Long id,
+            Model model
+    ) {
+<span class="fc" id="L231">        BookTitleDetails book = findBookTitle(id);</span>
+
+<span class="fc" id="L233">        model.addAttribute(&quot;book&quot;, book);</span>
+
+<span class="fc" id="L235">        return &quot;catalog/delete&quot;;</span>
+    }
+
+    @PostMapping(&quot;/{id}/delete&quot;)
+    public String deleteBookTitle(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+<span class="fc" id="L244">            bookTitleService.delete(id);</span>
+<span class="fc" id="L245">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="fc" id="L246">            throw notFound(exception);</span>
+<span class="fc" id="L247">        } catch (InvalidBookTitleException exception) {</span>
+<span class="fc" id="L248">            redirectAttributes.addFlashAttribute(</span>
+                    &quot;errorMessage&quot;,
+<span class="fc" id="L250">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L253">            return &quot;redirect:/catalog/&quot; + id;</span>
+<span class="fc" id="L254">        }</span>
+
+<span class="fc" id="L256">        redirectAttributes.addFlashAttribute(</span>
+                &quot;successMessage&quot;,
+                &quot;Book title deleted successfully.&quot;
+        );
+
+<span class="fc" id="L261">        return &quot;redirect:/catalog&quot;;</span>
+    }
+
+    private BookTitleDetails findBookTitle(Long id) {
+        try {
+<span class="fc" id="L266">            return bookTitleService.findById(id);</span>
+<span class="fc" id="L267">        } catch (BookTitleNotFoundException exception) {</span>
+<span class="fc" id="L268">            throw notFound(exception);</span>
+        }
+    }
+
+    private ResponseStatusException notFound(
+            BookTitleNotFoundException exception
+    ) {
+<span class="fc" id="L275">        return new ResponseStatusException(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;Book title not found&quot;,
+                exception
+        );
+    }
+
+    private void validatePrimaryCategory(
+            BookTitleForm form,
+            BindingResult bindingResult
+    ) {
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        if (!bindingResult.hasErrors()</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                &amp;&amp; !form.getCategoryIds().contains(</span>
+<span class="fc" id="L288">                form.getPrimaryCategoryId()</span>
+        )) {
+<span class="fc" id="L290">            bindingResult.rejectValue(</span>
+                    &quot;primaryCategoryId&quot;,
+                    &quot;invalid.primaryCategory&quot;,
+                    &quot;The primary category must be one of the selected categories.&quot;
+            );
+        }
+<span class="fc" id="L296">    }</span>
+
+    private BookTitleCommand toCommand(BookTitleForm form) {
+<span class="fc" id="L299">        return new BookTitleCommand(</span>
+<span class="fc" id="L300">                form.getTitle(),</span>
+<span class="fc" id="L301">                form.getAuthors(),</span>
+<span class="fc" id="L302">                form.getIsbn(),</span>
+<span class="fc" id="L303">                form.getPublisher(),</span>
+<span class="fc" id="L304">                form.getPublicationYear(),</span>
+<span class="fc" id="L305">                form.getDescription(),</span>
+<span class="fc" id="L306">                form.getCategoryIds(),</span>
+<span class="fc" id="L307">                form.getPrimaryCategoryId()</span>
+        );
+    }
+
+    private void addEditFormOptions(Model model, Long id) {
+<span class="fc" id="L312">        model.addAttribute(&quot;bookId&quot;, id);</span>
+<span class="fc" id="L313">        addFormOptions(model);</span>
+<span class="fc" id="L314">    }</span>
+
+    private void addFormOptions(Model model) {
+<span class="fc" id="L317">        model.addAttribute(</span>
+                &quot;categories&quot;,
+<span class="fc" id="L319">                categoryQueryService.findAll()</span>
+        );
+<span class="fc" id="L321">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

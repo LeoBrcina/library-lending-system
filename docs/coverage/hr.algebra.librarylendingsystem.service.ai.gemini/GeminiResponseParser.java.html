@@ -1,0 +1,463 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeminiResponseParser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai.gemini</a> &gt; <span class="el_source">GeminiResponseParser.java</span></div><h1>GeminiResponseParser.java</h1><pre class="source lang-java linenums">
+package hr.algebra.librarylendingsystem.service.ai.gemini;
+
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisOutput;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisOutput.CategoryRecommendation;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisOutput.DuplicateRecommendation;
+import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProviderException.Reason;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Component
+<span class="fc" id="L18">public class GeminiResponseParser {</span>
+
+    private static final int MAX_RESPONSE_LENGTH =
+            256 * 1024;
+
+    private static final int MAX_OUTPUT_LENGTH =
+            32 * 1024;
+
+    private static final int MAX_REPORTED_MODEL_LENGTH =
+            100;
+
+<span class="fc" id="L29">    private final JsonMapper jsonMapper =</span>
+<span class="fc" id="L30">            JsonMapper.builder()</span>
+<span class="fc" id="L31">                    .enable(</span>
+                            DeserializationFeature
+                                    .FAIL_ON_READING_DUP_TREE_KEY
+                    )
+<span class="fc" id="L35">                    .enable(</span>
+                            DeserializationFeature
+                                    .FAIL_ON_TRAILING_TOKENS
+                    )
+<span class="fc" id="L39">                    .build();</span>
+
+    public GeminiParsedResponse parse(String responseBody) {
+
+<span class="fc" id="L43">        JsonNode interaction = readJsonObject(</span>
+                responseBody,
+                MAX_RESPONSE_LENGTH,
+                Reason.INVALID_RESPONSE
+        );
+
+<span class="fc" id="L49">        requireCompletedInteraction(interaction);</span>
+
+<span class="fc" id="L51">        String reportedModel =</span>
+<span class="fc" id="L52">                extractReportedModel(interaction);</span>
+
+<span class="fc" id="L54">        String generatedOutput =</span>
+<span class="fc" id="L55">                extractGeneratedOutput(interaction);</span>
+
+<span class="fc" id="L57">        PurchaseSuggestionAnalysisOutput output =</span>
+<span class="fc" id="L58">                parseOutput(generatedOutput);</span>
+
+<span class="fc" id="L60">        return new GeminiParsedResponse(</span>
+                output,
+                reportedModel
+        );
+    }
+
+    private void requireCompletedInteraction(
+            JsonNode interaction
+    ) {
+
+<span class="fc" id="L70">        JsonNode status = interaction.path(&quot;status&quot;);</span>
+
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (!status.isTextual()</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                || status.asText().isBlank()) {</span>
+
+<span class="fc" id="L75">            throw failure(Reason.INVALID_RESPONSE);</span>
+        }
+
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (!&quot;completed&quot;.equals(status.asText())) {</span>
+
+<span class="fc" id="L80">            throw failure(</span>
+                    Reason.INCOMPLETE_INTERACTION
+            );
+        }
+<span class="fc" id="L84">    }</span>
+
+    private String extractReportedModel(
+            JsonNode interaction
+    ) {
+
+<span class="fc" id="L90">        JsonNode model = interaction.path(&quot;model&quot;);</span>
+
+<span class="pc bpc" id="L92" title="1 of 4 branches missed.">        if (model.isMissingNode() || model.isNull()) {</span>
+
+<span class="fc" id="L94">            return null;</span>
+        }
+
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (!model.isTextual()) {</span>
+
+<span class="fc" id="L99">            throw failure(Reason.INVALID_RESPONSE);</span>
+        }
+
+<span class="fc" id="L102">        String value = model.asText();</span>
+
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (value.isBlank()</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                || value.length() &gt; MAX_REPORTED_MODEL_LENGTH</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">                || !value.matches(</span>
+                &quot;[a-zA-Z0-9][a-zA-Z0-9._/-]*&quot;
+        )) {
+
+<span class="fc" id="L110">            throw failure(Reason.INVALID_RESPONSE);</span>
+        }
+
+<span class="fc" id="L113">        return value;</span>
+    }
+
+    private String extractGeneratedOutput(
+            JsonNode interaction
+    ) {
+
+<span class="fc" id="L120">        JsonNode steps = interaction.path(&quot;steps&quot;);</span>
+
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (!steps.isArray()) {</span>
+
+<span class="fc" id="L124">            throw failure(Reason.INVALID_RESPONSE);</span>
+        }
+
+<span class="fc" id="L127">        StringBuilder output = new StringBuilder();</span>
+
+<span class="fc" id="L129">        boolean modelOutputFound = false;</span>
+
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        for (JsonNode step : steps) {</span>
+
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (!step.isObject()</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">                    || !step.path(&quot;type&quot;).isTextual()) {</span>
+
+<span class="fc" id="L136">                throw failure(Reason.INVALID_RESPONSE);</span>
+            }
+
+<span class="fc" id="L139">            String stepType =</span>
+<span class="fc" id="L140">                    step.path(&quot;type&quot;).asText();</span>
+
+<span class="fc bfc" id="L142" title="All 3 branches covered.">            switch (stepType) {</span>
+
+                case &quot;thought&quot;, &quot;user_input&quot; -&gt; {
+                    // Neither step contains the final analysis.
+<span class="fc" id="L146">                }</span>
+
+                case &quot;model_output&quot; -&gt; {
+
+<span class="fc bfc" id="L150" title="All 2 branches covered.">                    if (modelOutputFound) {</span>
+
+<span class="fc" id="L152">                        throw failure(</span>
+                                Reason.INVALID_RESPONSE
+                        );
+                    }
+
+<span class="fc" id="L157">                    modelOutputFound = true;</span>
+
+<span class="fc" id="L159">                    appendModelOutput(</span>
+                            step,
+                            output
+                    );
+<span class="fc" id="L163">                }</span>
+
+<span class="fc" id="L165">                default -&gt; throw failure(</span>
+                        Reason.INVALID_RESPONSE
+                );
+            }
+<span class="fc" id="L169">        }</span>
+
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (!modelOutputFound</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                || output.toString().isBlank()) {</span>
+
+<span class="fc" id="L174">            throw failure(Reason.MISSING_OUTPUT);</span>
+        }
+
+<span class="fc" id="L177">        return output.toString();</span>
+    }
+
+    private void appendModelOutput(
+            JsonNode step,
+            StringBuilder output
+    ) {
+
+<span class="fc" id="L185">        JsonNode content = step.path(&quot;content&quot;);</span>
+
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        if (!content.isArray()) {</span>
+
+<span class="fc" id="L189">            throw failure(Reason.INVALID_RESPONSE);</span>
+        }
+
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        for (JsonNode item : content) {</span>
+
+<span class="fc bfc" id="L194" title="All 2 branches covered.">            if (!item.isObject()</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">                    || !item.path(&quot;type&quot;).isTextual()</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                    || !&quot;text&quot;.equals(</span>
+<span class="fc" id="L197">                    item.path(&quot;type&quot;).asText()</span>
+            )
+<span class="fc bfc" id="L199" title="All 2 branches covered.">                    || !item.path(&quot;text&quot;).isTextual()) {</span>
+
+<span class="fc" id="L201">                throw failure(</span>
+                        Reason.INVALID_RESPONSE
+                );
+            }
+
+<span class="fc" id="L206">            String text = item.path(&quot;text&quot;).asText();</span>
+
+<span class="fc" id="L208">            if (text.length()</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">                    &gt; MAX_OUTPUT_LENGTH - output.length()) {</span>
+
+<span class="fc" id="L211">                throw failure(Reason.INVALID_OUTPUT);</span>
+            }
+
+<span class="fc" id="L214">            output.append(text);</span>
+<span class="fc" id="L215">        }</span>
+<span class="fc" id="L216">    }</span>
+
+    private PurchaseSuggestionAnalysisOutput parseOutput(
+            String generatedOutput
+    ) {
+
+<span class="fc" id="L222">        JsonNode root = readJsonObject(</span>
+                generatedOutput,
+                MAX_OUTPUT_LENGTH,
+                Reason.INVALID_OUTPUT
+        );
+
+<span class="fc" id="L228">        requireExactFields(</span>
+                root,
+                &quot;suggestedCategories&quot;,
+                &quot;duplicateCandidates&quot;
+        );
+
+<span class="fc" id="L234">        List&lt;CategoryRecommendation&gt; categories =</span>
+<span class="fc" id="L235">                parseCategories(</span>
+<span class="fc" id="L236">                        root.path(&quot;suggestedCategories&quot;)</span>
+                );
+
+<span class="fc" id="L239">        List&lt;DuplicateRecommendation&gt; duplicates =</span>
+<span class="fc" id="L240">                parseDuplicates(</span>
+<span class="fc" id="L241">                        root.path(&quot;duplicateCandidates&quot;)</span>
+                );
+
+<span class="fc" id="L244">        return new PurchaseSuggestionAnalysisOutput(</span>
+                categories,
+                duplicates
+        );
+    }
+
+    private List&lt;CategoryRecommendation&gt; parseCategories(
+            JsonNode categories
+    ) {
+
+<span class="fc" id="L254">        requireArray(categories, 3);</span>
+
+<span class="fc" id="L256">        List&lt;CategoryRecommendation&gt; result =</span>
+                new ArrayList&lt;&gt;();
+
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        for (JsonNode category : categories) {</span>
+
+<span class="fc" id="L261">            requireExactFields(</span>
+                    category,
+                    &quot;code&quot;,
+                    &quot;confidence&quot;
+            );
+
+<span class="fc" id="L267">            String code = requireText(</span>
+<span class="fc" id="L268">                    category.path(&quot;code&quot;),</span>
+                    50
+            );
+
+<span class="fc" id="L272">            double confidence = requireScore(</span>
+<span class="fc" id="L273">                    category.path(&quot;confidence&quot;)</span>
+            );
+
+<span class="fc" id="L276">            result.add(</span>
+                    new CategoryRecommendation(
+                            code,
+<span class="fc" id="L279">                            confidence</span>
+                    )
+            );
+<span class="fc" id="L282">        }</span>
+
+<span class="fc" id="L284">        return result;</span>
+    }
+
+    private List&lt;DuplicateRecommendation&gt; parseDuplicates(
+            JsonNode duplicates
+    ) {
+
+<span class="fc" id="L291">        requireArray(duplicates, 5);</span>
+
+<span class="fc" id="L293">        List&lt;DuplicateRecommendation&gt; result =</span>
+                new ArrayList&lt;&gt;();
+
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        for (JsonNode duplicate : duplicates) {</span>
+
+<span class="fc" id="L298">            requireExactFields(</span>
+                    duplicate,
+                    &quot;titleId&quot;,
+                    &quot;similarity&quot;,
+                    &quot;reason&quot;
+            );
+
+<span class="fc" id="L305">            long titleId = requirePositiveLong(</span>
+<span class="fc" id="L306">                    duplicate.path(&quot;titleId&quot;)</span>
+            );
+
+<span class="fc" id="L309">            double similarity = requireScore(</span>
+<span class="fc" id="L310">                    duplicate.path(&quot;similarity&quot;)</span>
+            );
+
+<span class="fc" id="L313">            String reason = requireText(</span>
+<span class="fc" id="L314">                    duplicate.path(&quot;reason&quot;),</span>
+                    500
+            );
+
+<span class="fc" id="L318">            result.add(</span>
+                    new DuplicateRecommendation(
+<span class="fc" id="L320">                            titleId,</span>
+<span class="fc" id="L321">                            similarity,</span>
+                            reason
+                    )
+            );
+<span class="fc" id="L325">        }</span>
+
+<span class="fc" id="L327">        return result;</span>
+    }
+
+    private JsonNode readJsonObject(
+            String json,
+            int maximumLength,
+            Reason reason
+    ) {
+
+<span class="fc bfc" id="L336" title="All 2 branches covered.">        if (json == null</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">                || json.isBlank()</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">                || json.length() &gt; maximumLength) {</span>
+
+<span class="fc" id="L340">            throw failure(reason);</span>
+        }
+
+        JsonNode node;
+
+        try {
+
+<span class="fc" id="L347">            node = jsonMapper.readTree(json);</span>
+
+<span class="fc" id="L349">        } catch (JacksonException exception) {</span>
+
+<span class="fc" id="L351">            throw failure(reason);</span>
+<span class="fc" id="L352">        }</span>
+
+<span class="pc bpc" id="L354" title="1 of 4 branches missed.">        if (node == null || !node.isObject()) {</span>
+
+<span class="fc" id="L356">            throw failure(reason);</span>
+        }
+
+<span class="fc" id="L359">        return node;</span>
+    }
+
+    private void requireExactFields(
+            JsonNode node,
+            String... fields
+    ) {
+
+<span class="fc bfc" id="L367" title="All 2 branches covered.">        if (!node.isObject()</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">                || node.size() != fields.length) {</span>
+
+<span class="fc" id="L370">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc bfc" id="L373" title="All 2 branches covered.">        for (String field : fields) {</span>
+
+<span class="pc bpc" id="L375" title="1 of 2 branches missed.">            if (!node.has(field)) {</span>
+
+<span class="nc" id="L377">                throw failure(Reason.INVALID_OUTPUT);</span>
+            }
+        }
+<span class="fc" id="L380">    }</span>
+
+    private void requireArray(
+            JsonNode node,
+            int maximumItems
+    ) {
+
+<span class="fc bfc" id="L387" title="All 2 branches covered.">        if (!node.isArray()</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">                || node.size() &gt; maximumItems) {</span>
+
+<span class="fc" id="L390">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+<span class="fc" id="L392">    }</span>
+
+    private String requireText(
+            JsonNode node,
+            int maximumLength
+    ) {
+
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        if (!node.isTextual()) {</span>
+
+<span class="fc" id="L401">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc" id="L404">        String text = node.asText();</span>
+
+<span class="fc bfc" id="L406" title="All 2 branches covered.">        if (text.isBlank()</span>
+<span class="fc bfc" id="L407" title="All 2 branches covered.">                || text.length() &gt; maximumLength) {</span>
+
+<span class="fc" id="L409">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc" id="L412">        return text;</span>
+    }
+
+    private long requirePositiveLong(
+            JsonNode node
+    ) {
+
+<span class="fc bfc" id="L419" title="All 2 branches covered.">        if (!node.isIntegralNumber()</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">                || !node.canConvertToLong()) {</span>
+
+<span class="fc" id="L422">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc" id="L425">        long value = node.asLong();</span>
+
+<span class="fc bfc" id="L427" title="All 2 branches covered.">        if (value &lt;= 0) {</span>
+
+<span class="fc" id="L429">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc" id="L432">        return value;</span>
+    }
+
+    private double requireScore(
+            JsonNode node
+    ) {
+
+<span class="fc bfc" id="L439" title="All 2 branches covered.">        if (!node.isNumber()) {</span>
+
+<span class="fc" id="L441">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc" id="L444">        double score = node.asDouble();</span>
+
+<span class="pc bpc" id="L446" title="1 of 6 branches missed.">        if (!Double.isFinite(score)</span>
+                || score &lt; 0.0
+                || score &gt; 1.0) {
+
+<span class="fc" id="L450">            throw failure(Reason.INVALID_OUTPUT);</span>
+        }
+
+<span class="fc" id="L453">        return score;</span>
+    }
+
+    private GeminiProviderException failure(
+            Reason reason
+    ) {
+
+<span class="fc" id="L460">        return new GeminiProviderException(reason);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AiSuggestionResult.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.domain</a> &gt; <span class="el_source">AiSuggestionResult.java</span></div><h1>AiSuggestionResult.java</h1><pre class="source lang-java linenums">
+package hr.algebra.librarylendingsystem.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+
+@Entity
+@Table(name = &quot;aisuggestionresults&quot;)
+public class AiSuggestionResult {
+
+    private static final String REQUESTED_MODEL_PATTERN =
+            &quot;[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}&quot;;
+
+    private static final String REPORTED_MODEL_PATTERN =
+            &quot;[a-zA-Z0-9][a-zA-Z0-9._/-]{0,99}&quot;;
+
+    private static final String PROMPT_VERSION_PATTERN =
+            &quot;[a-zA-Z0-9][a-zA-Z0-9._-]{0,49}&quot;;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = &quot;id&quot;)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;purchasesuggestionid&quot;, nullable = false)
+    private PurchaseSuggestion purchaseSuggestion;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = &quot;suggestedcategories&quot;, columnDefinition = &quot;jsonb&quot;)
+    private List&lt;Map&lt;String, Object&gt;&gt; suggestedCategories;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = &quot;duplicatecandidates&quot;, columnDefinition = &quot;jsonb&quot;)
+    private List&lt;Map&lt;String, Object&gt;&gt; duplicateCandidates;
+
+<span class="fc" id="L54">    @Enumerated(EnumType.STRING)</span>
+    @Column(name = &quot;processingstatus&quot;, nullable = false, length = 30)
+    private AiProcessingStatus processingStatus =
+            AiProcessingStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;provider&quot;, length = 30, updatable = false)
+    private AiProviderType provider;
+
+    @Column(name = &quot;requestedmodel&quot;, length = 100, updatable = false)
+    private String requestedModel;
+
+    @Column(name = &quot;reportedmodel&quot;, length = 100)
+    private String reportedModel;
+
+    @Column(name = &quot;promptversion&quot;, length = 50, updatable = false)
+    private String promptVersion;
+
+    @Column(name = &quot;createdat&quot;, nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+<span class="fc" id="L75">    protected AiSuggestionResult() {</span>
+        // Required by JPA.
+<span class="fc" id="L77">    }</span>
+
+    public AiSuggestionResult(
+            PurchaseSuggestion purchaseSuggestion
+<span class="fc" id="L81">    ) {</span>
+
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        if (purchaseSuggestion == null) {</span>
+
+<span class="nc" id="L85">            throw new IllegalArgumentException(</span>
+                    &quot;Purchase suggestion is required.&quot;
+            );
+        }
+
+<span class="fc" id="L90">        this.purchaseSuggestion = purchaseSuggestion;</span>
+
+<span class="fc" id="L92">        this.processingStatus =</span>
+                AiProcessingStatus.PENDING;
+<span class="fc" id="L94">    }</span>
+
+    public AiSuggestionResult(
+            PurchaseSuggestion purchaseSuggestion,
+            AiProviderType provider,
+            String requestedModel,
+            String promptVersion
+    ) {
+
+<span class="fc" id="L103">        this(purchaseSuggestion);</span>
+
+<span class="fc" id="L105">        validateProvenance(</span>
+                provider,
+                requestedModel,
+                promptVersion
+        );
+
+<span class="fc" id="L111">        this.provider = provider;</span>
+<span class="fc" id="L112">        this.requestedModel = requestedModel;</span>
+<span class="fc" id="L113">        this.promptVersion = promptVersion;</span>
+<span class="fc" id="L114">    }</span>
+
+    @PrePersist
+    protected void onCreate() {
+
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        if (createdAt == null) {</span>
+
+<span class="fc" id="L121">            createdAt = OffsetDateTime.now(</span>
+                    ZoneOffset.UTC
+            );
+        }
+<span class="fc" id="L125">    }</span>
+
+    private void validateProvenance(
+            AiProviderType provider,
+            String requestedModel,
+            String promptVersion
+    ) {
+
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (provider == null) {</span>
+
+<span class="fc" id="L135">            throw new IllegalArgumentException(</span>
+                    &quot;AI provider is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L140" title="1 of 3 branches missed.">        switch (provider) {</span>
+
+            case STUB -&gt; {
+
+<span class="fc bfc" id="L144" title="All 4 branches covered.">                if (requestedModel != null</span>
+                        || promptVersion != null) {
+
+<span class="fc" id="L147">                    throw new IllegalArgumentException(</span>
+                            &quot;Stub analyses cannot have model or prompt metadata.&quot;
+                    );
+                }
+            }
+
+            case GEMINI -&gt; {
+
+<span class="fc bfc" id="L155" title="All 2 branches covered.">                if (requestedModel == null</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                        || !requestedModel.matches(</span>
+                        REQUESTED_MODEL_PATTERN
+                )) {
+
+<span class="fc" id="L160">                    throw new IllegalArgumentException(</span>
+                            &quot;A valid requested model is required for Gemini.&quot;
+                    );
+                }
+
+<span class="fc bfc" id="L165" title="All 2 branches covered.">                if (promptVersion == null</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                        || !promptVersion.matches(</span>
+                        PROMPT_VERSION_PATTERN
+                )) {
+
+<span class="fc" id="L170">                    throw new IllegalArgumentException(</span>
+                            &quot;A valid prompt version is required for Gemini.&quot;
+                    );
+                }
+            }
+        }
+<span class="fc" id="L176">    }</span>
+
+    public Long getId() {
+
+<span class="fc" id="L180">        return id;</span>
+    }
+
+    public PurchaseSuggestion getPurchaseSuggestion() {
+
+<span class="fc" id="L185">        return purchaseSuggestion;</span>
+    }
+
+    public List&lt;Map&lt;String, Object&gt;&gt; getSuggestedCategories() {
+
+<span class="fc" id="L190">        return suggestedCategories;</span>
+    }
+
+    public void setSuggestedCategories(
+            List&lt;Map&lt;String, Object&gt;&gt; suggestedCategories
+    ) {
+
+<span class="fc" id="L197">        this.suggestedCategories = suggestedCategories;</span>
+<span class="fc" id="L198">    }</span>
+
+    public List&lt;Map&lt;String, Object&gt;&gt; getDuplicateCandidates() {
+
+<span class="fc" id="L202">        return duplicateCandidates;</span>
+    }
+
+    public void setDuplicateCandidates(
+            List&lt;Map&lt;String, Object&gt;&gt; duplicateCandidates
+    ) {
+
+<span class="fc" id="L209">        this.duplicateCandidates = duplicateCandidates;</span>
+<span class="fc" id="L210">    }</span>
+
+    public AiProcessingStatus getProcessingStatus() {
+
+<span class="fc" id="L214">        return processingStatus;</span>
+    }
+
+    public void setProcessingStatus(
+            AiProcessingStatus processingStatus
+    ) {
+
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">        if (processingStatus == null) {</span>
+
+<span class="nc" id="L223">            throw new IllegalArgumentException(</span>
+                    &quot;AI processing status is required.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L228" title="All 4 branches covered.">        if (processingStatus == AiProcessingStatus.PENDING</span>
+                &amp;&amp; reportedModel != null) {
+
+<span class="fc" id="L231">            throw new IllegalArgumentException(</span>
+                    &quot;A pending analysis cannot have a reported model.&quot;
+            );
+        }
+
+<span class="fc" id="L236">        this.processingStatus = processingStatus;</span>
+<span class="fc" id="L237">    }</span>
+
+    public AiProviderType getProvider() {
+
+<span class="fc" id="L241">        return provider;</span>
+    }
+
+    public String getRequestedModel() {
+
+<span class="fc" id="L246">        return requestedModel;</span>
+    }
+
+    public String getReportedModel() {
+
+<span class="fc" id="L251">        return reportedModel;</span>
+    }
+
+    public void recordReportedModel(String reportedModel) {
+
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (provider != AiProviderType.GEMINI) {</span>
+
+<span class="fc" id="L258">            throw new IllegalStateException(</span>
+                    &quot;Only Gemini analyses can have a reported model.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (processingStatus != AiProcessingStatus.PENDING) {</span>
+
+<span class="fc" id="L265">            throw new IllegalStateException(</span>
+                    &quot;Reported model must be recorded before finalizing the analysis.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        if (reportedModel == null</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">                || !reportedModel.matches(</span>
+                REPORTED_MODEL_PATTERN
+        )) {
+
+<span class="fc" id="L275">            throw new IllegalArgumentException(</span>
+                    &quot;A valid reported model is required.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        if (this.reportedModel != null) {</span>
+
+<span class="fc" id="L282">            throw new IllegalStateException(</span>
+                    &quot;The reported model has already been recorded.&quot;
+            );
+        }
+
+<span class="fc" id="L287">        this.reportedModel = reportedModel;</span>
+<span class="fc" id="L288">    }</span>
+
+    public String getPromptVersion() {
+
+<span class="fc" id="L292">        return promptVersion;</span>
+    }
+
+    public OffsetDateTime getCreatedAt() {
+
+<span class="fc" id="L297">        return createdAt;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

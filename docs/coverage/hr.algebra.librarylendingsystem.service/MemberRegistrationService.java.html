@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MemberRegistrationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">MemberRegistrationService.java</span></div><h1>MemberRegistrationService.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.AppUser;
+import hr.algebra.librarylendingsystem.domain.Role;
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import hr.algebra.librarylendingsystem.repository.RoleRepository;
+import hr.algebra.librarylendingsystem.service.dto.MemberRegistrationCommand;
+import hr.algebra.librarylendingsystem.service.exception.DuplicateEmailException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+@Service
+public class MemberRegistrationService {
+
+    private static final int MIN_PASSWORD_LENGTH = 12;
+    private static final int MAX_PASSWORD_BYTES = 72;
+    private static final String EMAIL_UNIQUE_CONSTRAINT =
+            &quot;uq_appusers_email_lower&quot;;
+
+    private final AppUserRepository appUserRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public MemberRegistrationService(
+            AppUserRepository appUserRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder
+<span class="fc" id="L34">    ) {</span>
+<span class="fc" id="L35">        this.appUserRepository = appUserRepository;</span>
+<span class="fc" id="L36">        this.roleRepository = roleRepository;</span>
+<span class="fc" id="L37">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L38">    }</span>
+
+    @Transactional
+    public void register(MemberRegistrationCommand command) {
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">        if (command == null) {</span>
+<span class="nc" id="L43">            throw new IllegalArgumentException(</span>
+                    &quot;Registration details are required.&quot;
+            );
+        }
+
+<span class="fc" id="L48">        validatePassword(</span>
+<span class="fc" id="L49">                command.password(),</span>
+<span class="fc" id="L50">                command.confirmPassword()</span>
+        );
+
+<span class="fc" id="L53">        String normalizedEmail = normalizeEmail(command.email());</span>
+
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (appUserRepository.existsByEmailIgnoreCase(normalizedEmail)) {</span>
+<span class="fc" id="L56">            throw new DuplicateEmailException();</span>
+        }
+
+<span class="fc" id="L59">        Role memberRole = roleRepository.findByName(&quot;MEMBER&quot;)</span>
+<span class="fc" id="L60">                .orElseThrow(() -&gt; new IllegalStateException(</span>
+                        &quot;The MEMBER role is not configured.&quot;
+                ));
+
+<span class="fc" id="L64">        AppUser user = new AppUser(</span>
+                normalizedEmail,
+<span class="fc" id="L66">                passwordEncoder.encode(command.password()),</span>
+<span class="fc" id="L67">                command.firstName(),</span>
+<span class="fc" id="L68">                command.lastName()</span>
+        );
+
+<span class="fc" id="L71">        user.addRole(memberRole);</span>
+
+        try {
+<span class="fc" id="L74">            appUserRepository.saveAndFlush(user);</span>
+<span class="fc" id="L75">        } catch (DataIntegrityViolationException exception) {</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            if (isEmailUniqueConstraintViolation(exception)) {</span>
+<span class="fc" id="L77">                throw new DuplicateEmailException();</span>
+            }
+
+<span class="fc" id="L80">            throw exception;</span>
+<span class="fc" id="L81">        }</span>
+<span class="fc" id="L82">    }</span>
+
+    private boolean isEmailUniqueConstraintViolation(Throwable exception) {
+<span class="fc" id="L85">        Throwable cause = exception;</span>
+
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        while (cause != null) {</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            if (cause instanceof ConstraintViolationException violation) {</span>
+<span class="fc" id="L89">                return EMAIL_UNIQUE_CONSTRAINT.equalsIgnoreCase(</span>
+<span class="fc" id="L90">                        violation.getConstraintName()</span>
+                );
+            }
+
+<span class="fc" id="L94">            cause = cause.getCause();</span>
+        }
+
+<span class="nc" id="L97">        return false;</span>
+    }
+
+    private String normalizeEmail(String email) {
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">        if (email == null || email.isBlank()) {</span>
+<span class="nc" id="L102">            throw new IllegalArgumentException(</span>
+                    &quot;Email address is required.&quot;
+            );
+        }
+
+<span class="fc" id="L107">        String normalized = email.trim()</span>
+<span class="fc" id="L108">                .toLowerCase(Locale.ROOT);</span>
+
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">        if (normalized.length() &gt; 255) {</span>
+<span class="nc" id="L111">            throw new IllegalArgumentException(</span>
+                    &quot;Email address must not exceed 255 characters.&quot;
+            );
+        }
+
+<span class="fc" id="L116">        return normalized;</span>
+    }
+
+    private void validatePassword(
+            String password,
+            String confirmPassword
+    ) {
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">        if (password == null</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">                || password.length() &lt; MIN_PASSWORD_LENGTH) {</span>
+<span class="fc" id="L125">            throw new IllegalArgumentException(</span>
+                    &quot;Password must contain at least 12 characters.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (password.getBytes(StandardCharsets.UTF_8).length</span>
+                &gt; MAX_PASSWORD_BYTES) {
+<span class="fc" id="L132">            throw new IllegalArgumentException(</span>
+                    &quot;Password must not exceed 72 UTF-8 bytes.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (!password.equals(confirmPassword)) {</span>
+<span class="fc" id="L138">            throw new IllegalArgumentException(</span>
+                    &quot;Passwords do not match.&quot;
+            );
+        }
+<span class="fc" id="L142">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

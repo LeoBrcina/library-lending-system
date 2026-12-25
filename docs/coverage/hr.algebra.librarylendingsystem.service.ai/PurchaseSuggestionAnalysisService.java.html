@@ -1,0 +1,488 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PurchaseSuggestionAnalysisService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai</a> &gt; <span class="el_source">PurchaseSuggestionAnalysisService.java</span></div><h1>PurchaseSuggestionAnalysisService.java</h1><pre class="source lang-java linenums">
+package hr.algebra.librarylendingsystem.service.ai;
+
+import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
+import hr.algebra.librarylendingsystem.domain.AiProviderType;
+import hr.algebra.librarylendingsystem.domain.AiSuggestionResult;
+import hr.algebra.librarylendingsystem.domain.AppUser;
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestion;
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.repository.AiSuggestionResultRepository;
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import hr.algebra.librarylendingsystem.repository.PurchaseSuggestionRepository;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisResult;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisConflictException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+@Service
+public class PurchaseSuggestionAnalysisService {
+
+<span class="fc" id="L40">    private static final Logger LOGGER =</span>
+<span class="fc" id="L41">            LoggerFactory.getLogger(</span>
+                    PurchaseSuggestionAnalysisService.class
+            );
+
+<span class="fc" id="L45">    private static final Duration PENDING_TIMEOUT =</span>
+<span class="fc" id="L46">            Duration.ofMinutes(5);</span>
+
+    private final PurchaseSuggestionRepository suggestionRepository;
+    private final AiSuggestionResultRepository aiResultRepository;
+    private final AppUserRepository appUserRepository;
+    private final PurchaseSuggestionAnalysisInputFactory inputFactory;
+    private final PurchaseSuggestionAiProvider provider;
+    private final PurchaseSuggestionAnalysisValidator validator;
+    private final TransactionTemplate transactionTemplate;
+
+    public PurchaseSuggestionAnalysisService(
+            PurchaseSuggestionRepository suggestionRepository,
+            AiSuggestionResultRepository aiResultRepository,
+            AppUserRepository appUserRepository,
+            PurchaseSuggestionAnalysisInputFactory inputFactory,
+            PurchaseSuggestionAiProvider provider,
+            PurchaseSuggestionAnalysisValidator validator,
+            PlatformTransactionManager transactionManager
+<span class="fc" id="L64">    ) {</span>
+
+<span class="fc" id="L66">        this.suggestionRepository = suggestionRepository;</span>
+<span class="fc" id="L67">        this.aiResultRepository = aiResultRepository;</span>
+<span class="fc" id="L68">        this.appUserRepository = appUserRepository;</span>
+<span class="fc" id="L69">        this.inputFactory = inputFactory;</span>
+<span class="fc" id="L70">        this.provider = provider;</span>
+<span class="fc" id="L71">        this.validator = validator;</span>
+
+<span class="fc" id="L73">        this.transactionTemplate =</span>
+                new TransactionTemplate(transactionManager);
+<span class="fc" id="L75">    }</span>
+
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional(propagation = Propagation.NEVER)
+    public PurchaseSuggestionAnalysisResult analyze(
+            Long suggestionId
+    ) {
+
+<span class="fc" id="L83">        validateSuggestionId(suggestionId);</span>
+
+<span class="fc" id="L85">        AnalysisAttempt attempt = Objects.requireNonNull(</span>
+<span class="fc" id="L86">                transactionTemplate.execute(</span>
+<span class="fc" id="L87">                        status -&gt; beginAnalysis(suggestionId)</span>
+                )
+        );
+
+<span class="fc" id="L91">        AnalysisPayload payload = null;</span>
+
+<span class="fc" id="L93">        String reportedModel = null;</span>
+
+        try {
+
+<span class="fc" id="L97">            PurchaseSuggestionAnalysisInput input =</span>
+<span class="fc" id="L98">                    inputFactory.create(</span>
+<span class="fc" id="L99">                            attempt.suggestedTitle(),</span>
+<span class="fc" id="L100">                            attempt.description()</span>
+                    );
+
+<span class="fc" id="L103">            AiProviderExecutionResult execution =</span>
+<span class="fc" id="L104">                    Objects.requireNonNull(</span>
+<span class="fc" id="L105">                            provider.execute(input),</span>
+                            &quot;AI provider execution result is required.&quot;
+                    );
+
+<span class="fc" id="L109">            reportedModel = validateReportedModel(</span>
+<span class="fc" id="L110">                    attempt.metadata(),</span>
+<span class="fc" id="L111">                    execution.reportedModel()</span>
+            );
+
+<span class="fc" id="L114">            PurchaseSuggestionAnalysisOutput output =</span>
+<span class="fc" id="L115">                    execution.output();</span>
+
+<span class="fc" id="L117">            validator.validate(input, output);</span>
+
+<span class="fc" id="L119">            payload = createPayload(input, output);</span>
+
+<span class="fc" id="L121">        } catch (RuntimeException exception) {</span>
+
+<span class="fc" id="L123">            LOGGER.warn(</span>
+                    &quot;Purchase suggestion analysis {} failed ({}).&quot;,
+<span class="fc" id="L125">                    attempt.id(),</span>
+<span class="fc" id="L126">                    exception.getClass().getSimpleName()</span>
+            );
+<span class="fc" id="L128">        }</span>
+
+<span class="fc" id="L130">        AnalysisPayload finalPayload = payload;</span>
+
+<span class="fc" id="L132">        String finalReportedModel = reportedModel;</span>
+
+<span class="fc" id="L134">        return Objects.requireNonNull(</span>
+<span class="fc" id="L135">                transactionTemplate.execute(</span>
+<span class="fc" id="L136">                        status -&gt; finishAnalysis(</span>
+                                attempt,
+                                finalPayload,
+                                finalReportedModel
+                        )
+                )
+        );
+    }
+
+    private AnalysisAttempt beginAnalysis(
+            Long suggestionId
+    ) {
+
+<span class="fc" id="L149">        requireActiveStaffAccount();</span>
+
+<span class="fc" id="L151">        PurchaseSuggestion suggestion =</span>
+<span class="fc" id="L152">                lockSuggestion(suggestionId);</span>
+
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        if (suggestion.getStatus()</span>
+                != PurchaseSuggestionStatus.PENDING) {
+
+<span class="fc" id="L157">            throw new PurchaseSuggestionAnalysisConflictException(</span>
+                    &quot;Only pending purchase suggestions can be analyzed.&quot;
+            );
+        }
+
+<span class="fc" id="L162">        aiResultRepository</span>
+<span class="fc" id="L163">                .findFirstByPurchaseSuggestion_IdOrderByCreatedAtDescIdDesc(</span>
+                        suggestionId
+                )
+<span class="fc" id="L166">                .ifPresent(this::handlePreviousAttempt);</span>
+
+<span class="fc" id="L168">        AiProviderMetadata metadata =</span>
+<span class="fc" id="L169">                Objects.requireNonNull(</span>
+<span class="fc" id="L170">                        provider.metadata(),</span>
+                        &quot;AI provider metadata is required.&quot;
+                );
+
+<span class="fc" id="L174">        AiSuggestionResult result =</span>
+                new AiSuggestionResult(
+                        suggestion,
+<span class="fc" id="L177">                        metadata.provider(),</span>
+<span class="fc" id="L178">                        metadata.requestedModel(),</span>
+<span class="fc" id="L179">                        metadata.promptVersion()</span>
+                );
+
+<span class="fc" id="L182">        AiSuggestionResult saved =</span>
+<span class="fc" id="L183">                aiResultRepository.saveAndFlush(result);</span>
+
+<span class="fc" id="L185">        return new AnalysisAttempt(</span>
+<span class="fc" id="L186">                saved.getId(),</span>
+<span class="fc" id="L187">                suggestion.getId(),</span>
+<span class="fc" id="L188">                suggestion.getSuggestedTitle(),</span>
+<span class="fc" id="L189">                suggestion.getDescription(),</span>
+                metadata
+        );
+    }
+
+    private void handlePreviousAttempt(
+            AiSuggestionResult previous
+    ) {
+
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (previous.getProcessingStatus()</span>
+                != AiProcessingStatus.PENDING) {
+
+<span class="fc" id="L201">            return;</span>
+        }
+
+<span class="fc" id="L204">        OffsetDateTime expirationThreshold =</span>
+<span class="fc" id="L205">                OffsetDateTime.now(ZoneOffset.UTC)</span>
+<span class="fc" id="L206">                        .minus(PENDING_TIMEOUT);</span>
+
+<span class="fc" id="L208">        if (previous.getCreatedAt()</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">                .isAfter(expirationThreshold)) {</span>
+
+<span class="fc" id="L211">            throw new PurchaseSuggestionAnalysisConflictException(</span>
+                    &quot;AI analysis is already in progress.&quot;
+            );
+        }
+
+<span class="fc" id="L216">        previous.setSuggestedCategories(null);</span>
+
+<span class="fc" id="L218">        previous.setDuplicateCandidates(null);</span>
+
+<span class="fc" id="L220">        previous.setProcessingStatus(</span>
+                AiProcessingStatus.FAILED
+        );
+
+<span class="fc" id="L224">        aiResultRepository.saveAndFlush(previous);</span>
+
+<span class="fc" id="L226">        LOGGER.warn(</span>
+                &quot;Recovered stale AI analysis attempt {}.&quot;,
+<span class="fc" id="L228">                previous.getId()</span>
+        );
+<span class="fc" id="L230">    }</span>
+
+    private String validateReportedModel(
+            AiProviderMetadata metadata,
+            String reportedModel
+    ) {
+
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        if (reportedModel == null) {</span>
+
+<span class="fc" id="L239">            return null;</span>
+        }
+
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        if (metadata.provider() != AiProviderType.GEMINI) {</span>
+
+<span class="fc" id="L244">            throw new IllegalStateException(</span>
+                    &quot;The selected AI provider cannot report a model.&quot;
+            );
+        }
+
+<span class="fc" id="L249">        return reportedModel;</span>
+    }
+
+    private PurchaseSuggestionAnalysisResult finishAnalysis(
+            AnalysisAttempt attempt,
+            AnalysisPayload payload,
+            String reportedModel
+    ) {
+
+<span class="fc" id="L258">        lockSuggestion(attempt.purchaseSuggestionId());</span>
+
+<span class="fc" id="L260">        AiSuggestionResult result =</span>
+<span class="fc" id="L261">                aiResultRepository.findById(attempt.id())</span>
+<span class="fc" id="L262">                        .orElseThrow(() -&gt;</span>
+<span class="nc" id="L263">                                new IllegalStateException(</span>
+                                        &quot;AI analysis attempt is missing.&quot;
+                                )
+                        );
+
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        if (result.getProcessingStatus()</span>
+                != AiProcessingStatus.PENDING) {
+
+<span class="fc" id="L271">            return toResult(result, attempt, null);</span>
+        }
+
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (reportedModel != null) {</span>
+
+<span class="fc" id="L276">            result.recordReportedModel(reportedModel);</span>
+        }
+
+<span class="fc bfc" id="L279" title="All 2 branches covered.">        if (payload == null) {</span>
+
+<span class="fc" id="L281">            result.setSuggestedCategories(null);</span>
+
+<span class="fc" id="L283">            result.setDuplicateCandidates(null);</span>
+
+<span class="fc" id="L285">            result.setProcessingStatus(</span>
+                    AiProcessingStatus.FAILED
+            );
+
+        } else {
+
+<span class="fc" id="L291">            result.setSuggestedCategories(</span>
+<span class="fc" id="L292">                    payload.categories()</span>
+            );
+
+<span class="fc" id="L295">            result.setDuplicateCandidates(</span>
+<span class="fc" id="L296">                    payload.duplicates()</span>
+            );
+
+<span class="fc" id="L299">            result.setProcessingStatus(</span>
+                    AiProcessingStatus.COMPLETED
+            );
+        }
+
+<span class="fc" id="L304">        AiSuggestionResult saved =</span>
+<span class="fc" id="L305">                aiResultRepository.saveAndFlush(result);</span>
+
+<span class="fc" id="L307">        return toResult(</span>
+                saved,
+                attempt,
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                payload == null ? null : payload.output()</span>
+        );
+    }
+
+    private AnalysisPayload createPayload(
+            PurchaseSuggestionAnalysisInput input,
+            PurchaseSuggestionAnalysisOutput output
+    ) {
+
+<span class="fc" id="L319">        List&lt;Map&lt;String, Object&gt;&gt; categories =</span>
+<span class="fc" id="L320">                output.suggestedCategories()</span>
+<span class="fc" id="L321">                        .stream()</span>
+<span class="fc" id="L322">                        .map(recommendation -&gt; {</span>
+
+<span class="fc" id="L324">                            String categoryName =</span>
+<span class="fc" id="L325">                                    input.allowedCategories()</span>
+<span class="fc" id="L326">                                            .stream()</span>
+<span class="fc" id="L327">                                            .filter(category -&gt;</span>
+<span class="fc" id="L328">                                                    category.code()</span>
+<span class="fc" id="L329">                                                            .equals(</span>
+<span class="fc" id="L330">                                                                    recommendation.code()</span>
+                                                            )
+                                            )
+<span class="fc" id="L333">                                            .findFirst()</span>
+<span class="fc" id="L334">                                            .orElseThrow()</span>
+<span class="fc" id="L335">                                            .name();</span>
+
+<span class="fc" id="L337">                            return Map.&lt;String, Object&gt;of(</span>
+<span class="fc" id="L338">                                    &quot;code&quot;, recommendation.code(),</span>
+                                    &quot;name&quot;, categoryName,
+                                    &quot;confidence&quot;,
+<span class="fc" id="L341">                                    recommendation.confidence()</span>
+                            );
+                        })
+<span class="fc" id="L344">                        .toList();</span>
+
+<span class="fc" id="L346">        List&lt;Map&lt;String, Object&gt;&gt; duplicates =</span>
+<span class="fc" id="L347">                output.duplicateCandidates()</span>
+<span class="fc" id="L348">                        .stream()</span>
+<span class="fc" id="L349">                        .map(recommendation -&gt; {</span>
+
+<span class="fc" id="L351">                            String title =</span>
+<span class="fc" id="L352">                                    input.catalogCandidates()</span>
+<span class="fc" id="L353">                                            .stream()</span>
+<span class="fc" id="L354">                                            .filter(candidate -&gt;</span>
+<span class="fc" id="L355">                                                    candidate.titleId()</span>
+<span class="fc" id="L356">                                                            .equals(</span>
+<span class="fc" id="L357">                                                                    recommendation.titleId()</span>
+                                                            )
+                                            )
+<span class="fc" id="L360">                                            .findFirst()</span>
+<span class="fc" id="L361">                                            .orElseThrow()</span>
+<span class="fc" id="L362">                                            .title();</span>
+
+<span class="fc" id="L364">                            return Map.&lt;String, Object&gt;of(</span>
+                                    &quot;titleId&quot;,
+<span class="fc" id="L366">                                    recommendation.titleId(),</span>
+                                    &quot;title&quot;, title,
+                                    &quot;similarity&quot;,
+<span class="fc" id="L369">                                    recommendation.similarity(),</span>
+                                    &quot;reason&quot;,
+<span class="fc" id="L371">                                    recommendation.reason()</span>
+                            );
+                        })
+<span class="fc" id="L374">                        .toList();</span>
+
+<span class="fc" id="L376">        return new AnalysisPayload(</span>
+                output,
+                categories,
+                duplicates
+        );
+    }
+
+    private PurchaseSuggestionAnalysisResult toResult(
+            AiSuggestionResult result,
+            AnalysisAttempt attempt,
+            PurchaseSuggestionAnalysisOutput output
+    ) {
+
+<span class="fc" id="L389">        return new PurchaseSuggestionAnalysisResult(</span>
+<span class="fc" id="L390">                result.getId(),</span>
+<span class="fc" id="L391">                attempt.purchaseSuggestionId(),</span>
+<span class="fc" id="L392">                result.getProcessingStatus(),</span>
+<span class="fc" id="L393">                result.getCreatedAt(),</span>
+                output
+        );
+    }
+
+    private PurchaseSuggestion lockSuggestion(
+            Long suggestionId
+    ) {
+
+<span class="fc" id="L402">        return suggestionRepository</span>
+<span class="fc" id="L403">                .findByIdForUpdate(suggestionId)</span>
+<span class="fc" id="L404">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L405">                        new PurchaseSuggestionNotFoundException(</span>
+                                suggestionId
+                        )
+                );
+    }
+
+    private void validateSuggestionId(Long suggestionId) {
+
+<span class="fc bfc" id="L413" title="All 4 branches covered.">        if (suggestionId == null || suggestionId &lt;= 0) {</span>
+
+<span class="fc" id="L415">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Purchase suggestion ID must be positive.&quot;
+            );
+        }
+<span class="fc" id="L419">    }</span>
+
+    private void requireActiveStaffAccount() {
+
+        Authentication authentication = SecurityContextHolder
+<span class="fc" id="L424">                .getContext()</span>
+<span class="fc" id="L425">                .getAuthentication();</span>
+
+<span class="pc bpc" id="L427" title="1 of 2 branches missed.">        if (authentication == null</span>
+<span class="pc bpc" id="L428" title="2 of 4 branches missed.">                || !authentication.isAuthenticated()</span>
+                || authentication instanceof AnonymousAuthenticationToken) {
+
+<span class="nc" id="L431">            throw new AccessDeniedException(</span>
+                    &quot;Staff authentication is required.&quot;
+            );
+        }
+
+<span class="fc" id="L436">        AppUser account = appUserRepository</span>
+<span class="fc" id="L437">                .findWithRolesByEmailIgnoreCase(</span>
+<span class="fc" id="L438">                        authentication.getName()</span>
+                )
+<span class="fc" id="L440">                .filter(AppUser::isEnabled)</span>
+<span class="fc" id="L441">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L442">                        new AccessDeniedException(</span>
+                                &quot;The authenticated account is unavailable.&quot;
+                        )
+                );
+
+<span class="fc" id="L447">        boolean staff = account.getRoles()</span>
+<span class="fc" id="L448">                .stream()</span>
+<span class="fc" id="L449">                .anyMatch(role -&gt;</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">                        &quot;LIBRARIAN&quot;.equals(role.getName())</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">                                || &quot;ADMIN&quot;.equals(role.getName())</span>
+                );
+
+<span class="fc bfc" id="L454" title="All 2 branches covered.">        if (!staff) {</span>
+
+<span class="fc" id="L456">            throw new AccessDeniedException(</span>
+                    &quot;An active staff role is required.&quot;
+            );
+        }
+<span class="fc" id="L460">    }</span>
+
+<span class="fc" id="L462">    private record AnalysisAttempt(</span>
+
+            Long id,
+
+            Long purchaseSuggestionId,
+
+            String suggestedTitle,
+
+            String description,
+
+            AiProviderMetadata metadata
+
+    ) {
+    }
+
+<span class="fc" id="L477">    private record AnalysisPayload(</span>
+
+            PurchaseSuggestionAnalysisOutput output,
+
+            List&lt;Map&lt;String, Object&gt;&gt; categories,
+
+            List&lt;Map&lt;String, Object&gt;&gt; duplicates
+
+    ) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

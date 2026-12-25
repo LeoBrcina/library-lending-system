@@ -1,0 +1,522 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookTitleApiController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api</a> &gt; <span class="el_source">BookTitleApiController.java</span></div><h1>BookTitleApiController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api;
+
+import hr.algebra.librarylendingsystem.service.BookTitleService;
+import hr.algebra.librarylendingsystem.service.dto.BookCatalogSearchCriteria;
+import hr.algebra.librarylendingsystem.service.dto.BookTitleDetails;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
+import hr.algebra.librarylendingsystem.web.api.dto.BookTitleCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.BookTitleDetailsResponse;
+import hr.algebra.librarylendingsystem.web.api.dto.BookTitlePageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.net.URI;
+
+@Tag(
+        name = &quot;Book Titles&quot;,
+        description = &quot;Public catalog search and staff-managed Book Title lifecycle&quot;
+)
+@RestController
+@RequestMapping(&quot;/api/v1/book-titles&quot;)
+public class BookTitleApiController {
+
+    private final BookTitleService bookTitleService;
+
+    public BookTitleApiController(
+            BookTitleService bookTitleService
+<span class="fc" id="L50">    ) {</span>
+<span class="fc" id="L51">        this.bookTitleService = bookTitleService;</span>
+<span class="fc" id="L52">    }</span>
+
+    @Operation(
+            operationId = &quot;searchBookTitles&quot;,
+            summary = &quot;Search Book Titles&quot;,
+            description = &quot;&quot;&quot;
+                    Public paginated catalog search with optional text,
+                    category and active-status filters.
+
+                    Allowed sortBy fields: id, title, authors, isbn
+                    and publicationYear.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
+                    &quot;&quot;&quot;
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Paginated search results&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation = BookTitlePageResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid paging, sorting or filter parameters&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public BookTitlePageResponse search(
+            @Parameter(
+                    description = &quot;Optional text to search for&quot;,
+                    example = &quot;Java&quot;
+            )
+            @RequestParam(defaultValue = &quot;&quot;) String searchText,
+
+            @Parameter(
+                    description = &quot;Optional positive category identifier&quot;,
+                    example = &quot;5&quot;
+            )
+            @RequestParam(required = false) Long categoryId,
+
+            @Parameter(
+                    description = &quot;Filter by active or inactive Book Titles&quot;
+            )
+            @RequestParam(required = false) Boolean active,
+
+            @Parameter(
+                    description = &quot;Zero-based page number&quot;,
+                    example = &quot;0&quot;
+            )
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+
+            @Parameter(
+                    description = &quot;Page size, from 1 through 100&quot;,
+                    example = &quot;10&quot;
+            )
+            @RequestParam(defaultValue = &quot;10&quot;) int size,
+
+            @Parameter(
+                    description = &quot;Allowed field used to sort results&quot;,
+                    schema = @Schema(
+                            allowableValues = {
+                                    &quot;id&quot;,
+                                    &quot;title&quot;,
+                                    &quot;authors&quot;,
+                                    &quot;isbn&quot;,
+                                    &quot;publicationYear&quot;
+                            }
+                    )
+            )
+            @RequestParam(defaultValue = &quot;title&quot;) String sortBy,
+
+            @Parameter(
+                    description = &quot;True for ascending, false for descending&quot;
+            )
+            @RequestParam(defaultValue = &quot;true&quot;) boolean ascending
+    ) {
+<span class="fc" id="L140">        BookCatalogSearchCriteria criteria =</span>
+                new BookCatalogSearchCriteria(
+                        searchText,
+                        categoryId,
+                        active,
+                        page,
+                        size,
+                        sortBy,
+                        ascending
+                );
+
+<span class="fc" id="L151">        return BookTitlePageResponse.from(</span>
+<span class="fc" id="L152">                bookTitleService.search(criteria)</span>
+        );
+    }
+
+    @Operation(
+            operationId = &quot;getBookTitle&quot;,
+            summary = &quot;Get Book Title details&quot;,
+            description = &quot;&quot;&quot;
+                    Public retrieval of Book Title metadata and categories.
+                    Inactive Book Titles remain readable.
+                    &quot;&quot;&quot;
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Book Title details&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation = BookTitleDetailsResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Malformed Book Title identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Book Title not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            )
+    })
+    @GetMapping(
+            value = &quot;/{id}&quot;,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public BookTitleDetailsResponse findById(
+            @Parameter(description = &quot;Book Title identifier&quot;, example = &quot;42&quot;)
+            @PathVariable Long id
+    ) {
+<span class="fc" id="L200">        return BookTitleDetailsResponse.from(</span>
+<span class="fc" id="L201">                bookTitleService.findById(id)</span>
+        );
+    }
+
+    @Operation(
+            operationId = &quot;createBookTitle&quot;,
+            summary = &quot;Create a Book Title&quot;,
+            description = &quot;&quot;&quot;
+                    Creates a Book Title with its selected categories.
+
+                    Requires LIBRARIAN or ADMIN role, an authenticated
+                    browser session and a valid CSRF header.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(name = &quot;sessionCookie&quot;),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;201&quot;,
+                    description = &quot;Book Title created&quot;,
+                    headers = @Header(
+                            name = &quot;Location&quot;,
+                            description = &quot;URI of the newly created Book Title&quot;
+                    ),
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation = BookTitleDetailsResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid Book Title metadata or categories&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient role or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @PostMapping(
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity&lt;BookTitleDetailsResponse&gt; create(
+            @Valid @RequestBody BookTitleCreateRequest request
+    ) {
+<span class="fc" id="L267">        BookTitleDetails created = bookTitleService.create(</span>
+<span class="fc" id="L268">                request.toCommand()</span>
+        );
+
+<span class="fc" id="L271">        URI location = URI.create(</span>
+<span class="fc" id="L272">                &quot;/api/v1/book-titles/&quot; + created.id()</span>
+        );
+
+<span class="fc" id="L275">        return ResponseEntity</span>
+<span class="fc" id="L276">                .created(location)</span>
+<span class="fc" id="L277">                .body(BookTitleDetailsResponse.from(created));</span>
+    }
+
+    @Operation(
+            operationId = &quot;updateBookTitle&quot;,
+            summary = &quot;Update a Book Title&quot;,
+            description = &quot;&quot;&quot;
+                    Replaces editable Book Title metadata and synchronizes
+                    its categories using the submitted request.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(name = &quot;sessionCookie&quot;),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Updated Book Title details&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation = BookTitleDetailsResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid identifier or request data&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Book Title not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient role or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @PutMapping(
+            value = &quot;/{id}&quot;,
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public BookTitleDetailsResponse update(
+            @Parameter(description = &quot;Book Title identifier&quot;, example = &quot;42&quot;)
+            @PathVariable Long id,
+            @Valid @RequestBody BookTitleCreateRequest request
+    ) {
+<span class="fc" id="L349">        BookTitleDetails updated = bookTitleService.update(</span>
+                id,
+<span class="fc" id="L351">                request.toCommand()</span>
+        );
+
+<span class="fc" id="L354">        return BookTitleDetailsResponse.from(updated);</span>
+    }
+
+    @Operation(
+            operationId = &quot;deactivateBookTitle&quot;,
+            summary = &quot;Deactivate a Book Title&quot;,
+            description = &quot;&quot;&quot;
+                    Marks a Book Title inactive without removing history.
+
+                    Deactivation is rejected if the title has active
+                    loans, active reservations or copies in circulation.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(name = &quot;sessionCookie&quot;),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;204&quot;,
+                    description = &quot;Book Title deactivated&quot;,
+                    content = @Content
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Malformed Book Title identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Book Title not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;409&quot;,
+                    description = &quot;Already inactive or active circulation prevents deactivation&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient role or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @PostMapping(&quot;/{id}/deactivate&quot;)
+    public ResponseEntity&lt;Void&gt; deactivate(
+            @Parameter(description = &quot;Book Title identifier&quot;, example = &quot;42&quot;)
+            @PathVariable Long id
+    ) {
+        try {
+<span class="fc" id="L427">            bookTitleService.deactivate(id);</span>
+<span class="fc" id="L428">        } catch (InvalidBookTitleException exception) {</span>
+<span class="fc" id="L429">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+<span class="fc" id="L431">                    exception.getMessage(),</span>
+                    exception
+            );
+<span class="fc" id="L434">        }</span>
+
+<span class="fc" id="L436">        return ResponseEntity.noContent().build();</span>
+    }
+
+    @Operation(
+            operationId = &quot;deleteBookTitle&quot;,
+            summary = &quot;Permanently delete a Book Title&quot;,
+            description = &quot;&quot;&quot;
+                    Permanently deletes a Book Title only when it has
+                    no Physical Copies and no reservation history.
+
+                    Deactivate the Book Title instead when permanent
+                    deletion is prohibited.
+
+                    Requires LIBRARIAN or ADMIN and a valid CSRF token.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(name = &quot;sessionCookie&quot;),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;204&quot;,
+                    description = &quot;Book Title permanently deleted&quot;,
+                    content = @Content
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Malformed Book Title identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Book Title not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;409&quot;,
+                    description = &quot;Copies or reservation history prevent deletion&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(implementation = ProblemDetail.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient role or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @DeleteMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;Void&gt; delete(
+            @Parameter(description = &quot;Book Title identifier&quot;, example = &quot;42&quot;)
+            @PathVariable Long id
+    ) {
+        try {
+<span class="fc" id="L510">            bookTitleService.delete(id);</span>
+<span class="fc" id="L511">        } catch (InvalidBookTitleException exception) {</span>
+<span class="fc" id="L512">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+<span class="fc" id="L514">                    exception.getMessage(),</span>
+                    exception
+            );
+<span class="fc" id="L517">        }</span>
+
+<span class="fc" id="L519">        return ResponseEntity.noContent().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DemoDataProvisioningService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.demo</a> &gt; <span class="el_source">DemoDataProvisioningService.java</span></div><h1>DemoDataProvisioningService.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.demo;
+
+import hr.algebra.librarylendingsystem.domain.AppUser;
+import hr.algebra.librarylendingsystem.domain.BookCopy;
+import hr.algebra.librarylendingsystem.domain.Loan;
+import hr.algebra.librarylendingsystem.domain.Role;
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import hr.algebra.librarylendingsystem.repository.BookCopyRepository;
+import hr.algebra.librarylendingsystem.repository.LoanRepository;
+import hr.algebra.librarylendingsystem.repository.RoleRepository;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+
+@Service
+@Profile(&quot;demo&quot;)
+public class DemoDataProvisioningService {
+
+    private final AppUserRepository appUserRepository;
+    private final RoleRepository roleRepository;
+    private final BookCopyRepository bookCopyRepository;
+    private final LoanRepository loanRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public DemoDataProvisioningService(
+            AppUserRepository appUserRepository,
+            RoleRepository roleRepository,
+            BookCopyRepository bookCopyRepository,
+            LoanRepository loanRepository,
+            PasswordEncoder passwordEncoder
+<span class="fc" id="L36">    ) {</span>
+<span class="fc" id="L37">        this.appUserRepository = appUserRepository;</span>
+<span class="fc" id="L38">        this.roleRepository = roleRepository;</span>
+<span class="fc" id="L39">        this.bookCopyRepository = bookCopyRepository;</span>
+<span class="fc" id="L40">        this.loanRepository = loanRepository;</span>
+<span class="fc" id="L41">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L42">    }</span>
+
+    @Transactional
+    public void provision(
+            String memberPassword,
+            String librarianPassword
+    ) {
+<span class="fc" id="L49">        validatePassword(memberPassword, &quot;Member&quot;);</span>
+<span class="fc" id="L50">        validatePassword(librarianPassword, &quot;Librarian&quot;);</span>
+
+<span class="fc" id="L52">        Role memberRole = findRole(&quot;MEMBER&quot;);</span>
+<span class="fc" id="L53">        Role librarianRole = findRole(&quot;LIBRARIAN&quot;);</span>
+
+<span class="fc" id="L55">        AppUser firstMember = findOrCreateUser(</span>
+                &quot;demo.member.one@library.test&quot;,
+                memberPassword,
+                &quot;Anna&quot;,
+                &quot;Horvat&quot;,
+                memberRole
+        );
+
+<span class="fc" id="L63">        AppUser secondMember = findOrCreateUser(</span>
+                &quot;demo.member.two@library.test&quot;,
+                memberPassword,
+                &quot;Marko&quot;,
+                &quot;Kovač&quot;,
+                memberRole
+        );
+
+<span class="fc" id="L71">        AppUser librarian = findOrCreateUser(</span>
+                &quot;demo.librarian@library.test&quot;,
+                librarianPassword,
+                &quot;Petra&quot;,
+                &quot;Novak&quot;,
+                librarianRole
+        );
+
+<span class="fc" id="L79">        LocalDate today = LocalDate.now(ZoneOffset.UTC);</span>
+
+<span class="fc" id="L81">        createLoanIfMissing(</span>
+                &quot;DEMO-002&quot;,
+                firstMember,
+                librarian,
+<span class="fc" id="L85">                today.plusDays(7)</span>
+        );
+
+<span class="fc" id="L88">        createLoanIfMissing(</span>
+                &quot;DEMO-006&quot;,
+                firstMember,
+                librarian,
+<span class="fc" id="L92">                today.minusDays(3)</span>
+        );
+
+<span class="fc" id="L95">        createLoanIfMissing(</span>
+                &quot;DEMO-011&quot;,
+                secondMember,
+                librarian,
+<span class="fc" id="L99">                today.plusDays(14)</span>
+        );
+<span class="fc" id="L101">    }</span>
+
+    private void validatePassword(
+            String password,
+            String accountType
+    ) {
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        if (password == null</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                || password.length() &lt; 12</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                || password.getBytes(StandardCharsets.UTF_8).length &gt; 72) {</span>
+<span class="fc" id="L110">            throw new IllegalStateException(</span>
+                    accountType + &quot; demo password must be between &quot; +
+                            &quot;12 characters and 72 UTF-8 bytes.&quot;
+            );
+        }
+<span class="fc" id="L115">    }</span>
+
+    private Role findRole(String name) {
+<span class="fc" id="L118">        return roleRepository.findByName(name)</span>
+<span class="pc" id="L119">                .orElseThrow(() -&gt; new IllegalStateException(</span>
+                        &quot;Required demo role is missing: &quot; + name
+                ));
+    }
+
+    private AppUser findOrCreateUser(
+            String email,
+            String password,
+            String firstName,
+            String lastName,
+            Role role
+    ) {
+<span class="fc" id="L131">        return appUserRepository.findByEmailIgnoreCase(email)</span>
+<span class="fc" id="L132">                .map(existing -&gt; {</span>
+<span class="fc" id="L133">                    boolean hasRequiredRole = existing.getRoles()</span>
+<span class="fc" id="L134">                            .stream()</span>
+<span class="fc" id="L135">                            .anyMatch(existingRole -&gt;</span>
+<span class="fc" id="L136">                                    role.getName().equals(</span>
+<span class="fc" id="L137">                                            existingRole.getName()</span>
+                                    )
+                            );
+
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">                    if (!hasRequiredRole) {</span>
+<span class="nc" id="L142">                        throw new IllegalStateException(</span>
+                                &quot;Existing demo account has an unexpected role: &quot;
+                                        + email
+                        );
+                    }
+
+<span class="fc" id="L148">                    return existing;</span>
+                })
+<span class="fc" id="L150">                .orElseGet(() -&gt; {</span>
+<span class="fc" id="L151">                    AppUser user = new AppUser(</span>
+                            email,
+<span class="fc" id="L153">                            passwordEncoder.encode(password),</span>
+                            firstName,
+                            lastName
+                    );
+
+<span class="fc" id="L158">                    user.addRole(role);</span>
+<span class="fc" id="L159">                    return appUserRepository.saveAndFlush(user);</span>
+                });
+    }
+
+    private void createLoanIfMissing(
+            String inventoryCode,
+            AppUser member,
+            AppUser librarian,
+            LocalDate dueDate
+    ) {
+<span class="fc" id="L169">        BookCopy copy = bookCopyRepository</span>
+<span class="fc" id="L170">                .findByInventoryCode(inventoryCode)</span>
+<span class="pc" id="L171">                .orElseThrow(() -&gt; new IllegalStateException(</span>
+                        &quot;Demo physical copy is missing: &quot; + inventoryCode
+                ));
+
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        if (bookCopyRepository.existsLoanHistory(copy.getId())) {</span>
+<span class="fc" id="L176">            return;</span>
+        }
+
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">        if (!&quot;AVAILABLE&quot;.equals(copy.getStatus())) {</span>
+<span class="nc" id="L180">            throw new IllegalStateException(</span>
+                    &quot;Demo copy must be available before loan creation: &quot;
+                            + inventoryCode
+            );
+        }
+
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">        if (bookCopyRepository.existsActiveAllocation(copy.getId())) {</span>
+<span class="nc" id="L187">            throw new IllegalStateException(</span>
+                    &quot;Demo copy has an active reservation allocation: &quot;
+                            + inventoryCode
+            );
+        }
+
+<span class="fc" id="L193">        Loan loan = new Loan(</span>
+                copy,
+                member,
+                librarian,
+                dueDate
+        );
+
+<span class="fc" id="L200">        loanRepository.saveAndFlush(loan);</span>
+
+<span class="fc" id="L202">        copy.setStatus(&quot;ON_LOAN&quot;);</span>
+<span class="fc" id="L203">        bookCopyRepository.saveAndFlush(copy);</span>
+<span class="fc" id="L204">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

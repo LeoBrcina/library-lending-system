@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PurchaseSuggestionReviewRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api.dto</a> &gt; <span class="el_source">PurchaseSuggestionReviewRequest.java</span></div><h1>PurchaseSuggestionReviewRequest.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api.dto;
+
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
+import hr.algebra.librarylendingsystem.web.api.json.StrictLongDeserializer;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+@Schema(
+        description = &quot;Final human acquisition decision and explicit confirmation selections&quot;
+)
+public record PurchaseSuggestionReviewRequest(
+
+        @Schema(
+                description = &quot;Final acquisition decision&quot;,
+                allowableValues = {
+                        &quot;APPROVED&quot;,
+                        &quot;REJECTED&quot;
+                },
+                example = &quot;APPROVED&quot;
+        )
+        @NotBlank(message = &quot;Select a final acquisition decision.&quot;)
+        @Pattern(
+                regexp = &quot;APPROVED|REJECTED&quot;,
+                message = &quot;Review decision must be APPROVED or REJECTED.&quot;
+        )
+        String decision,
+
+        @Schema(
+                description = &quot;Optional member-visible review notes&quot;,
+                example = &quot;Additional copies would be useful.&quot;
+        )
+        @Size(
+                max = 2000,
+                message = &quot;Review notes must not exceed 2000 characters.&quot;
+        )
+        String reviewNotes,
+
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Optional identifier of the completed AI analysis
+                        considered by the librarian.
+
+                        Omit or provide null for an independent manual review.
+
+                        When provided, the identifier must be a positive
+                        JSON integer, not a quoted string or decimal.
+                        &quot;&quot;&quot;,
+                example = &quot;629&quot;
+        )
+        @JsonDeserialize(
+                using = StrictLongDeserializer.class
+        )
+        @Positive(
+                message = &quot;The selected AI analysis ID must be positive.&quot;
+        )
+        Long reviewedAiResultId,
+
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Explicitly confirmed existing library category codes.
+                        Alternative categories may be selected.
+
+                        Provide an empty array if no categories are confirmed.
+                        &quot;&quot;&quot;,
+                example = &quot;[\&quot;TECHNOLOGY_COMPUTING\&quot;]&quot;
+        )
+        @NotNull(
+                message = &quot;Confirmed categories must be provided.&quot;
+        )
+        List&lt;
+                @NotBlank(
+                        message = &quot;Confirmed category code must not be blank.&quot;
+                )
+                @Size(
+                        max = 50,
+                        message = &quot;Confirmed category code must not exceed 50 characters.&quot;
+                )
+                        String
+                &gt; confirmedCategoryCodes,
+
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Explicitly confirmed existing catalog title IDs.
+
+                        When an AI analysis is selected, confirmed duplicates
+                        must belong to that analysis.
+
+                        Each identifier must be a positive JSON integer,
+                        not a quoted string or decimal.
+
+                        Provide an empty array if no duplicates are confirmed.
+                        &quot;&quot;&quot;,
+                example = &quot;[42]&quot;
+        )
+        @JsonDeserialize(
+                contentUsing = StrictLongDeserializer.class
+        )
+        @NotNull(
+                message = &quot;Confirmed duplicate titles must be provided.&quot;
+        )
+        List&lt;
+                @NotNull(
+                        message = &quot;Confirmed duplicate title ID is required.&quot;
+                )
+                @Positive(
+                        message = &quot;Confirmed duplicate title ID must be positive.&quot;
+                )
+                        Long
+                &gt; confirmedDuplicateTitleIds
+) {
+
+<span class="fc" id="L122">    public PurchaseSuggestionReviewRequest {</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        reviewNotes = reviewNotes == null</span>
+<span class="fc" id="L124">                ? null</span>
+<span class="fc" id="L125">                : reviewNotes.trim();</span>
+
+<span class="fc" id="L127">        confirmedCategoryCodes =</span>
+<span class="fc" id="L128">                normalizeCategoryCodes(</span>
+                        confirmedCategoryCodes
+                );
+
+<span class="fc" id="L132">        confirmedDuplicateTitleIds =</span>
+<span class="fc" id="L133">                immutableCopy(</span>
+                        confirmedDuplicateTitleIds
+                );
+<span class="fc" id="L136">    }</span>
+
+    public PurchaseSuggestionReviewCommand toCommand() {
+<span class="fc" id="L139">        return new PurchaseSuggestionReviewCommand(</span>
+<span class="fc" id="L140">                PurchaseSuggestionStatus.valueOf(decision),</span>
+                reviewNotes,
+                reviewedAiResultId,
+                confirmedCategoryCodes,
+                confirmedDuplicateTitleIds
+        );
+    }
+
+    private static List&lt;String&gt; normalizeCategoryCodes(
+            List&lt;String&gt; values
+    ) {
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (values == null) {</span>
+<span class="fc" id="L152">            return null;</span>
+        }
+
+<span class="fc" id="L155">        return values.stream()</span>
+<span class="fc" id="L156">                .map(value -&gt;</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                        value == null</span>
+<span class="fc" id="L158">                                ? null</span>
+<span class="fc" id="L159">                                : value.trim()</span>
+                )
+<span class="fc" id="L161">                .toList();</span>
+    }
+
+    private static &lt;T&gt; List&lt;T&gt; immutableCopy(
+            List&lt;T&gt; values
+    ) {
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (values == null) {</span>
+<span class="fc" id="L168">            return null;</span>
+        }
+
+<span class="fc" id="L171">        return Collections.unmodifiableList(</span>
+                new ArrayList&lt;&gt;(values)
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

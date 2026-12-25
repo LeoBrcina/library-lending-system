@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FineAccrual.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.domain</a> &gt; <span class="el_source">FineAccrual.java</span></div><h1>FineAccrual.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = &quot;fineaccruals&quot;)
+public class FineAccrual {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = &quot;id&quot;)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;loanid&quot;, nullable = false)
+    private Loan loan;
+
+    @Column(name = &quot;accrualdate&quot;, nullable = false)
+    private LocalDate accrualDate;
+
+    @Column(
+            name = &quot;amount&quot;,
+            nullable = false,
+            precision = 10,
+            scale = 2
+    )
+    private BigDecimal amount;
+
+<span class="fc" id="L40">    protected FineAccrual() {</span>
+        // Required by JPA.
+<span class="fc" id="L42">    }</span>
+
+    public FineAccrual(
+            Loan loan,
+            LocalDate accrualDate,
+            BigDecimal amount
+<span class="fc" id="L48">    ) {</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (loan == null) {</span>
+<span class="nc" id="L50">            throw new IllegalArgumentException(</span>
+                    &quot;Loan is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        if (accrualDate == null) {</span>
+<span class="nc" id="L56">            throw new IllegalArgumentException(</span>
+                    &quot;Accrual date is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (amount == null</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                || amount.compareTo(BigDecimal.ZERO) &lt;= 0) {</span>
+<span class="nc" id="L63">            throw new IllegalArgumentException(</span>
+                    &quot;Fine amount must be greater than zero.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        if (amount.scale() &gt; 2) {</span>
+<span class="nc" id="L69">            throw new IllegalArgumentException(</span>
+                    &quot;Fine amount must not exceed two decimal places.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (amount.precision() - amount.scale() &gt; 8) {</span>
+<span class="nc" id="L75">            throw new IllegalArgumentException(</span>
+                    &quot;Fine amount exceeds the supported range.&quot;
+            );
+        }
+
+<span class="fc" id="L80">        this.loan = loan;</span>
+<span class="fc" id="L81">        this.accrualDate = accrualDate;</span>
+<span class="fc" id="L82">        this.amount = amount;</span>
+<span class="fc" id="L83">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L86">        return id;</span>
+    }
+
+    public Loan getLoan() {
+<span class="fc" id="L90">        return loan;</span>
+    }
+
+    public LocalDate getAccrualDate() {
+<span class="fc" id="L94">        return accrualDate;</span>
+    }
+
+    public BigDecimal getAmount() {
+<span class="fc" id="L98">        return amount;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

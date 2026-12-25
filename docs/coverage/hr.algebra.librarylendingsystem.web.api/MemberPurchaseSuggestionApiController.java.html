@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MemberPurchaseSuggestionApiController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api</a> &gt; <span class="el_source">MemberPurchaseSuggestionApiController.java</span></div><h1>MemberPurchaseSuggestionApiController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api;
+
+import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.util.List;
+
+@Tag(
+        name = &quot;Member Purchase Suggestions&quot;,
+        description = &quot;Member submission and retrieval of personal purchase suggestions&quot;
+)
+@RestController
+@RequestMapping(&quot;/api/v1/member/purchase-suggestions&quot;)
+public class MemberPurchaseSuggestionApiController {
+
+    private static final String BASE_PATH =
+            &quot;/api/v1/member/purchase-suggestions&quot;;
+
+    private final PurchaseSuggestionService purchaseSuggestionService;
+
+    public MemberPurchaseSuggestionApiController(
+            PurchaseSuggestionService purchaseSuggestionService
+<span class="fc" id="L47">    ) {</span>
+<span class="fc" id="L48">        this.purchaseSuggestionService =</span>
+                purchaseSuggestionService;
+<span class="fc" id="L50">    }</span>
+
+    @Operation(
+            operationId = &quot;submitPurchaseSuggestion&quot;,
+            summary = &quot;Submit a purchase suggestion&quot;,
+            description = &quot;&quot;&quot;
+                    Creates a pending purchase suggestion for the
+                    authenticated member.
+
+                    The member identity and submission timestamp
+                    are determined by the application.
+
+                    Submission does not automatically invoke AI
+                    or create a catalog record.
+
+                    Requires MEMBER authority and a valid CSRF token.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            ),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;201&quot;,
+                    description = &quot;Purchase suggestion created&quot;,
+                    headers = @Header(
+                            name = &quot;Location&quot;,
+                            description = &quot;URI of the member's newly created suggestion&quot;
+                    ),
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation =
+                                            PurchaseSuggestionResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid purchase suggestion data&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient permissions or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @PostMapping(
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity&lt;PurchaseSuggestionResponse&gt; submit(
+            @Valid @RequestBody
+            PurchaseSuggestionCreateRequest request
+    ) {
+<span class="fc" id="L126">        PurchaseSuggestionSubmission submission =</span>
+<span class="fc" id="L127">                purchaseSuggestionService.submit(</span>
+<span class="fc" id="L128">                        request.toCommand()</span>
+                );
+
+<span class="fc" id="L131">        URI location = URI.create(</span>
+<span class="fc" id="L132">                BASE_PATH + &quot;/&quot; + submission.id()</span>
+        );
+
+<span class="fc" id="L135">        return ResponseEntity</span>
+<span class="fc" id="L136">                .created(location)</span>
+<span class="fc" id="L137">                .body(</span>
+<span class="fc" id="L138">                        PurchaseSuggestionResponse.from(</span>
+                                submission
+                        )
+                );
+    }
+
+    @Operation(
+            operationId = &quot;getMyPurchaseSuggestions&quot;,
+            summary = &quot;Retrieve personal purchase suggestion history&quot;,
+            description = &quot;&quot;&quot;
+                    Returns only suggestions belonging to the
+                    authenticated member.
+
+                    Includes pending, approved and rejected suggestions,
+                    ordered by submission timestamp descending and ID
+                    descending as a tie-breaker.
+
+                    Results are currently unpaginated.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Personal purchase suggestion history&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            array = @ArraySchema(
+                                    schema = @Schema(
+                                            implementation =
+                                                    PurchaseSuggestionResponse.class
+                                    )
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;An active MEMBER account is required&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @GetMapping(
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public List&lt;PurchaseSuggestionResponse&gt; findMySuggestions() {
+<span class="fc" id="L194">        return purchaseSuggestionService</span>
+<span class="fc" id="L195">                .findMySuggestions()</span>
+<span class="fc" id="L196">                .stream()</span>
+<span class="fc" id="L197">                .map(PurchaseSuggestionResponse::from)</span>
+<span class="fc" id="L198">                .toList();</span>
+    }
+
+    @Operation(
+            operationId = &quot;getMyPurchaseSuggestion&quot;,
+            summary = &quot;Retrieve an individual personal purchase suggestion&quot;,
+            description = &quot;&quot;&quot;
+                    Returns a suggestion belonging to the authenticated
+                    member, including the final status and member-visible
+                    review notes when available.
+
+                    A missing suggestion and a suggestion belonging
+                    to another member both return HTTP 404.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Purchase suggestion details&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation =
+                                            PurchaseSuggestionResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid purchase suggestion identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Purchase suggestion not found for the authenticated member&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;An active MEMBER account is required&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @GetMapping(
+            value = &quot;/{id}&quot;,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public PurchaseSuggestionResponse findMySuggestion(
+            @Parameter(
+                    description = &quot;Purchase suggestion identifier&quot;,
+                    example = &quot;961&quot;
+            )
+            @PathVariable Long id
+    ) {
+<span class="fc" id="L274">        return PurchaseSuggestionResponse.from(</span>
+<span class="fc" id="L275">                purchaseSuggestionService.findMySuggestion(id)</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

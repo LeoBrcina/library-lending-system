@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookCatalogQueryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">BookCatalogQueryService.java</span></div><h1>BookCatalogQueryService.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.BookCategory;
+import hr.algebra.librarylendingsystem.domain.BookTitle;
+import hr.algebra.librarylendingsystem.domain.Category;
+import hr.algebra.librarylendingsystem.repository.BookCategoryRepository;
+import hr.algebra.librarylendingsystem.repository.BookCopyRepository;
+import hr.algebra.librarylendingsystem.repository.BookTitleRepository;
+import hr.algebra.librarylendingsystem.repository.BookTitleSpecifications;
+import hr.algebra.librarylendingsystem.service.dto.BookCatalogCategory;
+import hr.algebra.librarylendingsystem.service.dto.BookCatalogItem;
+import hr.algebra.librarylendingsystem.service.dto.BookCatalogSearchCriteria;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@Service
+public class BookCatalogQueryService {
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+<span class="fc" id="L34">    private static final Set&lt;String&gt; ALLOWED_SORT_FIELDS = Set.of(</span>
+            &quot;id&quot;,
+            &quot;title&quot;,
+            &quot;authors&quot;,
+            &quot;isbn&quot;,
+            &quot;publicationYear&quot;
+    );
+
+    private final BookTitleRepository bookTitleRepository;
+    private final BookCategoryRepository bookCategoryRepository;
+    private final BookCopyRepository bookCopyRepository;
+
+    public BookCatalogQueryService(
+            BookTitleRepository bookTitleRepository,
+            BookCategoryRepository bookCategoryRepository,
+            BookCopyRepository bookCopyRepository
+<span class="fc" id="L50">    ) {</span>
+<span class="fc" id="L51">        this.bookTitleRepository = bookTitleRepository;</span>
+<span class="fc" id="L52">        this.bookCategoryRepository = bookCategoryRepository;</span>
+<span class="fc" id="L53">        this.bookCopyRepository = bookCopyRepository;</span>
+<span class="fc" id="L54">    }</span>
+
+    @Transactional(readOnly = true)
+    public Page&lt;BookCatalogItem&gt; search(
+            BookCatalogSearchCriteria criteria
+    ) {
+<span class="fc" id="L60">        validateSearchCriteria(criteria);</span>
+
+<span class="fc" id="L62">        String sortField = criteria.sortBy();</span>
+
+<span class="pc bpc" id="L64" title="2 of 4 branches missed.">        if (sortField == null || sortField.isBlank()) {</span>
+<span class="nc" id="L65">            sortField = &quot;title&quot;;</span>
+        }
+
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        Sort.Direction direction = criteria.ascending()</span>
+<span class="fc" id="L69">                ? Sort.Direction.ASC</span>
+<span class="fc" id="L70">                : Sort.Direction.DESC;</span>
+
+<span class="fc" id="L72">        Sort sort = Sort.by(direction, sortField);</span>
+
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (!&quot;id&quot;.equals(sortField)) {</span>
+<span class="fc" id="L75">            sort = sort.and(Sort.by(&quot;id&quot;).ascending());</span>
+        }
+
+<span class="fc" id="L78">        Pageable pageable = PageRequest.of(</span>
+<span class="fc" id="L79">                criteria.page(),</span>
+<span class="fc" id="L80">                criteria.size(),</span>
+                sort
+        );
+
+<span class="fc" id="L84">        Specification&lt;BookTitle&gt; specification = Specification.allOf(</span>
+<span class="fc" id="L85">                BookTitleSpecifications.containsText(</span>
+<span class="fc" id="L86">                        criteria.searchText()</span>
+                ),
+<span class="fc" id="L88">                BookTitleSpecifications.hasCategory(</span>
+<span class="fc" id="L89">                        criteria.categoryId()</span>
+                ),
+<span class="fc" id="L91">                BookTitleSpecifications.hasActiveStatus(</span>
+<span class="fc" id="L92">                        criteria.active()</span>
+                )
+        );
+
+<span class="fc" id="L96">        Page&lt;BookTitle&gt; titlePage = bookTitleRepository.findAll(</span>
+                specification,
+                pageable
+        );
+
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (titlePage.isEmpty()) {</span>
+<span class="fc" id="L102">            return new PageImpl&lt;&gt;(</span>
+<span class="fc" id="L103">                    List.of(),</span>
+                    pageable,
+<span class="fc" id="L105">                    titlePage.getTotalElements()</span>
+            );
+        }
+
+<span class="fc" id="L109">        List&lt;Long&gt; titleIds = titlePage.getContent()</span>
+<span class="fc" id="L110">                .stream()</span>
+<span class="fc" id="L111">                .map(BookTitle::getId)</span>
+<span class="fc" id="L112">                .toList();</span>
+
+<span class="fc" id="L114">        Map&lt;Long, List&lt;BookCatalogCategory&gt;&gt; categoriesByTitle =</span>
+<span class="fc" id="L115">                loadCatalogCategories(titleIds);</span>
+
+<span class="fc" id="L117">        Map&lt;Long, BookCopyRepository.BookCopyCountView&gt; copyCountsByTitle =</span>
+<span class="fc" id="L118">                loadCopyCounts(titleIds);</span>
+
+<span class="fc" id="L120">        return titlePage.map(title -&gt; {</span>
+<span class="fc" id="L121">            Long titleId = title.getId();</span>
+
+<span class="fc" id="L123">            List&lt;BookCatalogCategory&gt; categories =</span>
+<span class="fc" id="L124">                    categoriesByTitle.getOrDefault(</span>
+                            titleId,
+<span class="fc" id="L126">                            List.of()</span>
+                    );
+
+<span class="fc" id="L129">            BookCopyRepository.BookCopyCountView counts =</span>
+<span class="fc" id="L130">                    copyCountsByTitle.get(titleId);</span>
+
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            long totalCopies = counts == null</span>
+<span class="fc" id="L133">                    ? 0</span>
+<span class="fc" id="L134">                    : counts.getTotalCopies();</span>
+
+<span class="fc bfc" id="L136" title="All 2 branches covered.">            long availableCopies = counts == null</span>
+<span class="fc" id="L137">                    ? 0</span>
+<span class="fc" id="L138">                    : counts.getAvailableCopies();</span>
+
+<span class="fc" id="L140">            return new BookCatalogItem(</span>
+                    titleId,
+<span class="fc" id="L142">                    title.getTitle(),</span>
+<span class="fc" id="L143">                    title.getAuthors(),</span>
+<span class="fc" id="L144">                    title.getIsbn(),</span>
+<span class="fc" id="L145">                    title.isActive(),</span>
+                    categories,
+                    totalCopies,
+                    availableCopies
+            );
+        });
+    }
+
+    private void validateSearchCriteria(
+            BookCatalogSearchCriteria criteria
+    ) {
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (criteria == null) {</span>
+<span class="fc" id="L157">            throw new IllegalArgumentException(</span>
+                    &quot;Catalog search criteria are required.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (criteria.page() &lt; 0) {</span>
+<span class="fc" id="L163">            throw new IllegalArgumentException(</span>
+                    &quot;Page number cannot be negative.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (criteria.size() &lt; 1</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                || criteria.size() &gt; MAX_PAGE_SIZE) {</span>
+<span class="fc" id="L170">            throw new IllegalArgumentException(</span>
+                    &quot;Page size must be between 1 and &quot;
+                            + MAX_PAGE_SIZE + &quot;.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if (criteria.categoryId() != null</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                &amp;&amp; criteria.categoryId() &lt;= 0) {</span>
+<span class="fc" id="L178">            throw new IllegalArgumentException(</span>
+                    &quot;Category ID must be positive.&quot;
+            );
+        }
+
+<span class="fc" id="L183">        String sortBy = criteria.sortBy();</span>
+
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">        if (sortBy != null</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">                &amp;&amp; !sortBy.isBlank()</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                &amp;&amp; !ALLOWED_SORT_FIELDS.contains(sortBy)) {</span>
+<span class="fc" id="L188">            throw new IllegalArgumentException(</span>
+                    &quot;Unsupported catalog sort field: &quot; + sortBy
+            );
+        }
+<span class="fc" id="L192">    }</span>
+
+    private Map&lt;Long, List&lt;BookCatalogCategory&gt;&gt; loadCatalogCategories(
+            List&lt;Long&gt; titleIds
+    ) {
+<span class="fc" id="L197">        List&lt;BookCategory&gt; associations =</span>
+<span class="fc" id="L198">                bookCategoryRepository.findByBookTitle_IdIn(titleIds);</span>
+
+<span class="fc" id="L200">        Map&lt;Long, List&lt;BookCatalogCategory&gt;&gt; result = new HashMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        for (BookCategory association : associations) {</span>
+<span class="fc" id="L203">            Long titleId = association.getBookTitle().getId();</span>
+<span class="fc" id="L204">            Category category = association.getCategory();</span>
+
+<span class="fc" id="L206">            BookCatalogCategory catalogCategory =</span>
+                    new BookCatalogCategory(
+<span class="fc" id="L208">                            category.getId(),</span>
+<span class="fc" id="L209">                            category.getName(),</span>
+<span class="fc" id="L210">                            association.isPrimary()</span>
+                    );
+
+<span class="fc" id="L213">            result.computeIfAbsent(</span>
+                    titleId,
+<span class="fc" id="L215">                    ignored -&gt; new ArrayList&lt;&gt;()</span>
+<span class="fc" id="L216">            ).add(catalogCategory);</span>
+<span class="fc" id="L217">        }</span>
+
+<span class="fc" id="L219">        Comparator&lt;BookCatalogCategory&gt; categoryOrder =</span>
+<span class="fc" id="L220">                Comparator.comparing(</span>
+                        BookCatalogCategory::primary
+<span class="fc" id="L222">                ).reversed().thenComparing(</span>
+                        BookCatalogCategory::name
+<span class="fc" id="L224">                ).thenComparing(</span>
+                        BookCatalogCategory::id
+                );
+
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        for (List&lt;BookCatalogCategory&gt; categories : result.values()) {</span>
+<span class="fc" id="L229">            categories.sort(categoryOrder);</span>
+<span class="fc" id="L230">        }</span>
+
+<span class="fc" id="L232">        return result;</span>
+    }
+
+    private Map&lt;Long, BookCopyRepository.BookCopyCountView&gt; loadCopyCounts(
+            List&lt;Long&gt; titleIds
+    ) {
+<span class="fc" id="L238">        Map&lt;Long, BookCopyRepository.BookCopyCountView&gt; result =</span>
+                new HashMap&lt;&gt;();
+
+        for (BookCopyRepository.BookCopyCountView counts
+<span class="fc bfc" id="L242" title="All 2 branches covered.">                : bookCopyRepository.countCopiesByBookTitleIds(titleIds)) {</span>
+<span class="fc" id="L243">            result.put(counts.getBookTitleId(), counts);</span>
+<span class="fc" id="L244">        }</span>
+
+<span class="fc" id="L246">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

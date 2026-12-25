@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StubPurchaseSuggestionAiProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai</a> &gt; <span class="el_source">StubPurchaseSuggestionAiProvider.java</span></div><h1>StubPurchaseSuggestionAiProvider.java</h1><pre class="source lang-java linenums">
+package hr.algebra.librarylendingsystem.service.ai;
+
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisInput.CatalogCandidate;
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisInput.CategoryCandidate;
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisOutput.CategoryRecommendation;
+import hr.algebra.librarylendingsystem.service.ai
+        .PurchaseSuggestionAnalysisOutput.DuplicateRecommendation;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+@Component
+@ConditionalOnProperty(
+        prefix = &quot;library.ai&quot;,
+        name = &quot;provider&quot;,
+        havingValue = &quot;stub&quot;,
+        matchIfMissing = true
+)
+<span class="fc" id="L32">public class StubPurchaseSuggestionAiProvider</span>
+        implements PurchaseSuggestionAiProvider {
+
+    private static final int MAX_CATEGORY_RECOMMENDATIONS = 3;
+    private static final int MAX_DUPLICATE_CANDIDATES = 5;
+
+    private static final double MIN_DUPLICATE_SIMILARITY = 0.60;
+
+<span class="fc" id="L40">    private static final Map&lt;String, List&lt;String&gt;&gt; CATEGORY_KEYWORDS =</span>
+<span class="fc" id="L41">            Map.ofEntries(</span>
+<span class="fc" id="L42">                    Map.entry(</span>
+                            &quot;FICTION&quot;,
+<span class="fc" id="L44">                            List.of(</span>
+                                    &quot;novel&quot;, &quot;fiction&quot;, &quot;literature&quot;,
+                                    &quot;roman&quot;, &quot;knjizevnost&quot;, &quot;pripovijetka&quot;
+                            )
+                    ),
+<span class="fc" id="L49">                    Map.entry(</span>
+                            &quot;MYSTERY_THRILLER&quot;,
+<span class="fc" id="L51">                            List.of(</span>
+                                    &quot;mystery&quot;, &quot;thriller&quot;, &quot;detective&quot;,
+                                    &quot;crime&quot;, &quot;kriminalisticki&quot;,
+                                    &quot;detektiv&quot;, &quot;triler&quot;
+                            )
+                    ),
+<span class="fc" id="L57">                    Map.entry(</span>
+                            &quot;SCI_FI_FANTASY&quot;,
+<span class="fc" id="L59">                            List.of(</span>
+                                    &quot;science fiction&quot;, &quot;sci fi&quot;,
+                                    &quot;fantasy&quot;, &quot;space travel&quot;,
+                                    &quot;znanstvena fantastika&quot;,
+                                    &quot;fantastika&quot;, &quot;svemirski&quot;
+                            )
+                    ),
+<span class="fc" id="L66">                    Map.entry(</span>
+                            &quot;HISTORY&quot;,
+<span class="fc" id="L68">                            List.of(</span>
+                                    &quot;history&quot;, &quot;historical&quot;,
+                                    &quot;civilization&quot;, &quot;ancient&quot;,
+                                    &quot;povijest&quot;, &quot;povijesni&quot;,
+                                    &quot;civilizacija&quot;, &quot;antika&quot;
+                            )
+                    ),
+<span class="fc" id="L75">                    Map.entry(</span>
+                            &quot;BIOGRAPHY_MEMOIR&quot;,
+<span class="fc" id="L77">                            List.of(</span>
+                                    &quot;biography&quot;, &quot;autobiography&quot;,
+                                    &quot;memoir&quot;, &quot;biografija&quot;,
+                                    &quot;autobiografija&quot;, &quot;memoari&quot;
+                            )
+                    ),
+<span class="fc" id="L83">                    Map.entry(</span>
+                            &quot;SCIENCE&quot;,
+<span class="fc" id="L85">                            List.of(</span>
+                                    &quot;physics&quot;, &quot;chemistry&quot;,
+                                    &quot;biology&quot;, &quot;astronomy&quot;,
+                                    &quot;fizika&quot;, &quot;kemija&quot;,
+                                    &quot;biologija&quot;, &quot;astronomija&quot;
+                            )
+                    ),
+<span class="fc" id="L92">                    Map.entry(</span>
+                            &quot;TECHNOLOGY_COMPUTING&quot;,
+<span class="fc" id="L94">                            List.of(</span>
+                                    &quot;programming&quot;, &quot;software&quot;,
+                                    &quot;java&quot;, &quot;python&quot;, &quot;computing&quot;,
+                                    &quot;technology&quot;, &quot;database&quot;,
+                                    &quot;programiranje&quot;, &quot;racunalstvo&quot;,
+                                    &quot;tehnologija&quot;, &quot;baza podataka&quot;
+                            )
+                    ),
+<span class="fc" id="L102">                    Map.entry(</span>
+                            &quot;BUSINESS_ECONOMICS&quot;,
+<span class="fc" id="L104">                            List.of(</span>
+                                    &quot;business&quot;, &quot;economics&quot;,
+                                    &quot;finance&quot;, &quot;management&quot;,
+                                    &quot;poduzetnistvo&quot;, &quot;ekonomija&quot;,
+                                    &quot;financije&quot;, &quot;poslovanje&quot;
+                            )
+                    ),
+<span class="fc" id="L111">                    Map.entry(</span>
+                            &quot;PHILOSOPHY&quot;,
+<span class="fc" id="L113">                            List.of(</span>
+                                    &quot;philosophy&quot;, &quot;ethics&quot;,
+                                    &quot;logic&quot;, &quot;stoicism&quot;,
+                                    &quot;filozofija&quot;, &quot;etika&quot;,
+                                    &quot;logika&quot;, &quot;stoicizam&quot;
+                            )
+                    ),
+<span class="fc" id="L120">                    Map.entry(</span>
+                            &quot;CHILDRENS_LITERATURE&quot;,
+<span class="fc" id="L122">                            List.of(</span>
+                                    &quot;children&quot;, &quot;picture book&quot;,
+                                    &quot;fairy tale&quot;, &quot;kids&quot;,
+                                    &quot;djeca&quot;, &quot;djecja&quot;,
+                                    &quot;slikovnica&quot;, &quot;bajka&quot;
+                            )
+                    )
+            );
+
+    @Override
+    public AiProviderMetadata metadata() {
+
+<span class="fc" id="L134">        return AiProviderMetadata.stub();</span>
+    }
+
+    @Override
+    public PurchaseSuggestionAnalysisOutput analyze(
+            PurchaseSuggestionAnalysisInput input
+    ) {
+<span class="fc" id="L141">        Objects.requireNonNull(input, &quot;AI input is required.&quot;);</span>
+
+<span class="fc" id="L143">        String normalizedText = normalize(</span>
+<span class="fc" id="L144">                input.suggestedTitle() + &quot; &quot; + input.description()</span>
+        );
+
+<span class="fc" id="L147">        List&lt;CategoryRecommendation&gt; categories =</span>
+<span class="fc" id="L148">                recommendCategories(</span>
+                        normalizedText,
+<span class="fc" id="L150">                        input.allowedCategories()</span>
+                );
+
+<span class="fc" id="L153">        List&lt;DuplicateRecommendation&gt; duplicates =</span>
+<span class="fc" id="L154">                findDuplicateCandidates(</span>
+<span class="fc" id="L155">                        normalize(input.suggestedTitle()),</span>
+<span class="fc" id="L156">                        input.catalogCandidates()</span>
+                );
+
+<span class="fc" id="L159">        return new PurchaseSuggestionAnalysisOutput(</span>
+                categories,
+                duplicates
+        );
+    }
+
+    private List&lt;CategoryRecommendation&gt; recommendCategories(
+            String normalizedText,
+            List&lt;CategoryCandidate&gt; allowedCategories
+    ) {
+<span class="fc" id="L169">        List&lt;CategoryRecommendation&gt; recommendations =</span>
+                new ArrayList&lt;&gt;();
+
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (CategoryCandidate category : allowedCategories) {</span>
+<span class="fc" id="L173">            List&lt;String&gt; keywords = CATEGORY_KEYWORDS</span>
+<span class="fc" id="L174">                    .getOrDefault(category.code(), List.of());</span>
+
+<span class="fc" id="L176">            long matches = keywords.stream()</span>
+<span class="fc" id="L177">                    .filter(keyword -&gt;</span>
+<span class="fc" id="L178">                            containsKeyword(</span>
+                                    normalizedText,
+                                    keyword
+                            )
+                    )
+<span class="fc" id="L183">                    .count();</span>
+
+<span class="fc bfc" id="L185" title="All 2 branches covered.">            if (matches &gt; 0) {</span>
+<span class="fc" id="L186">                recommendations.add(</span>
+                        new CategoryRecommendation(
+<span class="fc" id="L188">                                category.code(),</span>
+<span class="fc" id="L189">                                categoryScore(matches)</span>
+                        )
+                );
+            }
+<span class="fc" id="L193">        }</span>
+
+<span class="fc" id="L195">        return recommendations.stream()</span>
+<span class="fc" id="L196">                .sorted(</span>
+<span class="fc" id="L197">                        Comparator.comparingDouble(</span>
+                                        CategoryRecommendation::confidence
+                                )
+<span class="fc" id="L200">                                .reversed()</span>
+<span class="fc" id="L201">                                .thenComparing(</span>
+                                        CategoryRecommendation::code
+                                )
+                )
+<span class="fc" id="L205">                .limit(MAX_CATEGORY_RECOMMENDATIONS)</span>
+<span class="fc" id="L206">                .toList();</span>
+    }
+
+    private boolean containsKeyword(
+            String normalizedText,
+            String keyword
+    ) {
+<span class="fc" id="L213">        String paddedText = &quot; &quot; + normalizedText + &quot; &quot;;</span>
+<span class="fc" id="L214">        String paddedKeyword = &quot; &quot; + normalize(keyword) + &quot; &quot;;</span>
+
+<span class="fc" id="L216">        return paddedText.contains(paddedKeyword);</span>
+    }
+
+    private double categoryScore(long matches) {
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        if (matches == 1) {</span>
+<span class="fc" id="L221">            return 0.65;</span>
+        }
+
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        if (matches == 2) {</span>
+<span class="fc" id="L225">            return 0.80;</span>
+        }
+
+<span class="fc" id="L228">        return 0.90;</span>
+    }
+
+    private List&lt;DuplicateRecommendation&gt; findDuplicateCandidates(
+            String normalizedSuggestedTitle,
+            List&lt;CatalogCandidate&gt; catalogCandidates
+    ) {
+<span class="fc" id="L235">        List&lt;DuplicateRecommendation&gt; recommendations =</span>
+                new ArrayList&lt;&gt;();
+
+<span class="pc bpc" id="L238" title="1 of 2 branches missed.">        if (normalizedSuggestedTitle.isBlank()) {</span>
+<span class="nc" id="L239">            return List.of();</span>
+        }
+
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        for (CatalogCandidate candidate : catalogCandidates) {</span>
+<span class="fc" id="L243">            String normalizedCatalogTitle = normalize(</span>
+<span class="fc" id="L244">                    candidate.title()</span>
+            );
+
+<span class="pc bpc" id="L247" title="1 of 2 branches missed.">            if (normalizedCatalogTitle.isBlank()) {</span>
+<span class="nc" id="L248">                continue;</span>
+            }
+
+<span class="fc bfc" id="L251" title="All 2 branches covered.">            if (normalizedSuggestedTitle.equals(</span>
+                    normalizedCatalogTitle
+            )) {
+<span class="fc" id="L254">                recommendations.add(</span>
+                        new DuplicateRecommendation(
+<span class="fc" id="L256">                                candidate.titleId(),</span>
+<span class="fc" id="L257">                                1.0,</span>
+                                &quot;Normalized titles match.&quot;
+                        )
+                );
+
+<span class="fc" id="L262">                continue;</span>
+            }
+
+<span class="fc" id="L265">            double similarity = calculateTitleSimilarity(</span>
+                    normalizedSuggestedTitle,
+                    normalizedCatalogTitle
+            );
+
+<span class="fc bfc" id="L270" title="All 2 branches covered.">            if (similarity &gt;= MIN_DUPLICATE_SIMILARITY) {</span>
+<span class="fc" id="L271">                recommendations.add(</span>
+                        new DuplicateRecommendation(
+<span class="fc" id="L273">                                candidate.titleId(),</span>
+<span class="fc" id="L274">                                similarity,</span>
+                                &quot;Titles share several words.&quot;
+                        )
+                );
+            }
+<span class="fc" id="L279">        }</span>
+
+<span class="fc" id="L281">        return recommendations.stream()</span>
+<span class="fc" id="L282">                .sorted(</span>
+<span class="fc" id="L283">                        Comparator.comparingDouble(</span>
+                                        DuplicateRecommendation::similarity
+                                )
+<span class="fc" id="L286">                                .reversed()</span>
+<span class="fc" id="L287">                                .thenComparing(</span>
+                                        DuplicateRecommendation::titleId
+                                )
+                )
+<span class="fc" id="L291">                .limit(MAX_DUPLICATE_CANDIDATES)</span>
+<span class="fc" id="L292">                .toList();</span>
+    }
+
+    private double calculateTitleSimilarity(
+            String firstTitle,
+            String secondTitle
+    ) {
+<span class="fc" id="L299">        Set&lt;String&gt; firstWords = words(firstTitle);</span>
+<span class="fc" id="L300">        Set&lt;String&gt; secondWords = words(secondTitle);</span>
+
+<span class="fc" id="L302">        Set&lt;String&gt; intersection = new HashSet&lt;&gt;(firstWords);</span>
+<span class="fc" id="L303">        intersection.retainAll(secondWords);</span>
+
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        if (intersection.size() &lt; 2) {</span>
+<span class="fc" id="L306">            return 0.0;</span>
+        }
+
+<span class="fc" id="L309">        Set&lt;String&gt; union = new HashSet&lt;&gt;(firstWords);</span>
+<span class="fc" id="L310">        union.addAll(secondWords);</span>
+
+<span class="pc bpc" id="L312" title="1 of 2 branches missed.">        if (union.isEmpty()) {</span>
+<span class="nc" id="L313">            return 0.0;</span>
+        }
+
+<span class="fc" id="L316">        return (double) intersection.size() / union.size();</span>
+    }
+
+    private Set&lt;String&gt; words(String normalizedText) {
+<span class="pc bpc" id="L320" title="1 of 2 branches missed.">        if (normalizedText.isBlank()) {</span>
+<span class="nc" id="L321">            return Set.of();</span>
+        }
+
+<span class="fc" id="L324">        return new HashSet&lt;&gt;(</span>
+<span class="fc" id="L325">                List.of(normalizedText.split(&quot; &quot;))</span>
+        );
+    }
+
+    private String normalize(String value) {
+<span class="pc bpc" id="L330" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L331">            return &quot;&quot;;</span>
+        }
+
+<span class="fc" id="L334">        return Normalizer.normalize(</span>
+                        value,
+                        Normalizer.Form.NFD
+                )
+<span class="fc" id="L338">                .replaceAll(&quot;\\p{M}+&quot;, &quot;&quot;)</span>
+<span class="fc" id="L339">                .toLowerCase(Locale.ROOT)</span>
+<span class="fc" id="L340">                .replaceAll(&quot;[^\\p{L}\\p{N}]+&quot;, &quot; &quot;)</span>
+<span class="fc" id="L341">                .trim();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

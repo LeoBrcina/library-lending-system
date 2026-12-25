@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api</a> &gt; <span class="el_source">ApiExceptionHandler.java</span></div><h1>ApiExceptionHandler.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api;
+
+import hr.algebra.librarylendingsystem.service.exception.BookCopyNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.DuplicateInventoryCodeException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookTitleException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionConfirmationException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisConflictException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionReviewConflictException;
+import hr.algebra.librarylendingsystem.web.api.dto.BookCopyCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionReviewRequest;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.net.URI;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+@RestControllerAdvice(
+        basePackageClasses = BookTitleApiController.class
+)
+<span class="fc" id="L39">public class ApiExceptionHandler</span>
+        extends ResponseEntityExceptionHandler {
+
+    @Override
+    protected ResponseEntity&lt;Object&gt; handleMethodArgumentNotValid(
+            MethodArgumentNotValidException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request
+    ) {
+<span class="fc" id="L49">        ProblemDetail problem = ProblemDetail.forStatusAndDetail(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Request validation failed.&quot;
+        );
+
+<span class="fc" id="L54">        Class&lt;?&gt; requestType = exception.getParameter()</span>
+<span class="fc" id="L55">                .getParameterType();</span>
+
+<span class="fc" id="L57">        problem.setTitle(</span>
+<span class="fc" id="L58">                validationTitle(requestType)</span>
+        );
+
+<span class="fc" id="L61">        List&lt;Map&lt;String, String&gt;&gt; errors = exception</span>
+<span class="fc" id="L62">                .getBindingResult()</span>
+<span class="fc" id="L63">                .getFieldErrors()</span>
+<span class="fc" id="L64">                .stream()</span>
+<span class="fc" id="L65">                .map(error -&gt; Map.of(</span>
+                        &quot;field&quot;,
+<span class="fc" id="L67">                        error.getField(),</span>
+                        &quot;message&quot;,
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">                        error.getDefaultMessage() == null</span>
+<span class="nc" id="L70">                                ? &quot;Invalid value.&quot;</span>
+<span class="fc" id="L71">                                : error.getDefaultMessage()</span>
+                ))
+<span class="fc" id="L73">                .sorted(</span>
+<span class="fc" id="L74">                        Comparator.comparing(</span>
+<span class="fc" id="L75">                                error -&gt; error.get(&quot;field&quot;)</span>
+                        )
+                )
+<span class="fc" id="L78">                .toList();</span>
+
+<span class="fc" id="L80">        problem.setProperty(&quot;errors&quot;, errors);</span>
+
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        if (request instanceof ServletWebRequest servletRequest) {</span>
+<span class="fc" id="L83">            problem.setInstance(</span>
+<span class="fc" id="L84">                    URI.create(</span>
+<span class="fc" id="L85">                            servletRequest.getRequest().getRequestURI()</span>
+                    )
+            );
+        }
+
+<span class="fc" id="L90">        return ResponseEntity</span>
+<span class="fc" id="L91">                .status(HttpStatus.BAD_REQUEST)</span>
+<span class="fc" id="L92">                .contentType(MediaType.APPLICATION_PROBLEM_JSON)</span>
+<span class="fc" id="L93">                .body((Object) problem);</span>
+    }
+
+    private String validationTitle(Class&lt;?&gt; requestType) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (requestType.equals(BookCopyCreateRequest.class)) {</span>
+<span class="fc" id="L98">            return &quot;Invalid book copy data&quot;;</span>
+        }
+
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (requestType.equals(</span>
+                PurchaseSuggestionCreateRequest.class
+        )) {
+<span class="fc" id="L104">            return &quot;Invalid purchase suggestion data&quot;;</span>
+        }
+
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (requestType.equals(</span>
+                PurchaseSuggestionReviewRequest.class
+        )) {
+<span class="fc" id="L110">            return &quot;Invalid purchase suggestion review data&quot;;</span>
+        }
+
+<span class="fc" id="L113">        return &quot;Invalid book title data&quot;;</span>
+    }
+
+    @ExceptionHandler(InvalidBookTitleException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleInvalidBookTitle(
+            InvalidBookTitleException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L121">        return problem(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Invalid book title data&quot;,
+<span class="fc" id="L124">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(DuplicateInventoryCodeException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleDuplicateInventoryCode(
+            DuplicateInventoryCodeException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L134">        return problem(</span>
+                HttpStatus.CONFLICT,
+                &quot;Inventory code conflict&quot;,
+<span class="fc" id="L137">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(InvalidBookCopyException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleInvalidBookCopy(
+            InvalidBookCopyException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L147">        return problem(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Invalid book copy data&quot;,
+<span class="fc" id="L150">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleInvalidSearch(
+            IllegalArgumentException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L160">        return problem(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Invalid API request&quot;,
+<span class="fc" id="L163">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(BookTitleNotFoundException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleBookTitleNotFound(
+            BookTitleNotFoundException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L173">        return problem(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;Book title not found&quot;,
+<span class="fc" id="L176">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(BookCopyNotFoundException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleBookCopyNotFound(
+            BookCopyNotFoundException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L186">        return problem(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;Book copy not found&quot;,
+<span class="fc" id="L189">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(InvalidPurchaseSuggestionException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleInvalidPurchaseSuggestion(
+            InvalidPurchaseSuggestionException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L199">        return problem(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Invalid purchase suggestion data&quot;,
+<span class="fc" id="L202">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(PurchaseSuggestionNotFoundException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handlePurchaseSuggestionNotFound(
+            PurchaseSuggestionNotFoundException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L212">        return problem(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;Purchase suggestion not found&quot;,
+<span class="fc" id="L215">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            PurchaseSuggestionAnalysisNotFoundException.class
+    )
+    public ResponseEntity&lt;ProblemDetail&gt; handleAnalysisNotFound(
+            PurchaseSuggestionAnalysisNotFoundException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L227">        return problem(</span>
+                HttpStatus.NOT_FOUND,
+                &quot;AI analysis not found&quot;,
+<span class="fc" id="L230">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            PurchaseSuggestionAnalysisConflictException.class
+    )
+    public ResponseEntity&lt;ProblemDetail&gt; handleAnalysisConflict(
+            PurchaseSuggestionAnalysisConflictException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L242">        return problem(</span>
+                HttpStatus.CONFLICT,
+                &quot;AI analysis conflict&quot;,
+<span class="fc" id="L245">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            PurchaseSuggestionReviewConflictException.class
+    )
+    public ResponseEntity&lt;ProblemDetail&gt; handleReviewConflict(
+            PurchaseSuggestionReviewConflictException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L257">        return problem(</span>
+                HttpStatus.CONFLICT,
+                &quot;Purchase suggestion review conflict&quot;,
+<span class="fc" id="L260">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    @ExceptionHandler(
+            InvalidPurchaseSuggestionConfirmationException.class
+    )
+    public ResponseEntity&lt;ProblemDetail&gt; handleInvalidConfirmation(
+            InvalidPurchaseSuggestionConfirmationException exception,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L272">        return problem(</span>
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                &quot;Invalid purchase suggestion confirmation&quot;,
+<span class="fc" id="L275">                exception.getMessage(),</span>
+                request
+        );
+    }
+
+    private ResponseEntity&lt;ProblemDetail&gt; problem(
+            HttpStatus status,
+            String title,
+            String detail,
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L286">        ProblemDetail problem = ProblemDetail.forStatusAndDetail(</span>
+                status,
+                detail
+        );
+
+<span class="fc" id="L291">        problem.setTitle(title);</span>
+<span class="fc" id="L292">        problem.setInstance(</span>
+<span class="fc" id="L293">                URI.create(request.getRequestURI())</span>
+        );
+
+<span class="fc" id="L296">        return ResponseEntity</span>
+<span class="fc" id="L297">                .status(status)</span>
+<span class="fc" id="L298">                .contentType(MediaType.APPLICATION_PROBLEM_JSON)</span>
+<span class="fc" id="L299">                .body(problem);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

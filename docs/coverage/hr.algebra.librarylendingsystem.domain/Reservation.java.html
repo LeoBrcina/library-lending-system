@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Reservation.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.domain</a> &gt; <span class="el_source">Reservation.java</span></div><h1>Reservation.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+@Entity
+@Table(name = &quot;reservations&quot;)
+public class Reservation {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = &quot;id&quot;)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;booktitleid&quot;, nullable = false)
+    private BookTitle bookTitle;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;memberid&quot;, nullable = false)
+    private AppUser member;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;allocatedcopyid&quot;)
+    private BookCopy allocatedCopy;
+
+<span class="fc" id="L40">    @Enumerated(EnumType.STRING)</span>
+    @Column(name = &quot;status&quot;, nullable = false, length = 30)
+    private ReservationStatus status = ReservationStatus.WAITING;
+
+    @Column(name = &quot;requestedat&quot;, nullable = false, updatable = false)
+    private OffsetDateTime requestedAt;
+
+    @Column(name = &quot;readyat&quot;)
+    private OffsetDateTime readyAt;
+
+    @Column(name = &quot;pickupdeadline&quot;)
+    private OffsetDateTime pickupDeadline;
+
+    @Column(name = &quot;fulfilledat&quot;)
+    private OffsetDateTime fulfilledAt;
+
+<span class="fc" id="L56">    protected Reservation() {</span>
+        // Required by JPA.
+<span class="fc" id="L58">    }</span>
+
+    public Reservation(
+            BookTitle bookTitle,
+            AppUser member
+<span class="fc" id="L63">    ) {</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (bookTitle == null) {</span>
+<span class="nc" id="L65">            throw new IllegalArgumentException(</span>
+                    &quot;Book title is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (member == null) {</span>
+<span class="nc" id="L71">            throw new IllegalArgumentException(</span>
+                    &quot;Member is required.&quot;
+            );
+        }
+
+<span class="fc" id="L76">        this.bookTitle = bookTitle;</span>
+<span class="fc" id="L77">        this.member = member;</span>
+<span class="fc" id="L78">        this.status = ReservationStatus.WAITING;</span>
+<span class="fc" id="L79">    }</span>
+
+    @PrePersist
+    protected void onCreate() {
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        if (requestedAt == null) {</span>
+<span class="fc" id="L84">            requestedAt = OffsetDateTime.now(ZoneOffset.UTC);</span>
+        }
+<span class="fc" id="L86">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L89">        return id;</span>
+    }
+
+    public BookTitle getBookTitle() {
+<span class="fc" id="L93">        return bookTitle;</span>
+    }
+
+    public AppUser getMember() {
+<span class="fc" id="L97">        return member;</span>
+    }
+
+    public BookCopy getAllocatedCopy() {
+<span class="fc" id="L101">        return allocatedCopy;</span>
+    }
+
+    public void setAllocatedCopy(BookCopy allocatedCopy) {
+<span class="nc" id="L105">        this.allocatedCopy = allocatedCopy;</span>
+<span class="nc" id="L106">    }</span>
+
+    public ReservationStatus getStatus() {
+<span class="fc" id="L109">        return status;</span>
+    }
+
+    public void setStatus(ReservationStatus status) {
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">        if (status == null) {</span>
+<span class="nc" id="L114">            throw new IllegalArgumentException(</span>
+                    &quot;Reservation status is required.&quot;
+            );
+        }
+
+<span class="fc" id="L119">        this.status = status;</span>
+<span class="fc" id="L120">    }</span>
+
+    public OffsetDateTime getRequestedAt() {
+<span class="fc" id="L123">        return requestedAt;</span>
+    }
+
+    public OffsetDateTime getReadyAt() {
+<span class="fc" id="L127">        return readyAt;</span>
+    }
+
+    public void setReadyAt(OffsetDateTime readyAt) {
+<span class="nc" id="L131">        this.readyAt = readyAt;</span>
+<span class="nc" id="L132">    }</span>
+
+    public OffsetDateTime getPickupDeadline() {
+<span class="fc" id="L135">        return pickupDeadline;</span>
+    }
+
+    public void setPickupDeadline(OffsetDateTime pickupDeadline) {
+<span class="nc" id="L139">        this.pickupDeadline = pickupDeadline;</span>
+<span class="nc" id="L140">    }</span>
+
+    public OffsetDateTime getFulfilledAt() {
+<span class="fc" id="L143">        return fulfilledAt;</span>
+    }
+
+    public void setFulfilledAt(OffsetDateTime fulfilledAt) {
+<span class="nc" id="L147">        this.fulfilledAt = fulfilledAt;</span>
+<span class="nc" id="L148">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

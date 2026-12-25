@@ -1,0 +1,534 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PurchaseSuggestionServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">PurchaseSuggestionServiceImpl.java</span></div><h1>PurchaseSuggestionServiceImpl.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.AppUser;
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestion;
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import hr.algebra.librarylendingsystem.repository.PurchaseSuggestionRepository;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionConfirmation;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionHistoryItem;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails.ConfirmationDetails;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails.ConfirmedCategory;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails.ConfirmedDuplicate;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionReviewConflictException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@Service
+public class PurchaseSuggestionServiceImpl
+        implements PurchaseSuggestionService {
+
+    private static final int MAX_TITLE_LENGTH = 255;
+    private static final int MAX_DESCRIPTION_LENGTH = 4000;
+    private static final int MAX_REVIEW_NOTES_LENGTH = 2000;
+
+<span class="fc" id="L44">    private static final Set&lt;String&gt; MEMBER_ROLES =</span>
+<span class="fc" id="L45">            Set.of(&quot;MEMBER&quot;);</span>
+
+<span class="fc" id="L47">    private static final Set&lt;String&gt; STAFF_ROLES =</span>
+<span class="fc" id="L48">            Set.of(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;);</span>
+
+    private final PurchaseSuggestionRepository purchaseSuggestionRepository;
+    private final AppUserRepository appUserRepository;
+    private final PurchaseSuggestionConfirmationResolver confirmationResolver;
+
+    public PurchaseSuggestionServiceImpl(
+            PurchaseSuggestionRepository purchaseSuggestionRepository,
+            AppUserRepository appUserRepository,
+            PurchaseSuggestionConfirmationResolver confirmationResolver
+<span class="fc" id="L58">    ) {</span>
+<span class="fc" id="L59">        this.purchaseSuggestionRepository =</span>
+                purchaseSuggestionRepository;
+
+<span class="fc" id="L62">        this.appUserRepository =</span>
+                appUserRepository;
+
+<span class="fc" id="L65">        this.confirmationResolver =</span>
+                confirmationResolver;
+<span class="fc" id="L67">    }</span>
+
+    @Override
+    @PreAuthorize(&quot;hasRole('MEMBER')&quot;)
+    @Transactional
+    public PurchaseSuggestionSubmission submit(
+            PurchaseSuggestionCommand command
+    ) {
+<span class="fc" id="L75">        validateCommand(command);</span>
+
+<span class="fc" id="L77">        AppUser member = findAuthenticatedMember();</span>
+
+<span class="fc" id="L79">        PurchaseSuggestion suggestion = new PurchaseSuggestion(</span>
+                member,
+<span class="fc" id="L81">                command.suggestedTitle(),</span>
+<span class="fc" id="L82">                command.description()</span>
+        );
+
+<span class="fc" id="L85">        PurchaseSuggestion saved =</span>
+<span class="fc" id="L86">                purchaseSuggestionRepository.saveAndFlush(suggestion);</span>
+
+<span class="fc" id="L88">        return new PurchaseSuggestionSubmission(</span>
+<span class="fc" id="L89">                saved.getId(),</span>
+<span class="fc" id="L90">                saved.getSuggestedTitle(),</span>
+<span class="fc" id="L91">                saved.getDescription(),</span>
+<span class="fc" id="L92">                saved.getStatus(),</span>
+<span class="fc" id="L93">                saved.getSubmittedAt()</span>
+        );
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasRole('MEMBER')&quot;)
+    @Transactional(readOnly = true)
+    public List&lt;PurchaseSuggestionHistoryItem&gt; findMySuggestions() {
+<span class="fc" id="L101">        AppUser member = findAuthenticatedMember();</span>
+
+<span class="fc" id="L103">        return purchaseSuggestionRepository</span>
+<span class="fc" id="L104">                .findByMember_IdOrderBySubmittedAtDescIdDesc(</span>
+<span class="fc" id="L105">                        member.getId()</span>
+                )
+<span class="fc" id="L107">                .stream()</span>
+<span class="fc" id="L108">                .map(this::toHistoryItem)</span>
+<span class="fc" id="L109">                .toList();</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasRole('MEMBER')&quot;)
+    @Transactional(readOnly = true)
+    public PurchaseSuggestionHistoryItem findMySuggestion(
+            Long suggestionId
+    ) {
+<span class="fc" id="L118">        validateSuggestionId(suggestionId);</span>
+
+<span class="fc" id="L120">        AppUser member = findAuthenticatedMember();</span>
+
+<span class="fc" id="L122">        PurchaseSuggestion suggestion =</span>
+                purchaseSuggestionRepository
+<span class="fc" id="L124">                        .findByIdAndMember_Id(</span>
+                                suggestionId,
+<span class="fc" id="L126">                                member.getId()</span>
+                        )
+<span class="fc" id="L128">                        .orElseThrow(() -&gt;</span>
+<span class="fc" id="L129">                                new PurchaseSuggestionNotFoundException(</span>
+                                        suggestionId
+                                )
+                        );
+
+<span class="fc" id="L134">        return toHistoryItem(suggestion);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional(readOnly = true)
+    public List&lt;PurchaseSuggestionReviewDetails&gt; findPendingForReview() {
+<span class="fc" id="L141">        findAuthenticatedStaff();</span>
+
+<span class="fc" id="L143">        return purchaseSuggestionRepository</span>
+<span class="fc" id="L144">                .findByStatusOrderBySubmittedAtAscIdAsc(</span>
+                        PurchaseSuggestionStatus.PENDING
+                )
+<span class="fc" id="L147">                .stream()</span>
+<span class="fc" id="L148">                .map(this::toReviewDetails)</span>
+<span class="fc" id="L149">                .toList();</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional(readOnly = true)
+    public PurchaseSuggestionReviewDetails findReviewDetails(
+            Long suggestionId
+    ) {
+<span class="fc" id="L158">        validateSuggestionId(suggestionId);</span>
+
+<span class="fc" id="L160">        findAuthenticatedStaff();</span>
+
+<span class="fc" id="L162">        PurchaseSuggestion suggestion =</span>
+                purchaseSuggestionRepository
+<span class="fc" id="L164">                        .findForReviewById(suggestionId)</span>
+<span class="fc" id="L165">                        .orElseThrow(() -&gt;</span>
+<span class="nc" id="L166">                                new PurchaseSuggestionNotFoundException(</span>
+                                        suggestionId
+                                )
+                        );
+
+<span class="fc" id="L171">        return toReviewDetails(suggestion);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public PurchaseSuggestionReviewDetails review(
+            Long suggestionId,
+            PurchaseSuggestionReviewCommand command
+    ) {
+<span class="fc" id="L181">        validateSuggestionId(suggestionId);</span>
+<span class="fc" id="L182">        validateReviewCommand(command);</span>
+
+<span class="fc" id="L184">        AppUser reviewer = findAuthenticatedStaff();</span>
+
+<span class="fc" id="L186">        PurchaseSuggestion suggestion =</span>
+                purchaseSuggestionRepository
+<span class="fc" id="L188">                        .findByIdForUpdate(suggestionId)</span>
+<span class="fc" id="L189">                        .orElseThrow(() -&gt;</span>
+<span class="fc" id="L190">                                new PurchaseSuggestionNotFoundException(</span>
+                                        suggestionId
+                                )
+                        );
+
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        if (suggestion.getStatus()</span>
+                != PurchaseSuggestionStatus.PENDING) {
+
+<span class="fc" id="L198">            throw new PurchaseSuggestionReviewConflictException();</span>
+        }
+
+<span class="fc" id="L201">        PurchaseSuggestionConfirmation confirmation =</span>
+<span class="fc" id="L202">                confirmationResolver.resolve(</span>
+                        suggestionId,
+<span class="fc" id="L204">                        command.reviewedAiResultId(),</span>
+<span class="fc" id="L205">                        command.confirmedCategoryCodes(),</span>
+<span class="fc" id="L206">                        command.confirmedDuplicateTitleIds()</span>
+                );
+
+<span class="fc" id="L209">        String normalizedNotes = normalizeReviewNotes(</span>
+<span class="fc" id="L210">                command.reviewNotes()</span>
+        );
+
+<span class="fc" id="L213">        OffsetDateTime reviewedAt =</span>
+<span class="fc" id="L214">                OffsetDateTime.now(ZoneOffset.UTC)</span>
+<span class="fc" id="L215">                        .truncatedTo(ChronoUnit.MICROS);</span>
+
+<span class="fc" id="L217">        suggestion.setReviewedBy(reviewer);</span>
+<span class="fc" id="L218">        suggestion.setReviewedAt(reviewedAt);</span>
+<span class="fc" id="L219">        suggestion.setReviewNotes(normalizedNotes);</span>
+
+<span class="fc" id="L221">        suggestion.setReviewedAiResultId(</span>
+<span class="fc" id="L222">                confirmation.reviewedAiResultId()</span>
+        );
+
+<span class="fc" id="L225">        suggestion.setConfirmedCategories(</span>
+<span class="fc" id="L226">                confirmation.confirmedCategories()</span>
+        );
+
+<span class="fc" id="L229">        suggestion.setConfirmedDuplicates(</span>
+<span class="fc" id="L230">                confirmation.confirmedDuplicates()</span>
+        );
+
+<span class="fc" id="L233">        suggestion.setStatus(command.decision());</span>
+
+<span class="fc" id="L235">        PurchaseSuggestion saved =</span>
+<span class="fc" id="L236">                purchaseSuggestionRepository.saveAndFlush(suggestion);</span>
+
+<span class="fc" id="L238">        return toReviewDetails(saved);</span>
+    }
+
+    private PurchaseSuggestionHistoryItem toHistoryItem(
+            PurchaseSuggestion suggestion
+    ) {
+<span class="fc" id="L244">        return new PurchaseSuggestionHistoryItem(</span>
+<span class="fc" id="L245">                suggestion.getId(),</span>
+<span class="fc" id="L246">                suggestion.getSuggestedTitle(),</span>
+<span class="fc" id="L247">                suggestion.getDescription(),</span>
+<span class="fc" id="L248">                suggestion.getStatus(),</span>
+<span class="fc" id="L249">                suggestion.getSubmittedAt(),</span>
+<span class="fc" id="L250">                suggestion.getReviewedAt(),</span>
+<span class="fc" id="L251">                suggestion.getReviewNotes()</span>
+        );
+    }
+
+    private PurchaseSuggestionReviewDetails toReviewDetails(
+            PurchaseSuggestion suggestion
+    ) {
+<span class="fc" id="L258">        AppUser member = suggestion.getMember();</span>
+<span class="fc" id="L259">        AppUser reviewer = suggestion.getReviewedBy();</span>
+
+<span class="fc" id="L261">        return new PurchaseSuggestionReviewDetails(</span>
+<span class="fc" id="L262">                suggestion.getId(),</span>
+<span class="fc" id="L263">                member.getId(),</span>
+<span class="fc" id="L264">                member.getEmail(),</span>
+<span class="fc" id="L265">                suggestion.getSuggestedTitle(),</span>
+<span class="fc" id="L266">                suggestion.getDescription(),</span>
+<span class="fc" id="L267">                suggestion.getStatus(),</span>
+<span class="fc" id="L268">                suggestion.getSubmittedAt(),</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">                reviewer == null ? null : reviewer.getId(),</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                reviewer == null ? null : reviewer.getEmail(),</span>
+<span class="fc" id="L271">                suggestion.getReviewedAt(),</span>
+<span class="fc" id="L272">                suggestion.getReviewNotes(),</span>
+<span class="fc" id="L273">                toConfirmationDetails(suggestion)</span>
+        );
+    }
+
+    private ConfirmationDetails toConfirmationDetails(
+            PurchaseSuggestion suggestion
+    ) {
+<span class="fc" id="L280">        List&lt;Map&lt;String, Object&gt;&gt; categories =</span>
+<span class="fc" id="L281">                suggestion.getConfirmedCategories();</span>
+
+<span class="fc" id="L283">        List&lt;Map&lt;String, Object&gt;&gt; duplicates =</span>
+<span class="fc" id="L284">                suggestion.getConfirmedDuplicates();</span>
+
+<span class="pc bpc" id="L286" title="1 of 4 branches missed.">        if (categories == null &amp;&amp; duplicates == null) {</span>
+<span class="fc" id="L287">            return null;</span>
+        }
+
+<span class="pc bpc" id="L290" title="2 of 4 branches missed.">        if (categories == null || duplicates == null) {</span>
+<span class="nc" id="L291">            throw new IllegalStateException(</span>
+                    &quot;Stored confirmation data is incomplete.&quot;
+            );
+        }
+
+<span class="fc" id="L296">        List&lt;ConfirmedCategory&gt; confirmedCategories =</span>
+<span class="fc" id="L297">                categories.stream()</span>
+<span class="fc" id="L298">                        .map(category -&gt; new ConfirmedCategory(</span>
+<span class="fc" id="L299">                                requiredSnapshotText(category, &quot;code&quot;),</span>
+<span class="fc" id="L300">                                requiredSnapshotText(category, &quot;name&quot;)</span>
+                        ))
+<span class="fc" id="L302">                        .toList();</span>
+
+<span class="fc" id="L304">        List&lt;ConfirmedDuplicate&gt; confirmedDuplicates =</span>
+<span class="fc" id="L305">                duplicates.stream()</span>
+<span class="fc" id="L306">                        .map(duplicate -&gt; new ConfirmedDuplicate(</span>
+<span class="fc" id="L307">                                requiredSnapshotIdentifier(</span>
+                                        duplicate,
+                                        &quot;titleId&quot;
+                                ),
+<span class="fc" id="L311">                                requiredSnapshotText(</span>
+                                        duplicate,
+                                        &quot;title&quot;
+                                )
+                        ))
+<span class="fc" id="L316">                        .toList();</span>
+
+<span class="fc" id="L318">        return new ConfirmationDetails(</span>
+<span class="fc" id="L319">                suggestion.getReviewedAiResultId(),</span>
+                confirmedCategories,
+                confirmedDuplicates
+        );
+    }
+
+    private String requiredSnapshotText(
+            Map&lt;String, Object&gt; snapshot,
+            String key
+    ) {
+<span class="pc bpc" id="L329" title="1 of 2 branches missed.">        Object value = snapshot == null</span>
+<span class="nc" id="L330">                ? null</span>
+<span class="fc" id="L331">                : snapshot.get(key);</span>
+
+<span class="pc bpc" id="L333" title="1 of 2 branches missed.">        if (!(value instanceof String text)</span>
+<span class="pc bpc" id="L334" title="1 of 2 branches missed.">                || text.isBlank()) {</span>
+
+<span class="nc" id="L336">            throw new IllegalStateException(</span>
+                    &quot;Invalid stored confirmation text: &quot; + key
+            );
+        }
+
+<span class="fc" id="L341">        return text;</span>
+    }
+
+    private Long requiredSnapshotIdentifier(
+            Map&lt;String, Object&gt; snapshot,
+            String key
+    ) {
+<span class="pc bpc" id="L348" title="1 of 2 branches missed.">        Object value = snapshot == null</span>
+<span class="nc" id="L349">                ? null</span>
+<span class="fc" id="L350">                : snapshot.get(key);</span>
+
+<span class="pc bpc" id="L352" title="1 of 2 branches missed.">        if (!(value instanceof Number number)) {</span>
+<span class="nc" id="L353">            throw new IllegalStateException(</span>
+                    &quot;Invalid stored confirmation identifier: &quot; + key
+            );
+        }
+
+        try {
+<span class="fc" id="L359">            long identifier = new BigDecimal(</span>
+<span class="fc" id="L360">                    number.toString()</span>
+<span class="fc" id="L361">            ).longValueExact();</span>
+
+<span class="pc bpc" id="L363" title="1 of 2 branches missed.">            if (identifier &lt;= 0) {</span>
+<span class="nc" id="L364">                throw new IllegalStateException(</span>
+                        &quot;Invalid stored confirmation identifier: &quot; + key
+                );
+            }
+
+<span class="fc" id="L369">            return identifier;</span>
+
+<span class="nc" id="L371">        } catch (ArithmeticException</span>
+                 | NumberFormatException exception) {
+
+<span class="nc" id="L374">            throw new IllegalStateException(</span>
+                    &quot;Invalid stored confirmation identifier: &quot; + key,
+                    exception
+            );
+        }
+    }
+
+    private void validateCommand(
+            PurchaseSuggestionCommand command
+    ) {
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        if (command == null) {</span>
+<span class="fc" id="L385">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Purchase suggestion details are required.&quot;
+            );
+        }
+
+<span class="fc" id="L390">        validateRequiredText(</span>
+<span class="fc" id="L391">                command.suggestedTitle(),</span>
+                MAX_TITLE_LENGTH,
+                &quot;Suggested title&quot;
+        );
+
+<span class="fc" id="L396">        validateRequiredText(</span>
+<span class="fc" id="L397">                command.description(),</span>
+                MAX_DESCRIPTION_LENGTH,
+                &quot;Description&quot;
+        );
+<span class="fc" id="L401">    }</span>
+
+    private void validateRequiredText(
+            String value,
+            int maximumLength,
+            String fieldName
+    ) {
+<span class="fc bfc" id="L408" title="All 4 branches covered.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L409">            throw new InvalidPurchaseSuggestionException(</span>
+                    fieldName + &quot; is required.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        if (value.trim().length() &gt; maximumLength) {</span>
+<span class="fc" id="L415">            throw new InvalidPurchaseSuggestionException(</span>
+                    fieldName + &quot; must not exceed &quot;
+                            + maximumLength + &quot; characters.&quot;
+            );
+        }
+<span class="fc" id="L420">    }</span>
+
+    private void validateSuggestionId(Long suggestionId) {
+<span class="fc bfc" id="L423" title="All 4 branches covered.">        if (suggestionId == null || suggestionId &lt;= 0) {</span>
+<span class="fc" id="L424">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Purchase suggestion ID must be positive.&quot;
+            );
+        }
+<span class="fc" id="L428">    }</span>
+
+    private void validateReviewCommand(
+            PurchaseSuggestionReviewCommand command
+    ) {
+<span class="fc bfc" id="L433" title="All 2 branches covered.">        if (command == null) {</span>
+<span class="fc" id="L434">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Review details are required.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L439" title="All 2 branches covered.">        if (command.decision() != PurchaseSuggestionStatus.APPROVED</span>
+<span class="fc bfc" id="L440" title="All 2 branches covered.">                &amp;&amp; command.decision()</span>
+                != PurchaseSuggestionStatus.REJECTED) {
+
+<span class="fc" id="L443">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Review decision must be APPROVED or REJECTED.&quot;
+            );
+        }
+
+<span class="fc" id="L448">        String notes = command.reviewNotes();</span>
+
+<span class="fc bfc" id="L450" title="All 2 branches covered.">        if (notes != null</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">                &amp;&amp; notes.trim().length()</span>
+                &gt; MAX_REVIEW_NOTES_LENGTH) {
+
+<span class="fc" id="L454">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Review notes must not exceed &quot;
+                            + MAX_REVIEW_NOTES_LENGTH
+                            + &quot; characters.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L461" title="All 2 branches covered.">        if (command.confirmedCategoryCodes() == null) {</span>
+<span class="fc" id="L462">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Confirmed categories must be provided.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L467" title="All 2 branches covered.">        if (command.confirmedDuplicateTitleIds() == null) {</span>
+<span class="fc" id="L468">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Confirmed duplicate titles must be provided.&quot;
+            );
+        }
+<span class="fc" id="L472">    }</span>
+
+    private String normalizeReviewNotes(String notes) {
+<span class="fc bfc" id="L475" title="All 4 branches covered.">        if (notes == null || notes.isBlank()) {</span>
+<span class="fc" id="L476">            return null;</span>
+        }
+
+<span class="fc" id="L479">        return notes.trim();</span>
+    }
+
+    private AppUser findAuthenticatedMember() {
+<span class="fc" id="L483">        return findAuthenticatedAccountWithRoles(</span>
+                MEMBER_ROLES,
+                &quot;The authenticated member account is unavailable.&quot;
+        );
+    }
+
+    private AppUser findAuthenticatedStaff() {
+<span class="fc" id="L490">        return findAuthenticatedAccountWithRoles(</span>
+                STAFF_ROLES,
+                &quot;The authenticated staff account is unavailable.&quot;
+        );
+    }
+
+    private AppUser findAuthenticatedAccountWithRoles(
+            Set&lt;String&gt; allowedRoles,
+            String denialMessage
+    ) {
+<span class="fc" id="L500">        Authentication authentication = requireAuthentication();</span>
+
+<span class="fc" id="L502">        return appUserRepository</span>
+<span class="fc" id="L503">                .findWithRolesByEmailIgnoreCase(</span>
+<span class="fc" id="L504">                        authentication.getName()</span>
+                )
+<span class="fc" id="L506">                .filter(AppUser::isEnabled)</span>
+<span class="fc" id="L507">                .filter(user -&gt; user.getRoles()</span>
+<span class="fc" id="L508">                        .stream()</span>
+<span class="fc" id="L509">                        .anyMatch(role -&gt;</span>
+<span class="fc" id="L510">                                allowedRoles.contains(role.getName())</span>
+                        ))
+<span class="fc" id="L512">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L513">                        new AccessDeniedException(denialMessage)</span>
+                );
+    }
+
+    private Authentication requireAuthentication() {
+        Authentication authentication = SecurityContextHolder
+<span class="fc" id="L519">                .getContext()</span>
+<span class="fc" id="L520">                .getAuthentication();</span>
+
+<span class="fc bfc" id="L522" title="All 2 branches covered.">        if (authentication == null</span>
+<span class="pc bpc" id="L523" title="2 of 4 branches missed.">                || !authentication.isAuthenticated()</span>
+                || authentication instanceof AnonymousAuthenticationToken) {
+
+<span class="fc" id="L526">            throw new AccessDeniedException(</span>
+                    &quot;An authenticated account is required.&quot;
+            );
+        }
+
+<span class="fc" id="L531">        return authentication;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookTitleCreateRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api.dto</a> &gt; <span class="el_source">BookTitleCreateRequest.java</span></div><h1>BookTitleCreateRequest.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api.dto;
+
+import hr.algebra.librarylendingsystem.service.dto.BookTitleCommand;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+@Schema(
+        description = &quot;Complete metadata for creating or updating a Book Title&quot;
+)
+<span class="fc" id="L18">public record BookTitleCreateRequest(</span>
+
+        @Schema(
+                description = &quot;Required Book Title name&quot;,
+                example = &quot;Effective Java&quot;
+        )
+        @NotBlank(message = &quot;Title is required.&quot;)
+        @Size(
+                max = 255,
+                message = &quot;Title must not exceed 255 characters.&quot;
+        )
+        String title,
+
+        @Schema(
+                description = &quot;Required author names&quot;,
+                example = &quot;Joshua Bloch&quot;
+        )
+        @NotBlank(message = &quot;Authors are required.&quot;)
+        @Size(
+                max = 500,
+                message = &quot;Authors must not exceed 500 characters.&quot;
+        )
+        String authors,
+
+        @Schema(
+                description = &quot;Optional ISBN&quot;,
+                example = &quot;9780134685991&quot;
+        )
+        @Size(
+                max = 20,
+                message = &quot;ISBN must not exceed 20 characters.&quot;
+        )
+        String isbn,
+
+        @Schema(
+                description = &quot;Optional publisher name&quot;,
+                example = &quot;Addison-Wesley&quot;
+        )
+        @Size(
+                max = 255,
+                message = &quot;Publisher must not exceed 255 characters.&quot;
+        )
+        String publisher,
+
+        @Schema(
+                description = &quot;Optional publication year between 1450 and 2200&quot;,
+                example = &quot;2018&quot;
+        )
+        @Min(
+                value = 1450,
+                message = &quot;Publication year must be 1450 or later.&quot;
+        )
+        @Max(
+                value = 2200,
+                message = &quot;Publication year must not exceed 2200.&quot;
+        )
+        Integer publicationYear,
+
+        @Schema(
+                description = &quot;Optional description of the book&quot;,
+                example = &quot;A guide to effective Java programming.&quot;
+        )
+        String description,
+
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Required, nonempty list of existing category IDs.
+                        Each identifier must be positive.
+                        The primary category must also appear in this list.
+                        &quot;&quot;&quot;,
+                example = &quot;[5, 8]&quot;
+        )
+        @NotEmpty(message = &quot;Select at least one category.&quot;)
+        List&lt;
+                @NotNull(message = &quot;Category ID is required.&quot;)
+                @Positive(message = &quot;Category ID must be positive.&quot;)
+                        Long
+                &gt; categoryIds,
+
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Required primary category ID.
+                        Must be one of the selected categoryIds.
+                        &quot;&quot;&quot;,
+                example = &quot;5&quot;
+        )
+        @NotNull(message = &quot;Select a primary category.&quot;)
+        @Positive(message = &quot;Primary category ID must be positive.&quot;)
+        Long primaryCategoryId
+) {
+
+        public BookTitleCommand toCommand() {
+<span class="fc" id="L110">                return new BookTitleCommand(</span>
+                        title,
+                        authors,
+                        isbn,
+                        publisher,
+                        publicationYear,
+                        description,
+                        categoryIds,
+                        primaryCategoryId
+                );
+        }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

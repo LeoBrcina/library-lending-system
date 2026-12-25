@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeminiResponseSchema.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai.gemini</a> &gt; <span class="el_source">GeminiResponseSchema.java</span></div><h1>GeminiResponseSchema.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service.ai.gemini;
+
+import java.util.List;
+import java.util.Map;
+
+public final class GeminiResponseSchema {
+
+    private GeminiResponseSchema() {
+    }
+
+    public static Map&lt;String, Object&gt; create() {
+
+<span class="fc" id="L13">        Map&lt;String, Object&gt; categoryItem = objectSchema(</span>
+<span class="fc" id="L14">                Map.of(</span>
+<span class="fc" id="L15">                        &quot;code&quot;, Map.of(</span>
+                                &quot;type&quot;, &quot;string&quot;,
+                                &quot;description&quot;,
+                                &quot;Exact code of a supplied library category.&quot;
+                        ),
+<span class="fc" id="L20">                        &quot;confidence&quot;, scoreSchema(</span>
+                                &quot;Estimated relevance of the category.&quot;
+                        )
+                ),
+<span class="fc" id="L24">                List.of(</span>
+                        &quot;code&quot;,
+                        &quot;confidence&quot;
+                )
+        );
+
+<span class="fc" id="L30">        Map&lt;String, Object&gt; duplicateItem = objectSchema(</span>
+<span class="fc" id="L31">                Map.of(</span>
+<span class="fc" id="L32">                        &quot;titleId&quot;, Map.of(</span>
+                                &quot;type&quot;, &quot;integer&quot;,
+<span class="fc" id="L34">                                &quot;minimum&quot;, 1,</span>
+                                &quot;description&quot;,
+                                &quot;Exact ID of a supplied catalog candidate.&quot;
+                        ),
+<span class="fc" id="L38">                        &quot;similarity&quot;, scoreSchema(</span>
+                                &quot;Estimated likelihood of a bibliographic duplicate.&quot;
+                        ),
+<span class="fc" id="L41">                        &quot;reason&quot;, Map.of(</span>
+                                &quot;type&quot;, &quot;string&quot;,
+                                &quot;description&quot;,
+                                &quot;Nonblank English explanation of 1 to 500 characters.&quot;
+                        )
+                ),
+<span class="fc" id="L47">                List.of(</span>
+                        &quot;titleId&quot;,
+                        &quot;similarity&quot;,
+                        &quot;reason&quot;
+                )
+        );
+
+<span class="fc" id="L54">        return objectSchema(</span>
+<span class="fc" id="L55">                Map.of(</span>
+                        &quot;suggestedCategories&quot;,
+<span class="fc" id="L57">                        arraySchema(</span>
+                                categoryItem,
+                                3
+                        ),
+                        &quot;duplicateCandidates&quot;,
+<span class="fc" id="L62">                        arraySchema(</span>
+                                duplicateItem,
+                                5
+                        )
+                ),
+<span class="fc" id="L67">                List.of(</span>
+                        &quot;suggestedCategories&quot;,
+                        &quot;duplicateCandidates&quot;
+                )
+        );
+    }
+
+    private static Map&lt;String, Object&gt; objectSchema(
+            Map&lt;String, Object&gt; properties,
+            List&lt;String&gt; required
+    ) {
+
+<span class="fc" id="L79">        return Map.of(</span>
+                &quot;type&quot;, &quot;object&quot;,
+                &quot;properties&quot;, properties,
+                &quot;required&quot;, required,
+<span class="fc" id="L83">                &quot;additionalProperties&quot;, false</span>
+        );
+    }
+
+    private static Map&lt;String, Object&gt; arraySchema(
+            Map&lt;String, Object&gt; items,
+            int maximumItems
+    ) {
+
+<span class="fc" id="L92">        return Map.of(</span>
+                &quot;type&quot;, &quot;array&quot;,
+                &quot;items&quot;, items,
+<span class="fc" id="L95">                &quot;minItems&quot;, 0,</span>
+<span class="fc" id="L96">                &quot;maxItems&quot;, maximumItems</span>
+        );
+    }
+
+    private static Map&lt;String, Object&gt; scoreSchema(
+            String description
+    ) {
+
+<span class="fc" id="L104">        return Map.of(</span>
+                &quot;type&quot;, &quot;number&quot;,
+<span class="fc" id="L106">                &quot;minimum&quot;, 0.0,</span>
+<span class="fc" id="L107">                &quot;maximum&quot;, 1.0,</span>
+                &quot;description&quot;, description
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

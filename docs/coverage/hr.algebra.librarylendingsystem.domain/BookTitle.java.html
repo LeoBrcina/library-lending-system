@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookTitle.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.domain</a> &gt; <span class="el_source">BookTitle.java</span></div><h1>BookTitle.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;booktitles&quot;)
+public class BookTitle {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = &quot;id&quot;)
+    private Long id;
+
+    @Column(name = &quot;isbn&quot;, length = 20)
+    private String isbn;
+
+    @Column(name = &quot;title&quot;, nullable = false, length = 255)
+    private String title;
+
+    @Column(name = &quot;authors&quot;, nullable = false, length = 500)
+    private String authors;
+
+    @Column(name = &quot;publisher&quot;, length = 255)
+    private String publisher;
+
+    @Column(name = &quot;publicationyear&quot;)
+    private Integer publicationYear;
+
+    @Column(name = &quot;description&quot;, columnDefinition = &quot;text&quot;)
+    private String description;
+
+<span class="fc" id="L47">    @Column(name = &quot;active&quot;, nullable = false)</span>
+    private boolean active = true;
+
+    @Column(name = &quot;createdat&quot;, nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @Column(name = &quot;updatedat&quot;, nullable = false)
+    private OffsetDateTime updatedAt;
+
+<span class="fc" id="L56">    @OneToMany(mappedBy = &quot;bookTitle&quot;, fetch = FetchType.LAZY)</span>
+    private List&lt;BookCopy&gt; copies = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L59">    protected BookTitle() {</span>
+        // Required by JPA.
+<span class="fc" id="L61">    }</span>
+
+<span class="fc" id="L63">    public BookTitle(String title, String authors) {</span>
+<span class="fc" id="L64">        this.title = title;</span>
+<span class="fc" id="L65">        this.authors = authors;</span>
+<span class="fc" id="L66">    }</span>
+
+    @PrePersist
+    protected void onCreate() {
+<span class="fc" id="L70">        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);</span>
+<span class="fc" id="L71">        createdAt = now;</span>
+<span class="fc" id="L72">        updatedAt = now;</span>
+<span class="fc" id="L73">    }</span>
+
+    @PreUpdate
+    protected void onUpdate() {
+<span class="fc" id="L77">        updatedAt = OffsetDateTime.now(ZoneOffset.UTC);</span>
+<span class="fc" id="L78">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L81">        return id;</span>
+    }
+
+    public String getIsbn() {
+<span class="fc" id="L85">        return isbn;</span>
+    }
+
+    public void setIsbn(String isbn) {
+<span class="fc" id="L89">        this.isbn = isbn;</span>
+<span class="fc" id="L90">    }</span>
+
+    public String getTitle() {
+<span class="fc" id="L93">        return title;</span>
+    }
+
+    public void setTitle(String title) {
+<span class="fc" id="L97">        this.title = title;</span>
+<span class="fc" id="L98">    }</span>
+
+    public String getAuthors() {
+<span class="fc" id="L101">        return authors;</span>
+    }
+
+    public void setAuthors(String authors) {
+<span class="fc" id="L105">        this.authors = authors;</span>
+<span class="fc" id="L106">    }</span>
+
+    public String getPublisher() {
+<span class="fc" id="L109">        return publisher;</span>
+    }
+
+    public void setPublisher(String publisher) {
+<span class="fc" id="L113">        this.publisher = publisher;</span>
+<span class="fc" id="L114">    }</span>
+
+    public Integer getPublicationYear() {
+<span class="fc" id="L117">        return publicationYear;</span>
+    }
+
+    public void setPublicationYear(Integer publicationYear) {
+<span class="fc" id="L121">        this.publicationYear = publicationYear;</span>
+<span class="fc" id="L122">    }</span>
+
+    public String getDescription() {
+<span class="fc" id="L125">        return description;</span>
+    }
+
+    public void setDescription(String description) {
+<span class="fc" id="L129">        this.description = description;</span>
+<span class="fc" id="L130">    }</span>
+
+    public boolean isActive() {
+<span class="fc" id="L133">        return active;</span>
+    }
+
+    public void setActive(boolean active) {
+<span class="fc" id="L137">        this.active = active;</span>
+<span class="fc" id="L138">    }</span>
+
+    public OffsetDateTime getCreatedAt() {
+<span class="nc" id="L141">        return createdAt;</span>
+    }
+
+    public OffsetDateTime getUpdatedAt() {
+<span class="nc" id="L145">        return updatedAt;</span>
+    }
+
+    public List&lt;BookCopy&gt; getCopies() {
+<span class="fc" id="L149">        return Collections.unmodifiableList(copies);</span>
+    }
+
+    public void addCopy(BookCopy copy) {
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">        if (copy == null) {</span>
+<span class="nc" id="L154">            throw new IllegalArgumentException(&quot;Book copy cannot be null&quot;);</span>
+        }
+
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">        if (copy.getBookTitle() != null</span>
+<span class="nc bnc" id="L158" title="All 2 branches missed.">                &amp;&amp; copy.getBookTitle() != this) {</span>
+<span class="nc" id="L159">            throw new IllegalArgumentException(</span>
+                    &quot;Book copy already belongs to another title&quot;
+            );
+        }
+
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">        if (!copies.contains(copy)) {</span>
+<span class="fc" id="L165">            copies.add(copy);</span>
+        }
+
+<span class="fc" id="L168">        copy.setBookTitle(this);</span>
+<span class="fc" id="L169">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PurchaseSuggestionReviewForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.form</a> &gt; <span class="el_source">PurchaseSuggestionReviewForm.java</span></div><h1>PurchaseSuggestionReviewForm.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.form;
+
+import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import java.util.ArrayList;
+import java.util.List;
+
+<span class="fc" id="L12">public class PurchaseSuggestionReviewForm {</span>
+
+    @NotNull(message = &quot;Select a final acquisition decision.&quot;)
+    private PurchaseSuggestionStatus decision;
+
+    @Size(
+            max = 2000,
+            message = &quot;Review notes must not exceed 2000 characters.&quot;
+    )
+    private String reviewNotes;
+
+    @Positive(message = &quot;The selected AI analysis ID must be positive.&quot;)
+    private Long reviewedAiResultId;
+
+<span class="fc" id="L26">    @NotNull(message = &quot;Confirmed categories must be provided.&quot;)</span>
+    private List&lt;String&gt; confirmedCategoryCodes =
+            new ArrayList&lt;&gt;();
+
+<span class="fc" id="L30">    @NotNull(message = &quot;Confirmed duplicate titles must be provided.&quot;)</span>
+    private List&lt;Long&gt; confirmedDuplicateTitleIds =
+            new ArrayList&lt;&gt;();
+
+    public PurchaseSuggestionStatus getDecision() {
+<span class="fc" id="L35">        return decision;</span>
+    }
+
+    public void setDecision(
+            PurchaseSuggestionStatus decision
+    ) {
+<span class="fc" id="L41">        this.decision = decision;</span>
+<span class="fc" id="L42">    }</span>
+
+    public String getReviewNotes() {
+<span class="fc" id="L45">        return reviewNotes;</span>
+    }
+
+    public void setReviewNotes(String reviewNotes) {
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        this.reviewNotes = reviewNotes == null</span>
+<span class="nc" id="L50">                ? null</span>
+<span class="fc" id="L51">                : reviewNotes.trim();</span>
+<span class="fc" id="L52">    }</span>
+
+    public Long getReviewedAiResultId() {
+<span class="fc" id="L55">        return reviewedAiResultId;</span>
+    }
+
+    public void setReviewedAiResultId(
+            Long reviewedAiResultId
+    ) {
+<span class="fc" id="L61">        this.reviewedAiResultId = reviewedAiResultId;</span>
+<span class="fc" id="L62">    }</span>
+
+    public List&lt;String&gt; getConfirmedCategoryCodes() {
+<span class="fc" id="L65">        return confirmedCategoryCodes;</span>
+    }
+
+    public void setConfirmedCategoryCodes(
+            List&lt;String&gt; confirmedCategoryCodes
+    ) {
+<span class="fc" id="L71">        this.confirmedCategoryCodes =</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">                confirmedCategoryCodes == null</span>
+<span class="fc" id="L73">                        ? null</span>
+<span class="fc" id="L74">                        : new ArrayList&lt;&gt;(</span>
+                        confirmedCategoryCodes
+                );
+<span class="fc" id="L77">    }</span>
+
+    public List&lt;Long&gt; getConfirmedDuplicateTitleIds() {
+<span class="fc" id="L80">        return confirmedDuplicateTitleIds;</span>
+    }
+
+    public void setConfirmedDuplicateTitleIds(
+            List&lt;Long&gt; confirmedDuplicateTitleIds
+    ) {
+<span class="fc" id="L86">        this.confirmedDuplicateTitleIds =</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                confirmedDuplicateTitleIds == null</span>
+<span class="fc" id="L88">                        ? null</span>
+<span class="fc" id="L89">                        : new ArrayList&lt;&gt;(</span>
+                        confirmedDuplicateTitleIds
+                );
+<span class="fc" id="L92">    }</span>
+
+    public PurchaseSuggestionReviewCommand toCommand() {
+<span class="fc" id="L95">        return new PurchaseSuggestionReviewCommand(</span>
+                decision,
+                reviewNotes,
+                reviewedAiResultId,
+                confirmedCategoryCodes,
+                confirmedDuplicateTitleIds
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

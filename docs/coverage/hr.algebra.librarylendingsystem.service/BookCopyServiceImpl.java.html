@@ -1,0 +1,409 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookCopyServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">BookCopyServiceImpl.java</span></div><h1>BookCopyServiceImpl.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.BookCopy;
+import hr.algebra.librarylendingsystem.domain.BookCopyCondition;
+import hr.algebra.librarylendingsystem.domain.BookCopyStatus;
+import hr.algebra.librarylendingsystem.domain.BookTitle;
+import hr.algebra.librarylendingsystem.repository.BookCopyRepository;
+import hr.algebra.librarylendingsystem.repository.BookTitleRepository;
+import hr.algebra.librarylendingsystem.service.dto.BookCopyCommand;
+import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
+import hr.algebra.librarylendingsystem.service.exception.BookCopyNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
+import hr.algebra.librarylendingsystem.service.exception.DuplicateInventoryCodeException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
+
+@Service
+public class BookCopyServiceImpl implements BookCopyService {
+
+    private final BookCopyRepository bookCopyRepository;
+    private final BookTitleRepository bookTitleRepository;
+
+    public BookCopyServiceImpl(
+            BookCopyRepository bookCopyRepository,
+            BookTitleRepository bookTitleRepository
+<span class="fc" id="L33">    ) {</span>
+<span class="fc" id="L34">        this.bookCopyRepository = bookCopyRepository;</span>
+<span class="fc" id="L35">        this.bookTitleRepository = bookTitleRepository;</span>
+<span class="fc" id="L36">    }</span>
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public BookCopyDetails create(
+            Long bookTitleId,
+            BookCopyCommand command
+    ) {
+<span class="fc" id="L45">        BookTitle title = findTitleForUpdate(bookTitleId);</span>
+
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (!title.isActive()) {</span>
+<span class="fc" id="L48">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot add physical copies to an inactive book title.&quot;
+            );
+        }
+
+<span class="fc" id="L53">        validateCommand(command);</span>
+
+<span class="fc" id="L55">        String inventoryCode = command.inventoryCode().trim();</span>
+
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (bookCopyRepository.existsByInventoryCode(inventoryCode)) {</span>
+<span class="fc" id="L58">            throw new DuplicateInventoryCodeException(inventoryCode);</span>
+        }
+
+<span class="fc" id="L61">        BookCopyCondition condition = BookCopyCondition.fromValue(</span>
+<span class="fc" id="L62">                command.copyCondition()</span>
+        );
+
+        BookCopyStatus initialStatus =
+                condition == BookCopyCondition.POOR
+<span class="fc bfc" id="L67" title="All 4 branches covered.">                        || condition == BookCopyCondition.DAMAGED</span>
+<span class="fc" id="L68">                        ? BookCopyStatus.MAINTENANCE</span>
+<span class="fc" id="L69">                        : BookCopyStatus.AVAILABLE;</span>
+
+<span class="fc" id="L71">        BookCopy copy = new BookCopy(</span>
+                inventoryCode,
+<span class="fc" id="L73">                condition.name(),</span>
+<span class="fc" id="L74">                initialStatus.name()</span>
+        );
+
+<span class="fc" id="L77">        copy.setAcquiredAt(command.acquiredAt());</span>
+<span class="fc" id="L78">        title.addCopy(copy);</span>
+
+<span class="fc" id="L80">        BookCopy savedCopy = bookCopyRepository.saveAndFlush(copy);</span>
+
+<span class="fc" id="L82">        return toDetails(savedCopy);</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;BookCopyDetails&gt; findByBookTitleId(Long bookTitleId) {
+<span class="fc" id="L88">        findTitle(bookTitleId);</span>
+
+<span class="fc" id="L90">        return bookCopyRepository.findByBookTitle_Id(bookTitleId)</span>
+<span class="fc" id="L91">                .stream()</span>
+<span class="fc" id="L92">                .map(this::toDetails)</span>
+<span class="fc" id="L93">                .sorted(</span>
+<span class="fc" id="L94">                        Comparator.comparing(</span>
+                                BookCopyDetails::inventoryCode
+<span class="fc" id="L96">                        ).thenComparing(BookCopyDetails::id)</span>
+                )
+<span class="fc" id="L98">                .toList();</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookCopyDetails findById(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L107">        findTitle(bookTitleId);</span>
+
+<span class="pc bpc" id="L109" title="2 of 4 branches missed.">        if (copyId == null || copyId &lt;= 0) {</span>
+<span class="nc" id="L110">            throw new BookCopyNotFoundException(copyId);</span>
+        }
+
+<span class="fc" id="L113">        BookCopy copy = bookCopyRepository.findById(copyId)</span>
+<span class="fc" id="L114">                .orElseThrow(</span>
+<span class="fc" id="L115">                        () -&gt; new BookCopyNotFoundException(copyId)</span>
+                );
+
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (!copy.getBookTitle().getId().equals(bookTitleId)) {</span>
+<span class="fc" id="L119">            throw new BookCopyNotFoundException(copyId);</span>
+        }
+
+<span class="fc" id="L122">        return toDetails(copy);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public BookCopyDetails update(
+            Long bookTitleId,
+            Long copyId,
+            BookCopyCommand command
+    ) {
+<span class="fc" id="L133">        findTitle(bookTitleId);</span>
+<span class="fc" id="L134">        BookCopy copy = findCopyForUpdate(bookTitleId, copyId);</span>
+
+<span class="fc" id="L136">        BookCopyStatus currentStatus = BookCopyStatus.fromValue(</span>
+<span class="fc" id="L137">                copy.getStatus()</span>
+        );
+
+<span class="fc bfc" id="L140" title="All 4 branches covered.">        if (currentStatus != BookCopyStatus.AVAILABLE</span>
+                &amp;&amp; currentStatus != BookCopyStatus.MAINTENANCE) {
+<span class="fc" id="L142">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot edit a copy while it is on loan, &quot; +
+                            &quot;reserved or withdrawn.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">        if (bookCopyRepository.existsActiveLoan(copyId)</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">                || bookCopyRepository.existsActiveAllocation(copyId)) {</span>
+<span class="nc" id="L150">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot edit a copy with an active loan &quot; +
+                            &quot;or reservation allocation.&quot;
+            );
+        }
+
+<span class="fc" id="L156">        validateCommand(command);</span>
+
+<span class="fc" id="L158">        String inventoryCode = command.inventoryCode().trim();</span>
+
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (!inventoryCode.equals(copy.getInventoryCode())</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">                &amp;&amp; bookCopyRepository.existsByInventoryCode(inventoryCode)) {</span>
+<span class="fc" id="L162">            throw new DuplicateInventoryCodeException(inventoryCode);</span>
+        }
+
+<span class="fc" id="L165">        BookCopyCondition newCondition = BookCopyCondition.fromValue(</span>
+<span class="fc" id="L166">                command.copyCondition()</span>
+        );
+
+<span class="fc" id="L169">        copy.setInventoryCode(inventoryCode);</span>
+<span class="fc" id="L170">        copy.setCopyCondition(newCondition.name());</span>
+<span class="fc" id="L171">        copy.setAcquiredAt(command.acquiredAt());</span>
+
+<span class="fc bfc" id="L173" title="All 4 branches covered.">        if (newCondition == BookCopyCondition.POOR</span>
+                || newCondition == BookCopyCondition.DAMAGED) {
+<span class="fc" id="L175">            copy.setStatus(BookCopyStatus.MAINTENANCE.name());</span>
+        }
+
+<span class="fc" id="L178">        BookCopy savedCopy = bookCopyRepository.saveAndFlush(copy);</span>
+
+<span class="fc" id="L180">        return toDetails(savedCopy);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public BookCopyDetails withdraw(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L190">        findTitle(bookTitleId);</span>
+<span class="fc" id="L191">        BookCopy copy = findCopyForUpdate(bookTitleId, copyId);</span>
+
+<span class="fc" id="L193">        BookCopyStatus currentStatus = BookCopyStatus.fromValue(</span>
+<span class="fc" id="L194">                copy.getStatus()</span>
+        );
+
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        if (bookCopyRepository.existsActiveLoan(copyId)</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                || bookCopyRepository.existsActiveAllocation(copyId)) {</span>
+<span class="fc" id="L199">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot withdraw a copy with an active loan &quot; +
+                            &quot;or reservation allocation.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L205" title="All 4 branches covered.">        if (currentStatus == BookCopyStatus.ON_LOAN</span>
+                || currentStatus == BookCopyStatus.ON_HOLD) {
+<span class="fc" id="L207">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot withdraw a copy while its circulation &quot; +
+                            &quot;status indicates an active loan or hold.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">        if (currentStatus != BookCopyStatus.WITHDRAWN) {</span>
+<span class="fc" id="L214">            copy.setStatus(BookCopyStatus.WITHDRAWN.name());</span>
+<span class="fc" id="L215">            bookCopyRepository.saveAndFlush(copy);</span>
+        }
+
+<span class="fc" id="L218">        return toDetails(copy);</span>
+    }
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public void delete(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L228">        findTitle(bookTitleId);</span>
+<span class="fc" id="L229">        BookCopy copy = findCopyForUpdate(bookTitleId, copyId);</span>
+
+<span class="fc" id="L231">        BookCopyStatus currentStatus = BookCopyStatus.fromValue(</span>
+<span class="fc" id="L232">                copy.getStatus()</span>
+        );
+
+<span class="pc bpc" id="L235" title="2 of 4 branches missed.">        if (currentStatus == BookCopyStatus.ON_LOAN</span>
+                || currentStatus == BookCopyStatus.ON_HOLD) {
+<span class="nc" id="L237">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot delete a copy with an active circulation status.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        if (bookCopyRepository.existsLoanHistory(copyId)</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">                || bookCopyRepository.existsReservationHistory(copyId)) {</span>
+<span class="fc" id="L244">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot delete a copy with loan or reservation history. &quot; +
+                            &quot;Withdraw the copy instead.&quot;
+            );
+        }
+
+<span class="fc" id="L250">        bookCopyRepository.delete(copy);</span>
+<span class="fc" id="L251">        bookCopyRepository.flush();</span>
+<span class="fc" id="L252">    }</span>
+
+    @Override
+    @PreAuthorize(&quot;hasAnyRole('LIBRARIAN', 'ADMIN')&quot;)
+    @Transactional
+    public BookCopyDetails releaseFromMaintenance(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="fc" id="L261">        BookTitle title = findTitle(bookTitleId);</span>
+<span class="fc" id="L262">        BookCopy copy = findCopyForUpdate(bookTitleId, copyId);</span>
+
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        if (!title.isActive()) {</span>
+<span class="fc" id="L265">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot release a copy belonging to an inactive book title.&quot;
+            );
+        }
+
+<span class="fc" id="L270">        BookCopyStatus currentStatus = BookCopyStatus.fromValue(</span>
+<span class="fc" id="L271">                copy.getStatus()</span>
+        );
+
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (currentStatus != BookCopyStatus.MAINTENANCE) {</span>
+<span class="fc" id="L275">            throw new InvalidBookCopyException(</span>
+                    &quot;Only copies in maintenance can be released.&quot;
+            );
+        }
+
+<span class="fc" id="L280">        BookCopyCondition condition = BookCopyCondition.fromValue(</span>
+<span class="fc" id="L281">                copy.getCopyCondition()</span>
+        );
+
+<span class="fc bfc" id="L284" title="All 6 branches covered.">        if (condition != BookCopyCondition.NEW</span>
+                &amp;&amp; condition != BookCopyCondition.GOOD
+                &amp;&amp; condition != BookCopyCondition.FAIR) {
+<span class="fc" id="L287">            throw new InvalidBookCopyException(</span>
+                    &quot;The copy must be in NEW, GOOD or FAIR condition &quot; +
+                            &quot;before it can be released.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        if (bookCopyRepository.existsActiveLoan(copyId)</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">                || bookCopyRepository.existsActiveAllocation(copyId)) {</span>
+<span class="fc" id="L295">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot release a copy with an active loan &quot; +
+                            &quot;or reservation allocation.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        if (bookCopyRepository.existsWaitingReservations(bookTitleId)) {</span>
+<span class="fc" id="L302">            throw new InvalidBookCopyException(</span>
+                    &quot;Cannot release this copy while reservations &quot; +
+                            &quot;are waiting for the title.&quot;
+            );
+        }
+
+<span class="fc" id="L308">        copy.setStatus(BookCopyStatus.AVAILABLE.name());</span>
+
+<span class="fc" id="L310">        BookCopy savedCopy = bookCopyRepository.saveAndFlush(copy);</span>
+
+<span class="fc" id="L312">        return toDetails(savedCopy);</span>
+    }
+
+    private BookTitle findTitle(Long id) {
+<span class="pc bpc" id="L316" title="2 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="nc" id="L317">            throw new BookTitleNotFoundException(id);</span>
+        }
+
+<span class="fc" id="L320">        return bookTitleRepository.findById(id)</span>
+<span class="fc" id="L321">                .orElseThrow(</span>
+<span class="fc" id="L322">                        () -&gt; new BookTitleNotFoundException(id)</span>
+                );
+    }
+
+    private BookTitle findTitleForUpdate(Long id) {
+<span class="pc bpc" id="L327" title="2 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="nc" id="L328">            throw new BookTitleNotFoundException(id);</span>
+        }
+
+<span class="fc" id="L331">        return bookTitleRepository.findByIdForUpdate(id)</span>
+<span class="fc" id="L332">                .orElseThrow(</span>
+<span class="fc" id="L333">                        () -&gt; new BookTitleNotFoundException(id)</span>
+                );
+    }
+
+    private BookCopy findCopyForUpdate(
+            Long bookTitleId,
+            Long copyId
+    ) {
+<span class="pc bpc" id="L341" title="2 of 4 branches missed.">        if (copyId == null || copyId &lt;= 0) {</span>
+<span class="nc" id="L342">            throw new BookCopyNotFoundException(copyId);</span>
+        }
+
+<span class="fc" id="L345">        BookCopy copy = bookCopyRepository.findByIdForUpdate(copyId)</span>
+<span class="fc" id="L346">                .orElseThrow(</span>
+<span class="fc" id="L347">                        () -&gt; new BookCopyNotFoundException(copyId)</span>
+                );
+
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        if (!copy.getBookTitle().getId().equals(bookTitleId)) {</span>
+<span class="fc" id="L351">            throw new BookCopyNotFoundException(copyId);</span>
+        }
+
+<span class="fc" id="L354">        return copy;</span>
+    }
+
+    private void validateCommand(BookCopyCommand command) {
+<span class="fc bfc" id="L358" title="All 2 branches covered.">        if (command == null) {</span>
+<span class="fc" id="L359">            throw new InvalidBookCopyException(</span>
+                    &quot;Book copy data is required.&quot;
+            );
+        }
+
+<span class="fc" id="L364">        String inventoryCode = command.inventoryCode();</span>
+
+<span class="pc bpc" id="L366" title="1 of 4 branches missed.">        if (inventoryCode == null || inventoryCode.isBlank()) {</span>
+<span class="fc" id="L367">            throw new InvalidBookCopyException(</span>
+                    &quot;Inventory code is required.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L372" title="All 2 branches covered.">        if (inventoryCode.trim().length() &gt; 100) {</span>
+<span class="fc" id="L373">            throw new InvalidBookCopyException(</span>
+                    &quot;Inventory code must not exceed 100 characters.&quot;
+            );
+        }
+
+        try {
+<span class="fc" id="L379">            BookCopyCondition.fromValue(command.copyCondition());</span>
+<span class="fc" id="L380">        } catch (IllegalArgumentException exception) {</span>
+<span class="fc" id="L381">            throw new InvalidBookCopyException(</span>
+<span class="fc" id="L382">                    exception.getMessage()</span>
+            );
+<span class="fc" id="L384">        }</span>
+
+<span class="fc" id="L386">        LocalDate acquiredAt = command.acquiredAt();</span>
+<span class="fc" id="L387">        LocalDate today = LocalDate.now(</span>
+<span class="fc" id="L388">                ZoneId.of(&quot;Europe/Zagreb&quot;)</span>
+        );
+
+<span class="fc bfc" id="L391" title="All 4 branches covered.">        if (acquiredAt != null &amp;&amp; acquiredAt.isAfter(today)) {</span>
+<span class="fc" id="L392">            throw new InvalidBookCopyException(</span>
+                    &quot;Acquisition date cannot be in the future.&quot;
+            );
+        }
+<span class="fc" id="L396">    }</span>
+
+    private BookCopyDetails toDetails(BookCopy copy) {
+<span class="fc" id="L399">        return new BookCopyDetails(</span>
+<span class="fc" id="L400">                copy.getId(),</span>
+<span class="fc" id="L401">                copy.getBookTitle().getId(),</span>
+<span class="fc" id="L402">                copy.getInventoryCode(),</span>
+<span class="fc" id="L403">                copy.getCopyCondition(),</span>
+<span class="fc" id="L404">                copy.getStatus(),</span>
+<span class="fc" id="L405">                copy.getAcquiredAt()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

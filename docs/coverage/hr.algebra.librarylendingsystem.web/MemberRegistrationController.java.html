@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MemberRegistrationController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web</a> &gt; <span class="el_source">MemberRegistrationController.java</span></div><h1>MemberRegistrationController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web;
+
+import hr.algebra.librarylendingsystem.service.MemberRegistrationService;
+import hr.algebra.librarylendingsystem.service.dto.MemberRegistrationCommand;
+import hr.algebra.librarylendingsystem.service.exception.DuplicateEmailException;
+import hr.algebra.librarylendingsystem.web.form.MemberRegistrationForm;
+import jakarta.validation.Valid;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+@Controller
+@RequestMapping(&quot;/register&quot;)
+public class MemberRegistrationController {
+
+    private final MemberRegistrationService registrationService;
+
+    public MemberRegistrationController(
+            MemberRegistrationService registrationService
+<span class="fc" id="L24">    ) {</span>
+<span class="fc" id="L25">        this.registrationService = registrationService;</span>
+<span class="fc" id="L26">    }</span>
+
+    @GetMapping
+    public String showRegistrationForm(Model model) {
+<span class="fc" id="L30">        model.addAttribute(</span>
+                &quot;registrationForm&quot;,
+                new MemberRegistrationForm()
+        );
+
+<span class="fc" id="L35">        return &quot;auth/register&quot;;</span>
+    }
+
+    @PostMapping
+    public String register(
+            @Valid @ModelAttribute(&quot;registrationForm&quot;)
+            MemberRegistrationForm form,
+            BindingResult bindingResult
+    ) {
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        if (form.getPassword() != null</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                &amp;&amp; form.getConfirmPassword() != null</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                &amp;&amp; !form.getPassword().equals(form.getConfirmPassword())) {</span>
+<span class="fc" id="L47">            bindingResult.rejectValue(</span>
+                    &quot;confirmPassword&quot;,
+                    &quot;registration.passwordMismatch&quot;,
+                    &quot;Passwords do not match.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (bindingResult.hasErrors()) {</span>
+<span class="fc" id="L55">            return &quot;auth/register&quot;;</span>
+        }
+
+<span class="fc" id="L58">        MemberRegistrationCommand command =</span>
+                new MemberRegistrationCommand(
+<span class="fc" id="L60">                        form.getFirstName(),</span>
+<span class="fc" id="L61">                        form.getLastName(),</span>
+<span class="fc" id="L62">                        form.getEmail(),</span>
+<span class="fc" id="L63">                        form.getPassword(),</span>
+<span class="fc" id="L64">                        form.getConfirmPassword()</span>
+                );
+
+        try {
+<span class="fc" id="L68">            registrationService.register(command);</span>
+<span class="fc" id="L69">        } catch (DuplicateEmailException exception) {</span>
+<span class="fc" id="L70">            bindingResult.rejectValue(</span>
+                    &quot;email&quot;,
+                    &quot;registration.duplicateEmail&quot;,
+<span class="fc" id="L73">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L76">            return &quot;auth/register&quot;;</span>
+<span class="fc" id="L77">        } catch (IllegalArgumentException exception) {</span>
+<span class="fc" id="L78">            bindingResult.reject(</span>
+                    &quot;registration.invalid&quot;,
+<span class="fc" id="L80">                    exception.getMessage()</span>
+            );
+
+<span class="fc" id="L83">            return &quot;auth/register&quot;;</span>
+<span class="fc" id="L84">        }</span>
+
+<span class="fc" id="L86">        return &quot;redirect:/login?registered&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Loan.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.domain</a> &gt; <span class="el_source">Loan.java</span></div><h1>Loan.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+@Entity
+@Table(name = &quot;loans&quot;)
+public class Loan {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = &quot;id&quot;)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;bookcopyid&quot;, nullable = false)
+    private BookCopy bookCopy;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;memberid&quot;, nullable = false)
+    private AppUser member;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;issuedbyid&quot;, nullable = false)
+    private AppUser issuedBy;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;returnedbyid&quot;)
+    private AppUser returnedBy;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;reservationid&quot;, unique = true)
+    private Reservation reservation;
+
+    @Column(name = &quot;checkedoutat&quot;, nullable = false, updatable = false)
+    private OffsetDateTime checkedOutAt;
+
+    @Column(name = &quot;duedate&quot;, nullable = false)
+    private LocalDate dueDate;
+
+    @Column(name = &quot;returnedat&quot;)
+    private OffsetDateTime returnedAt;
+
+<span class="fc" id="L58">    @Column(name = &quot;renewalcount&quot;, nullable = false)</span>
+    private int renewalCount = 0;
+
+    @Version
+    @Column(name = &quot;version&quot;, nullable = false)
+    private Long version;
+
+<span class="fc" id="L65">    protected Loan() {</span>
+        // Required by JPA.
+<span class="fc" id="L67">    }</span>
+
+    public Loan(
+            BookCopy bookCopy,
+            AppUser member,
+            AppUser issuedBy,
+            LocalDate dueDate
+<span class="fc" id="L74">    ) {</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (bookCopy == null) {</span>
+<span class="nc" id="L76">            throw new IllegalArgumentException(</span>
+                    &quot;Book copy is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (member == null) {</span>
+<span class="nc" id="L82">            throw new IllegalArgumentException(</span>
+                    &quot;Member is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (issuedBy == null) {</span>
+<span class="nc" id="L88">            throw new IllegalArgumentException(</span>
+                    &quot;Issuing librarian is required.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        if (dueDate == null) {</span>
+<span class="nc" id="L94">            throw new IllegalArgumentException(</span>
+                    &quot;Due date is required.&quot;
+            );
+        }
+
+<span class="fc" id="L99">        this.bookCopy = bookCopy;</span>
+<span class="fc" id="L100">        this.member = member;</span>
+<span class="fc" id="L101">        this.issuedBy = issuedBy;</span>
+<span class="fc" id="L102">        this.dueDate = dueDate;</span>
+<span class="fc" id="L103">    }</span>
+
+    @PrePersist
+    protected void onCreate() {
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        if (checkedOutAt == null) {</span>
+<span class="fc" id="L108">            checkedOutAt = OffsetDateTime.now(ZoneOffset.UTC);</span>
+        }
+<span class="fc" id="L110">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L113">        return id;</span>
+    }
+
+    public BookCopy getBookCopy() {
+<span class="fc" id="L117">        return bookCopy;</span>
+    }
+
+    public AppUser getMember() {
+<span class="fc" id="L121">        return member;</span>
+    }
+
+    public AppUser getIssuedBy() {
+<span class="fc" id="L125">        return issuedBy;</span>
+    }
+
+    public AppUser getReturnedBy() {
+<span class="fc" id="L129">        return returnedBy;</span>
+    }
+
+    public void setReturnedBy(AppUser returnedBy) {
+<span class="nc" id="L133">        this.returnedBy = returnedBy;</span>
+<span class="nc" id="L134">    }</span>
+
+    public Reservation getReservation() {
+<span class="fc" id="L137">        return reservation;</span>
+    }
+
+    public void setReservation(Reservation reservation) {
+<span class="nc" id="L141">        this.reservation = reservation;</span>
+<span class="nc" id="L142">    }</span>
+
+    public OffsetDateTime getCheckedOutAt() {
+<span class="fc" id="L145">        return checkedOutAt;</span>
+    }
+
+    public LocalDate getDueDate() {
+<span class="fc" id="L149">        return dueDate;</span>
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">        if (dueDate == null) {</span>
+<span class="nc" id="L154">            throw new IllegalArgumentException(</span>
+                    &quot;Due date is required.&quot;
+            );
+        }
+
+<span class="fc" id="L159">        this.dueDate = dueDate;</span>
+<span class="fc" id="L160">    }</span>
+
+    public OffsetDateTime getReturnedAt() {
+<span class="fc" id="L163">        return returnedAt;</span>
+    }
+
+    public void setReturnedAt(OffsetDateTime returnedAt) {
+<span class="nc" id="L167">        this.returnedAt = returnedAt;</span>
+<span class="nc" id="L168">    }</span>
+
+    public int getRenewalCount() {
+<span class="fc" id="L171">        return renewalCount;</span>
+    }
+
+    public void setRenewalCount(int renewalCount) {
+<span class="nc bnc" id="L175" title="All 4 branches missed.">        if (renewalCount &lt; 0 || renewalCount &gt; 2) {</span>
+<span class="nc" id="L176">            throw new IllegalArgumentException(</span>
+                    &quot;Renewal count must be between 0 and 2.&quot;
+            );
+        }
+
+<span class="nc" id="L181">        this.renewalCount = renewalCount;</span>
+<span class="nc" id="L182">    }</span>
+
+    public Long getVersion() {
+<span class="fc" id="L185">        return version;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

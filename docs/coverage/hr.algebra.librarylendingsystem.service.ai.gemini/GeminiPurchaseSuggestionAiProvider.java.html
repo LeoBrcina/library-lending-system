@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeminiPurchaseSuggestionAiProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai.gemini</a> &gt; <span class="el_source">GeminiPurchaseSuggestionAiProvider.java</span></div><h1>GeminiPurchaseSuggestionAiProvider.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service.ai.gemini;
+
+import hr.algebra.librarylendingsystem.service.ai.AiProviderExecutionResult;
+import hr.algebra.librarylendingsystem.service.ai.AiProviderMetadata;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAiProvider;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisOutput;
+
+import java.util.Objects;
+
+public class GeminiPurchaseSuggestionAiProvider
+        implements PurchaseSuggestionAiProvider {
+
+    private final GeminiHttpClient httpClient;
+    private final AiProviderMetadata metadata;
+
+    public GeminiPurchaseSuggestionAiProvider(
+            GeminiHttpClient httpClient,
+            GeminiProperties properties
+<span class="fc" id="L20">    ) {</span>
+
+<span class="fc" id="L22">        this.httpClient = Objects.requireNonNull(</span>
+                httpClient,
+                &quot;Gemini HTTP client is required.&quot;
+        );
+
+<span class="fc" id="L27">        Objects.requireNonNull(</span>
+                properties,
+                &quot;Gemini properties are required.&quot;
+        );
+
+<span class="fc" id="L32">        this.metadata = AiProviderMetadata.gemini(</span>
+<span class="fc" id="L33">                properties.model(),</span>
+                GeminiPromptFactory.PROMPT_VERSION
+        );
+<span class="fc" id="L36">    }</span>
+
+    @Override
+    public AiProviderMetadata metadata() {
+
+<span class="fc" id="L41">        return metadata;</span>
+    }
+
+    @Override
+    public PurchaseSuggestionAnalysisOutput analyze(
+            PurchaseSuggestionAnalysisInput input
+    ) {
+
+<span class="fc" id="L49">        return execute(input).output();</span>
+    }
+
+    @Override
+    public AiProviderExecutionResult execute(
+            PurchaseSuggestionAnalysisInput input
+    ) {
+
+<span class="fc" id="L57">        Objects.requireNonNull(</span>
+                input,
+                &quot;Analysis input is required.&quot;
+        );
+
+<span class="fc" id="L62">        GeminiParsedResponse response =</span>
+<span class="fc" id="L63">                Objects.requireNonNull(</span>
+<span class="fc" id="L64">                        httpClient.analyze(input),</span>
+                        &quot;Gemini response is required.&quot;
+                );
+
+<span class="fc" id="L68">        return new AiProviderExecutionResult(</span>
+<span class="fc" id="L69">                response.output(),</span>
+<span class="fc" id="L70">                response.reportedModel()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

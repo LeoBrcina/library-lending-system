@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PurchaseSuggestionConfirmationResolver.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service</a> &gt; <span class="el_source">PurchaseSuggestionConfirmationResolver.java</span></div><h1>PurchaseSuggestionConfirmationResolver.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service;
+
+import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
+import hr.algebra.librarylendingsystem.domain.AiSuggestionResult;
+import hr.algebra.librarylendingsystem.domain.BookTitle;
+import hr.algebra.librarylendingsystem.domain.Category;
+import hr.algebra.librarylendingsystem.repository.AiSuggestionResultRepository;
+import hr.algebra.librarylendingsystem.repository.BookTitleRepository;
+import hr.algebra.librarylendingsystem.repository.CategoryRepository;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionConfirmation;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionConfirmationException;
+import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class PurchaseSuggestionConfirmationResolver {
+
+    private static final int MAX_CATEGORY_CODE_LENGTH = 50;
+
+    private final AiSuggestionResultRepository aiResultRepository;
+    private final CategoryRepository categoryRepository;
+    private final BookTitleRepository bookTitleRepository;
+
+    public PurchaseSuggestionConfirmationResolver(
+            AiSuggestionResultRepository aiResultRepository,
+            CategoryRepository categoryRepository,
+            BookTitleRepository bookTitleRepository
+<span class="fc" id="L40">    ) {</span>
+<span class="fc" id="L41">        this.aiResultRepository = aiResultRepository;</span>
+<span class="fc" id="L42">        this.categoryRepository = categoryRepository;</span>
+<span class="fc" id="L43">        this.bookTitleRepository = bookTitleRepository;</span>
+<span class="fc" id="L44">    }</span>
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PurchaseSuggestionConfirmation resolve(
+            Long suggestionId,
+            Long reviewedAiResultId,
+            List&lt;String&gt; confirmedCategoryCodes,
+            List&lt;Long&gt; confirmedDuplicateTitleIds
+    ) {
+<span class="fc" id="L53">        validatePositiveIdentifier(</span>
+                suggestionId,
+                &quot;Purchase suggestion ID&quot;
+        );
+
+<span class="fc" id="L58">        List&lt;String&gt; categoryCodes =</span>
+<span class="fc" id="L59">                normalizeCategoryCodes(</span>
+                        confirmedCategoryCodes
+                );
+
+<span class="fc" id="L63">        List&lt;Long&gt; duplicateTitleIds =</span>
+<span class="fc" id="L64">                validateDuplicateTitleIds(</span>
+                        confirmedDuplicateTitleIds
+                );
+
+<span class="fc" id="L68">        AiSuggestionResult analysis = resolveAnalysis(</span>
+                suggestionId,
+                reviewedAiResultId
+        );
+
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (analysis != null</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                &amp;&amp; !duplicateTitleIds.isEmpty()) {</span>
+
+<span class="fc" id="L76">            validateRecommendedDuplicates(</span>
+                    analysis,
+                    duplicateTitleIds
+            );
+        }
+
+<span class="fc" id="L82">        List&lt;Map&lt;String, Object&gt;&gt; categorySnapshots =</span>
+<span class="fc" id="L83">                resolveCategories(categoryCodes);</span>
+
+<span class="fc" id="L85">        List&lt;Map&lt;String, Object&gt;&gt; duplicateSnapshots =</span>
+<span class="fc" id="L86">                resolveDuplicates(duplicateTitleIds);</span>
+
+<span class="fc" id="L88">        return new PurchaseSuggestionConfirmation(</span>
+                reviewedAiResultId,
+                categorySnapshots,
+                duplicateSnapshots
+        );
+    }
+
+    private AiSuggestionResult resolveAnalysis(
+            Long suggestionId,
+            Long reviewedAiResultId
+    ) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (reviewedAiResultId == null) {</span>
+<span class="fc" id="L100">            return null;</span>
+        }
+
+<span class="fc" id="L103">        validatePositiveIdentifier(</span>
+                reviewedAiResultId,
+                &quot;AI analysis ID&quot;
+        );
+
+<span class="fc" id="L108">        AiSuggestionResult analysis = aiResultRepository</span>
+<span class="fc" id="L109">                .findById(reviewedAiResultId)</span>
+<span class="fc" id="L110">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L111">                        new InvalidPurchaseSuggestionConfirmationException(</span>
+                                &quot;The selected AI analysis is unavailable.&quot;
+                        )
+                );
+
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (!suggestionId.equals(</span>
+<span class="fc" id="L117">                analysis.getPurchaseSuggestion().getId()</span>
+        )) {
+<span class="fc" id="L119">            throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                    &quot;The selected AI analysis is unavailable.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (analysis.getProcessingStatus()</span>
+                != AiProcessingStatus.COMPLETED) {
+
+<span class="fc" id="L127">            throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                    &quot;Only completed AI analyses can be confirmed.&quot;
+            );
+        }
+
+<span class="fc" id="L132">        return analysis;</span>
+    }
+
+    private List&lt;String&gt; normalizeCategoryCodes(
+            List&lt;String&gt; categoryCodes
+    ) {
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (categoryCodes == null) {</span>
+<span class="fc" id="L139">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Confirmed categories must be provided.&quot;
+            );
+        }
+
+<span class="fc" id="L144">        Set&lt;String&gt; normalizedCodes =</span>
+                new LinkedHashSet&lt;&gt;();
+
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        for (String code : categoryCodes) {</span>
+
+<span class="fc bfc" id="L149" title="All 4 branches covered.">            if (code == null || code.isBlank()) {</span>
+<span class="fc" id="L150">                throw new InvalidPurchaseSuggestionException(</span>
+                        &quot;Confirmed category codes must not be blank.&quot;
+                );
+            }
+
+<span class="fc" id="L155">            String normalizedCode = code.trim();</span>
+
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (normalizedCode.length()</span>
+                    &gt; MAX_CATEGORY_CODE_LENGTH) {
+
+<span class="fc" id="L160">                throw new InvalidPurchaseSuggestionException(</span>
+                        &quot;Confirmed category codes must not exceed &quot;
+                                + MAX_CATEGORY_CODE_LENGTH
+                                + &quot; characters.&quot;
+                );
+            }
+
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (!normalizedCodes.add(normalizedCode)) {</span>
+<span class="fc" id="L168">                throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                        &quot;Confirmed categories must not contain duplicates.&quot;
+                );
+            }
+<span class="fc" id="L172">        }</span>
+
+<span class="fc" id="L174">        return List.copyOf(normalizedCodes);</span>
+    }
+
+    private List&lt;Long&gt; validateDuplicateTitleIds(
+            List&lt;Long&gt; titleIds
+    ) {
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        if (titleIds == null) {</span>
+<span class="fc" id="L181">            throw new InvalidPurchaseSuggestionException(</span>
+                    &quot;Confirmed duplicate titles must be provided.&quot;
+            );
+        }
+
+<span class="fc" id="L186">        Set&lt;Long&gt; uniqueTitleIds =</span>
+                new LinkedHashSet&lt;&gt;();
+
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        for (Long titleId : titleIds) {</span>
+
+<span class="fc" id="L191">            validatePositiveIdentifier(</span>
+                    titleId,
+                    &quot;Confirmed duplicate title ID&quot;
+            );
+
+<span class="fc bfc" id="L196" title="All 2 branches covered.">            if (!uniqueTitleIds.add(titleId)) {</span>
+<span class="fc" id="L197">                throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                        &quot;Confirmed duplicate titles must not contain repeated IDs.&quot;
+                );
+            }
+<span class="fc" id="L201">        }</span>
+
+<span class="fc" id="L203">        return List.copyOf(uniqueTitleIds);</span>
+    }
+
+    private void validateRecommendedDuplicates(
+            AiSuggestionResult analysis,
+            List&lt;Long&gt; confirmedTitleIds
+    ) {
+<span class="fc" id="L210">        Set&lt;Long&gt; recommendedTitleIds =</span>
+                new HashSet&lt;&gt;();
+
+<span class="fc" id="L213">        List&lt;Map&lt;String, Object&gt;&gt; recommendations =</span>
+<span class="fc" id="L214">                analysis.getDuplicateCandidates();</span>
+
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        if (recommendations != null) {</span>
+
+            for (Map&lt;String, Object&gt; recommendation
+<span class="fc bfc" id="L219" title="All 2 branches covered.">                    : recommendations) {</span>
+
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">                if (recommendation == null) {</span>
+<span class="nc" id="L222">                    throw invalidStoredRecommendation();</span>
+                }
+
+<span class="fc" id="L225">                Long titleId = readStoredTitleId(</span>
+<span class="fc" id="L226">                        recommendation.get(&quot;titleId&quot;)</span>
+                );
+
+<span class="fc" id="L229">                recommendedTitleIds.add(titleId);</span>
+<span class="fc" id="L230">            }</span>
+        }
+
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        if (!recommendedTitleIds.containsAll(</span>
+                confirmedTitleIds
+        )) {
+<span class="fc" id="L236">            throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                    &quot;Confirmed duplicate titles must belong to &quot;
+                            + &quot;the selected AI analysis.&quot;
+            );
+        }
+<span class="fc" id="L241">    }</span>
+
+    private Long readStoredTitleId(Object value) {
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">        if (!(value instanceof Number number)) {</span>
+<span class="nc" id="L245">            throw invalidStoredRecommendation();</span>
+        }
+
+        try {
+<span class="fc" id="L249">            long titleId = new BigDecimal(</span>
+<span class="fc" id="L250">                    number.toString()</span>
+<span class="fc" id="L251">            ).longValueExact();</span>
+
+<span class="pc bpc" id="L253" title="1 of 2 branches missed.">            if (titleId &lt;= 0) {</span>
+<span class="nc" id="L254">                throw invalidStoredRecommendation();</span>
+            }
+
+<span class="fc" id="L257">            return titleId;</span>
+
+<span class="fc" id="L259">        } catch (ArithmeticException</span>
+                 | NumberFormatException exception) {
+
+<span class="fc" id="L262">            throw invalidStoredRecommendation();</span>
+        }
+    }
+
+    private InvalidPurchaseSuggestionConfirmationException
+    invalidStoredRecommendation() {
+
+<span class="fc" id="L269">        return new InvalidPurchaseSuggestionConfirmationException(</span>
+                &quot;The selected AI analysis contains invalid duplicate &quot;
+                        + &quot;recommendation data. Select another completed &quot;
+                        + &quot;analysis or continue with a manual review.&quot;
+        );
+    }
+
+    private List&lt;Map&lt;String, Object&gt;&gt; resolveCategories(
+            List&lt;String&gt; categoryCodes
+    ) {
+<span class="fc bfc" id="L279" title="All 2 branches covered.">        if (categoryCodes.isEmpty()) {</span>
+<span class="fc" id="L280">            return List.of();</span>
+        }
+
+<span class="fc" id="L283">        Map&lt;String, Category&gt; categoriesByCode =</span>
+<span class="fc" id="L284">                categoryRepository.findAll()</span>
+<span class="fc" id="L285">                        .stream()</span>
+<span class="fc" id="L286">                        .collect(Collectors.toMap(</span>
+                                Category::getCode,
+<span class="fc" id="L288">                                Function.identity()</span>
+                        ));
+
+<span class="fc" id="L291">        List&lt;Map&lt;String, Object&gt;&gt; snapshots =</span>
+                new ArrayList&lt;&gt;();
+
+<span class="fc bfc" id="L294" title="All 2 branches covered.">        for (String categoryCode : categoryCodes) {</span>
+
+<span class="fc" id="L296">            Category category =</span>
+<span class="fc" id="L297">                    categoriesByCode.get(categoryCode);</span>
+
+<span class="fc bfc" id="L299" title="All 2 branches covered.">            if (category == null) {</span>
+<span class="fc" id="L300">                throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                        &quot;A confirmed category is no longer available.&quot;
+                );
+            }
+
+<span class="fc" id="L305">            snapshots.add(</span>
+<span class="fc" id="L306">                    Map.of(</span>
+<span class="fc" id="L307">                            &quot;code&quot;, category.getCode(),</span>
+<span class="fc" id="L308">                            &quot;name&quot;, category.getName()</span>
+                    )
+            );
+<span class="fc" id="L311">        }</span>
+
+<span class="fc" id="L313">        return snapshots;</span>
+    }
+
+    private List&lt;Map&lt;String, Object&gt;&gt; resolveDuplicates(
+            List&lt;Long&gt; titleIds
+    ) {
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        if (titleIds.isEmpty()) {</span>
+<span class="fc" id="L320">            return List.of();</span>
+        }
+
+<span class="fc" id="L323">        Map&lt;Long, BookTitle&gt; titlesById =</span>
+<span class="fc" id="L324">                bookTitleRepository.findAllById(titleIds)</span>
+<span class="fc" id="L325">                        .stream()</span>
+<span class="fc" id="L326">                        .collect(Collectors.toMap(</span>
+                                BookTitle::getId,
+<span class="fc" id="L328">                                Function.identity()</span>
+                        ));
+
+<span class="fc" id="L331">        List&lt;Map&lt;String, Object&gt;&gt; snapshots =</span>
+                new ArrayList&lt;&gt;();
+
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        for (Long titleId : titleIds) {</span>
+
+<span class="fc" id="L336">            BookTitle title =</span>
+<span class="fc" id="L337">                    titlesById.get(titleId);</span>
+
+<span class="fc bfc" id="L339" title="All 2 branches covered.">            if (title == null) {</span>
+<span class="fc" id="L340">                throw new InvalidPurchaseSuggestionConfirmationException(</span>
+                        &quot;A confirmed duplicate title is no longer available.&quot;
+                );
+            }
+
+<span class="fc" id="L345">            snapshots.add(</span>
+<span class="fc" id="L346">                    Map.of(</span>
+<span class="fc" id="L347">                            &quot;titleId&quot;, title.getId(),</span>
+<span class="fc" id="L348">                            &quot;title&quot;, title.getTitle()</span>
+                    )
+            );
+<span class="fc" id="L351">        }</span>
+
+<span class="fc" id="L353">        return snapshots;</span>
+    }
+
+    private void validatePositiveIdentifier(
+            Long identifier,
+            String fieldName
+    ) {
+<span class="fc bfc" id="L360" title="All 4 branches covered.">        if (identifier == null || identifier &lt;= 0) {</span>
+<span class="fc" id="L361">            throw new InvalidPurchaseSuggestionException(</span>
+                    fieldName + &quot; must be positive.&quot;
+            );
+        }
+<span class="fc" id="L365">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

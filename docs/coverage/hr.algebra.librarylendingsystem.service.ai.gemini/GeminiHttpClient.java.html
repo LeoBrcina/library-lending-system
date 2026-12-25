@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeminiHttpClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai.gemini</a> &gt; <span class="el_source">GeminiHttpClient.java</span></div><h1>GeminiHttpClient.java</h1><pre class="source lang-java linenums">
+package hr.algebra.librarylendingsystem.service.ai.gemini;
+
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput;
+import hr.algebra.librarylendingsystem.service.ai.gemini.GeminiProviderException.Reason;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Objects;
+
+public class GeminiHttpClient {
+
+<span class="fc" id="L24">    private static final URI INTERACTIONS_URI =</span>
+<span class="fc" id="L25">            URI.create(</span>
+                    &quot;https://generativelanguage.googleapis.com/v1/interactions&quot;
+            );
+
+    private static final String API_KEY_HEADER =
+            &quot;x-goog-api-key&quot;;
+
+    private static final int MAX_RESPONSE_BYTES =
+            256 * 1024;
+
+    private final RestClient restClient;
+    private final GeminiProperties properties;
+    private final GeminiRequestFactory requestFactory;
+    private final GeminiResponseParser responseParser;
+    private final GeminiRequestLimiter requestLimiter;
+
+    public GeminiHttpClient(
+            RestClient restClient,
+            GeminiProperties properties,
+            GeminiRequestFactory requestFactory,
+            GeminiResponseParser responseParser
+<span class="fc" id="L46">    ) {</span>
+
+<span class="fc" id="L48">        this.restClient = restClient;</span>
+<span class="fc" id="L49">        this.properties = properties;</span>
+<span class="fc" id="L50">        this.requestFactory = requestFactory;</span>
+<span class="fc" id="L51">        this.responseParser = responseParser;</span>
+
+<span class="fc" id="L53">        this.requestLimiter =</span>
+                new GeminiRequestLimiter(properties);
+<span class="fc" id="L55">    }</span>
+
+    public GeminiParsedResponse analyze(
+            PurchaseSuggestionAnalysisInput input
+    ) {
+
+<span class="fc" id="L61">        Objects.requireNonNull(</span>
+                input,
+                &quot;Analysis input is required.&quot;
+        );
+
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        if (!properties.hasApiKey()) {</span>
+
+<span class="fc" id="L68">            throw failure(Reason.MISSING_API_KEY);</span>
+        }
+
+<span class="fc" id="L71">        Map&lt;String, Object&gt; requestBody =</span>
+<span class="fc" id="L72">                requestFactory.create(input);</span>
+
+<span class="fc" id="L74">        try (GeminiRequestLimiter.Permit permit =</span>
+<span class="fc" id="L75">                     requestLimiter.acquire()) {</span>
+
+<span class="fc" id="L77">            return restClient.post()</span>
+<span class="fc" id="L78">                    .uri(INTERACTIONS_URI)</span>
+<span class="fc" id="L79">                    .header(</span>
+                            API_KEY_HEADER,
+<span class="fc" id="L81">                            properties.apiKey()</span>
+                    )
+<span class="fc" id="L83">                    .contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L84">                    .accept(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L85">                    .body(requestBody)</span>
+<span class="fc" id="L86">                    .exchange(</span>
+                            (request, response) -&gt;
+<span class="fc" id="L88">                                    handleResponse(response)</span>
+                    );
+
+<span class="fc" id="L91">        } catch (RestClientException exception) {</span>
+
+<span class="fc" id="L93">            throw failure(Reason.TRANSPORT_FAILURE);</span>
+        }
+    }
+
+    private GeminiParsedResponse handleResponse(
+            ClientHttpResponse response
+    ) throws IOException {
+
+<span class="fc" id="L101">        try (InputStream body = response.getBody()) {</span>
+
+<span class="fc" id="L103">            HttpStatusCode status =</span>
+<span class="fc" id="L104">                    response.getStatusCode();</span>
+
+<span class="fc bfc" id="L106" title="All 2 branches covered.">            if (!status.is2xxSuccessful()) {</span>
+
+<span class="fc" id="L108">                throw failure(</span>
+<span class="fc" id="L109">                        mapHttpFailure(status.value())</span>
+                );
+            }
+
+<span class="fc" id="L113">            MediaType contentType =</span>
+<span class="fc" id="L114">                    response.getHeaders().getContentType();</span>
+
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            if (contentType == null</span>
+                    || !MediaType.APPLICATION_JSON
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                    .isCompatibleWith(contentType)) {</span>
+
+<span class="fc" id="L120">                throw failure(Reason.INVALID_RESPONSE);</span>
+            }
+
+<span class="fc" id="L123">            long contentLength =</span>
+<span class="fc" id="L124">                    response.getHeaders().getContentLength();</span>
+
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            if (contentLength &gt; MAX_RESPONSE_BYTES) {</span>
+
+<span class="fc" id="L128">                throw failure(Reason.INVALID_RESPONSE);</span>
+            }
+
+<span class="fc" id="L131">            byte[] responseBytes =</span>
+<span class="fc" id="L132">                    body.readNBytes(</span>
+                            MAX_RESPONSE_BYTES + 1
+                    );
+
+<span class="fc bfc" id="L136" title="All 4 branches covered.">            if (responseBytes.length == 0</span>
+                    || responseBytes.length
+                    &gt; MAX_RESPONSE_BYTES) {
+
+<span class="fc" id="L140">                throw failure(Reason.INVALID_RESPONSE);</span>
+            }
+
+<span class="fc" id="L143">            String responseBody =</span>
+<span class="fc" id="L144">                    decodeUtf8(responseBytes);</span>
+
+<span class="fc" id="L146">            return responseParser.parse(responseBody);</span>
+        }
+    }
+
+    private String decodeUtf8(byte[] bytes) {
+
+        try {
+
+<span class="fc" id="L154">            return StandardCharsets.UTF_8</span>
+<span class="fc" id="L155">                    .newDecoder()</span>
+<span class="fc" id="L156">                    .onMalformedInput(</span>
+                            CodingErrorAction.REPORT
+                    )
+<span class="fc" id="L159">                    .onUnmappableCharacter(</span>
+                            CodingErrorAction.REPORT
+                    )
+<span class="fc" id="L162">                    .decode(ByteBuffer.wrap(bytes))</span>
+<span class="fc" id="L163">                    .toString();</span>
+
+<span class="fc" id="L165">        } catch (CharacterCodingException exception) {</span>
+
+<span class="fc" id="L167">            throw failure(Reason.INVALID_RESPONSE);</span>
+        }
+    }
+
+    private Reason mapHttpFailure(int status) {
+
+<span class="fc bfc" id="L173" title="All 4 branches covered.">        return switch (status) {</span>
+
+            case 401, 403 -&gt;
+<span class="fc" id="L176">                    Reason.AUTHENTICATION_FAILED;</span>
+
+            case 429 -&gt;
+<span class="fc" id="L179">                    Reason.RATE_LIMITED;</span>
+
+            case 408, 500, 502, 503, 504 -&gt;
+<span class="fc" id="L182">                    Reason.SERVICE_UNAVAILABLE;</span>
+
+            default -&gt; {
+
+<span class="pc bpc" id="L186" title="1 of 4 branches missed.">                if (status &gt;= 500 &amp;&amp; status &lt;= 599) {</span>
+
+<span class="fc" id="L188">                    yield Reason.SERVICE_UNAVAILABLE;</span>
+                }
+
+<span class="pc bpc" id="L191" title="1 of 4 branches missed.">                if (status &gt;= 400 &amp;&amp; status &lt;= 499) {</span>
+
+<span class="fc" id="L193">                    yield Reason.REQUEST_REJECTED;</span>
+                }
+
+<span class="fc" id="L196">                yield Reason.INVALID_RESPONSE;</span>
+            }
+        };
+    }
+
+    private GeminiProviderException failure(
+            Reason reason
+    ) {
+
+<span class="fc" id="L205">        return new GeminiProviderException(reason);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StaffAcquisitionReviewApiController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api</a> &gt; <span class="el_source">StaffAcquisitionReviewApiController.java</span></div><h1>StaffAcquisitionReviewApiController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api;
+
+import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
+import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionDetailsResponse;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionReviewRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(
+        name = &quot;Staff Acquisitions&quot;,
+        description = &quot;Staff purchase suggestion review and acquisition decision support&quot;
+)
+@RestController
+@RequestMapping(&quot;/api/v1/staff/acquisitions/{id}/review&quot;)
+public class StaffAcquisitionReviewApiController {
+
+    private final PurchaseSuggestionService purchaseSuggestionService;
+
+    public StaffAcquisitionReviewApiController(
+            PurchaseSuggestionService purchaseSuggestionService
+<span class="fc" id="L36">    ) {</span>
+<span class="fc" id="L37">        this.purchaseSuggestionService =</span>
+                purchaseSuggestionService;
+<span class="fc" id="L39">    }</span>
+
+    @Operation(
+            operationId = &quot;reviewAcquisition&quot;,
+            summary = &quot;Record the final human acquisition decision&quot;,
+            description = &quot;&quot;&quot;
+                    Approves or rejects a pending purchase suggestion.
+
+                    The reviewer identity and review timestamp are
+                    determined by the application.
+
+                    A completed AI analysis belonging to the suggestion
+                    may be selected as advisory decision support.
+                    Alternatively, staff can review independently.
+
+                    Category and duplicate selections must be confirmed
+                    explicitly. Empty confirmation arrays are permitted.
+
+                    Categories may differ from AI recommendations.
+                    When an AI analysis is selected, confirmed duplicate
+                    titles must belong to that analysis.
+
+                    A final decision cannot be overwritten.
+
+                    Review does not execute AI, create a catalog title
+                    or automatically purchase a book.
+
+                    Requires an active LIBRARIAN or ADMIN account
+                    and a valid CSRF token.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            ),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Final acquisition review recorded&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation =
+                                            AcquisitionDetailsResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid identifier, malformed JSON or request validation failure&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Purchase suggestion not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;409&quot;,
+                    description = &quot;Purchase suggestion has already been reviewed&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;422&quot;,
+                    description = &quot;Structurally valid request containing unacceptable confirmation selections&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient permissions or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @PostMapping(
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public AcquisitionDetailsResponse review(
+            @Parameter(
+                    description = &quot;Purchase suggestion identifier&quot;,
+                    example = &quot;961&quot;
+            )
+            @PathVariable Long id,
+
+            @Valid @RequestBody
+            PurchaseSuggestionReviewRequest request
+    ) {
+<span class="fc" id="L160">        return AcquisitionDetailsResponse.from(</span>
+<span class="fc" id="L161">                purchaseSuggestionService.review(</span>
+                        id,
+<span class="fc" id="L163">                        request.toCommand()</span>
+                )
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

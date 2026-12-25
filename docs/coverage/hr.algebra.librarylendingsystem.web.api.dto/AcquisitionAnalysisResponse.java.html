@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AcquisitionAnalysisResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api.dto</a> &gt; <span class="el_source">AcquisitionAnalysisResponse.java</span></div><h1>AcquisitionAnalysisResponse.java</h1><pre class="source lang-java linenums">
+package hr.algebra.librarylendingsystem.web.api.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
+import hr.algebra.librarylendingsystem.domain.AiProviderType;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@Schema(
+        description = &quot;&quot;&quot;
+                Persisted AI analysis attempt containing advisory
+                category recommendations, potential duplicate titles
+                and recorded provider provenance.
+
+                Recommendations do not represent a final human decision.
+
+                Historical attempts may have unrecorded provenance.
+                &quot;&quot;&quot;
+)
+public record AcquisitionAnalysisResponse(
+        Long id,
+        Long purchaseSuggestionId,
+        AiProcessingStatus processingStatus,
+        OffsetDateTime createdAt,
+        List&lt;CategoryRecommendationResponse&gt; suggestedCategories,
+        List&lt;DuplicateRecommendationResponse&gt; duplicateCandidates,
+
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Provider recorded when the analysis was created.
+                        Null for historical attempts with unrecorded
+                        provenance.
+                        &quot;&quot;&quot;,
+                nullable = true,
+                example = &quot;GEMINI&quot;
+        )
+        AiProviderType provider,
+
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Model configured when the analysis attempt was
+                        created. Null for the deterministic stub or
+                        historical attempts with unrecorded provenance.
+                        &quot;&quot;&quot;,
+                nullable = true,
+                example = &quot;gemini-3.5-flash-lite&quot;
+        )
+        String requestedModel,
+
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Model identifier reported by the provider,
+                        when available. May differ from the requested
+                        model. Null when not applicable or unavailable.
+                        &quot;&quot;&quot;,
+                nullable = true,
+                example = &quot;gemini-3.5-flash-lite&quot;
+        )
+        String reportedModel,
+
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @Schema(
+                description = &quot;&quot;&quot;
+                        Version of the system prompt associated with
+                        the analysis attempt. Null for the deterministic
+                        stub or unrecorded historical provenance.
+                        &quot;&quot;&quot;,
+                nullable = true,
+                example = &quot;acquisition-v1&quot;
+        )
+        String promptVersion
+) {
+
+<span class="fc" id="L81">    public AcquisitionAnalysisResponse {</span>
+<span class="fc" id="L82">        suggestedCategories = List.copyOf(</span>
+                suggestedCategories
+        );
+
+<span class="fc" id="L86">        duplicateCandidates = List.copyOf(</span>
+                duplicateCandidates
+        );
+<span class="fc" id="L89">    }</span>
+
+    public AcquisitionAnalysisResponse(
+            Long id,
+            Long purchaseSuggestionId,
+            AiProcessingStatus processingStatus,
+            OffsetDateTime createdAt,
+            List&lt;CategoryRecommendationResponse&gt; suggestedCategories,
+            List&lt;DuplicateRecommendationResponse&gt; duplicateCandidates
+    ) {
+<span class="nc" id="L99">        this(</span>
+                id,
+                purchaseSuggestionId,
+                processingStatus,
+                createdAt,
+                suggestedCategories,
+                duplicateCandidates,
+                null,
+                null,
+                null,
+                null
+        );
+<span class="nc" id="L111">    }</span>
+
+    public static AcquisitionAnalysisResponse from(
+            PurchaseSuggestionAnalysisHistoryItem item
+    ) {
+<span class="fc" id="L116">        return new AcquisitionAnalysisResponse(</span>
+<span class="fc" id="L117">                item.id(),</span>
+<span class="fc" id="L118">                item.purchaseSuggestionId(),</span>
+<span class="fc" id="L119">                item.processingStatus(),</span>
+<span class="fc" id="L120">                item.createdAt(),</span>
+<span class="fc" id="L121">                item.suggestedCategories()</span>
+<span class="fc" id="L122">                        .stream()</span>
+<span class="fc" id="L123">                        .map(CategoryRecommendationResponse::from)</span>
+<span class="fc" id="L124">                        .toList(),</span>
+<span class="fc" id="L125">                item.duplicateCandidates()</span>
+<span class="fc" id="L126">                        .stream()</span>
+<span class="fc" id="L127">                        .map(DuplicateRecommendationResponse::from)</span>
+<span class="fc" id="L128">                        .toList(),</span>
+<span class="fc" id="L129">                item.provider(),</span>
+<span class="fc" id="L130">                item.requestedModel(),</span>
+<span class="fc" id="L131">                item.reportedModel(),</span>
+<span class="fc" id="L132">                item.promptVersion()</span>
+        );
+    }
+
+    @Schema(
+            description = &quot;Advisory AI category recommendation&quot;
+    )
+<span class="fc" id="L139">    public record CategoryRecommendationResponse(</span>
+
+            String code,
+
+            String name,
+
+            @Schema(
+                    description = &quot;&quot;&quot;
+                            Provider-reported confidence score between
+                            zero and one. Not a calibrated probability
+                            of correctness.
+                            &quot;&quot;&quot;,
+                    minimum = &quot;0&quot;,
+                    maximum = &quot;1&quot;,
+                    example = &quot;0.90&quot;
+            )
+            double confidence
+    ) {
+
+        public static CategoryRecommendationResponse from(
+                PurchaseSuggestionAnalysisHistoryItem.CategoryRecommendation
+                        recommendation
+        ) {
+<span class="fc" id="L162">            return new CategoryRecommendationResponse(</span>
+<span class="fc" id="L163">                    recommendation.code(),</span>
+<span class="fc" id="L164">                    recommendation.name(),</span>
+<span class="fc" id="L165">                    recommendation.confidence()</span>
+            );
+        }
+    }
+
+    @Schema(
+            description = &quot;Advisory potential duplicate catalog title&quot;
+    )
+<span class="fc" id="L173">    public record DuplicateRecommendationResponse(</span>
+
+            Long titleId,
+
+            String title,
+
+            @Schema(
+                    description = &quot;&quot;&quot;
+                            Provider-reported similarity score between
+                            zero and one. Human confirmation is required.
+                            &quot;&quot;&quot;,
+                    minimum = &quot;0&quot;,
+                    maximum = &quot;1&quot;,
+                    example = &quot;0.95&quot;
+            )
+            double similarity,
+
+            String reason
+    ) {
+
+        public static DuplicateRecommendationResponse from(
+                PurchaseSuggestionAnalysisHistoryItem.DuplicateRecommendation
+                        recommendation
+        ) {
+<span class="fc" id="L197">            return new DuplicateRecommendationResponse(</span>
+<span class="fc" id="L198">                    recommendation.titleId(),</span>
+<span class="fc" id="L199">                    recommendation.title(),</span>
+<span class="fc" id="L200">                    recommendation.similarity(),</span>
+<span class="fc" id="L201">                    recommendation.reason()</span>
+            );
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

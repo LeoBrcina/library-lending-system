@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebSecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.security</a> &gt; <span class="el_source">WebSecurityConfig.java</span></div><h1>WebSecurityConfig.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.security;
+
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import tools.jackson.databind.json.JsonMapper;
+
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+<span class="fc" id="L18">public class WebSecurityConfig {</span>
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ObjectProvider&lt;AppUserRepository&gt; appUserRepository,
+            JsonMapper jsonMapper
+    ) throws Exception {
+
+<span class="fc" id="L27">        http.authorizeHttpRequests(authorize -&gt; authorize</span>
+<span class="fc" id="L28">                .requestMatchers(</span>
+                        &quot;/login&quot;,
+                        &quot;/register&quot;,
+                        &quot;/css/**&quot;,
+                        &quot;/js/**&quot;,
+                        &quot;/images/**&quot;,
+                        &quot;/favicon.ico&quot;,
+                        &quot;/error&quot;
+<span class="fc" id="L36">                ).permitAll()</span>
+
+                // Prevent Chrome DevTools discovery requests
+                // from becoming saved login destinations.
+<span class="fc" id="L40">                .requestMatchers(</span>
+                        HttpMethod.GET,
+                        &quot;/.well-known/appspecific/com.chrome.devtools.json&quot;
+<span class="fc" id="L43">                ).permitAll()</span>
+
+<span class="fc" id="L45">                .requestMatchers(</span>
+                        HttpMethod.GET,
+                        &quot;/swagger-ui.html&quot;,
+                        &quot;/swagger-ui/**&quot;,
+                        &quot;/v3/api-docs&quot;,
+                        &quot;/v3/api-docs/**&quot;,
+                        &quot;/v3/api-docs.yaml&quot;
+<span class="fc" id="L52">                ).permitAll()</span>
+
+<span class="fc" id="L54">                .requestMatchers(</span>
+                        HttpMethod.GET,
+                        &quot;/api/v1/book-titles&quot;,
+                        &quot;/api/v1/book-titles/{id}&quot;,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies&quot;,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies/{copyId}&quot;
+<span class="fc" id="L60">                ).permitAll()</span>
+
+<span class="fc" id="L62">                .requestMatchers(</span>
+                        HttpMethod.POST,
+                        &quot;/api/v1/book-titles&quot;
+<span class="fc" id="L65">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L67">                .requestMatchers(</span>
+                        HttpMethod.PUT,
+                        &quot;/api/v1/book-titles/{id}&quot;
+<span class="fc" id="L70">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L72">                .requestMatchers(</span>
+                        HttpMethod.POST,
+                        &quot;/api/v1/book-titles/{id}/deactivate&quot;
+<span class="fc" id="L75">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L77">                .requestMatchers(</span>
+                        HttpMethod.DELETE,
+                        &quot;/api/v1/book-titles/{id}&quot;
+<span class="fc" id="L80">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L82">                .requestMatchers(</span>
+                        HttpMethod.POST,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies&quot;
+<span class="fc" id="L85">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L87">                .requestMatchers(</span>
+                        HttpMethod.PUT,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies/{copyId}&quot;
+<span class="fc" id="L90">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L92">                .requestMatchers(</span>
+                        HttpMethod.POST,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies/{copyId}/release&quot;,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies/{copyId}/withdraw&quot;
+<span class="fc" id="L96">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L98">                .requestMatchers(</span>
+                        HttpMethod.DELETE,
+                        &quot;/api/v1/book-titles/{bookTitleId}/copies/{copyId}&quot;
+<span class="fc" id="L101">                ).hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L103">                .requestMatchers(&quot;/api/v1/member/**&quot;)</span>
+<span class="fc" id="L104">                .hasRole(&quot;MEMBER&quot;)</span>
+
+<span class="fc" id="L106">                .requestMatchers(&quot;/api/v1/staff/**&quot;)</span>
+<span class="fc" id="L107">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L109">                .requestMatchers(</span>
+                        HttpMethod.GET,
+                        &quot;/catalog&quot;
+<span class="fc" id="L112">                ).permitAll()</span>
+
+<span class="fc" id="L114">                .requestMatchers(</span>
+                        HttpMethod.GET,
+                        &quot;/catalog/{id:[0-9]+}&quot;
+<span class="fc" id="L117">                ).permitAll()</span>
+
+<span class="fc" id="L119">                .requestMatchers(&quot;/catalog/**&quot;)</span>
+<span class="fc" id="L120">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L122">                .requestMatchers(&quot;/admin/**&quot;)</span>
+<span class="fc" id="L123">                .hasRole(&quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L125">                .requestMatchers(&quot;/member/**&quot;)</span>
+<span class="fc" id="L126">                .hasRole(&quot;MEMBER&quot;)</span>
+
+<span class="fc" id="L128">                .requestMatchers(&quot;/staff/**&quot;)</span>
+<span class="fc" id="L129">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+
+<span class="fc" id="L131">                .anyRequest()</span>
+<span class="fc" id="L132">                .authenticated()</span>
+        );
+
+<span class="fc" id="L135">        http.exceptionHandling(exceptions -&gt; exceptions</span>
+<span class="fc" id="L136">                .accessDeniedHandler(</span>
+                        new ApiAccessDeniedHandler(jsonMapper)
+                )
+        );
+
+<span class="fc" id="L141">        http.formLogin(form -&gt; form</span>
+<span class="fc" id="L142">                .loginPage(&quot;/login&quot;)</span>
+<span class="fc" id="L143">                .defaultSuccessUrl(&quot;/catalog&quot;, false)</span>
+<span class="fc" id="L144">                .permitAll()</span>
+        );
+
+<span class="fc" id="L147">        http.logout(logout -&gt; logout</span>
+<span class="fc" id="L148">                .logoutUrl(&quot;/logout&quot;)</span>
+<span class="fc" id="L149">                .logoutSuccessUrl(&quot;/login?logout&quot;)</span>
+<span class="fc" id="L150">                .invalidateHttpSession(true)</span>
+<span class="fc" id="L151">                .clearAuthentication(true)</span>
+<span class="fc" id="L152">                .permitAll()</span>
+        );
+
+<span class="fc" id="L155">        http.addFilterBefore(</span>
+                new ActiveAccountSessionFilter(appUserRepository),
+                AuthorizationFilter.class
+        );
+
+<span class="fc" id="L160">        return http.build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

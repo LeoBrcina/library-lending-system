@@ -41,7 +41,7 @@ Circulation services, further member/librarian workflows, role assignment, live 
 | Connection pooling | HikariCP |
 | Security | Spring Security 7, form login, BCrypt, CSRF, HTTP authorization and `@PreAuthorize` method security |
 | Build tool | Maven Wrapper 3.10.0 |
-| Testing | JUnit 6 and Spring Boot testing |
+| Testing | JUnit 6, Mockito, Spring Boot testing, Testcontainers 2.0.5 and JaCoCo 0.8.16 |
 | API documentation | Springdoc OpenAPI 3.3.0, OpenAPI 3.1 and Swagger UI |
 | Continuous integration | GitHub Actions |
 | Local development | Docker Compose, IntelliJ IDEA |
@@ -283,7 +283,7 @@ The developer confirmed all 1,088 tests passing locally. The seven full REST wor
 
 Authenticated Swagger verification: suggestion #4978 (Clean Code), member #1093, submitted 2026-12-22 18:21:46.895710 UTC. Stub analysis #2403 completed at 18:26:08.638145 UTC and recommended Technology & Computing (`TECHNOLOGY_COMPUTING`) with heuristic confidence 0.9 and no duplicate candidates. Reviewer #1094 approved at 18:29:39.541103 UTC, confirmed analysis #2403 and the technology category with empty confirmed duplicates, and recorded notes: “Relevant addition to the library's software development collection.” Member history exposed the decision and notes without staff-only details. Member-to-staff access and invalid CSRF returned the generic 403 ProblemDetail; fractional analysis/duplicate IDs returned 400; valid integer replay and repeated analysis returned 409; an unknown category returned 422. The initial Swagger fractional-ID discrepancy was traced to the submitted default example body; the corrected request was rejected with 400. The final pending queue excluded #4978, the recorded review remained unchanged and original analysis #2403 remained intact. Creation Location headers are covered by automated tests; they were not included in the pasted manual evidence. Missing CSRF was reported blocked, with the exact body not supplied; invalid CSRF was explicitly verified. No live Gemini calls or model accuracy claims are made.
 
-Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, formal coverage, additional required test categories, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolved the login redirect defect and passed CI #42. Step 28.4a.1 passed CI #43 with 1,134 locally passing tests. Step 28.4b.1 adds the versioned prompt, structured schema and request factory, with 1,159 locally passing tests. Step 28.4b.1 passed CI #44. Step 28.4b.2a passed CI #45 with 1,277 locally passing tests. Step 28.4b.2b adds HTTP transport with 1,328 locally passing tests and passed CI #46. Step 28.4c.1 passed CI #47 with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b add network safeguards and backend provenance with 1,504 locally passing tests. CI #48 passed. Staff provenance presentation and conditional provider activation are now locally verified. Next: permitted live verification and ten genuine evaluation cases, followed by early engineering foundations and circulation.
+Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolved the login redirect defect and passed CI #42. Step 28.4a.1 passed CI #43 with 1,134 locally passing tests. Step 28.4b.1 adds the versioned prompt, structured schema and request factory, with 1,159 locally passing tests. Step 28.4b.1 passed CI #44. Step 28.4b.2a passed CI #45 with 1,277 locally passing tests. Step 28.4b.2b adds HTTP transport with 1,328 locally passing tests and passed CI #46. Step 28.4c.1 passed CI #47 with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b add network safeguards and backend provenance with 1,504 locally passing tests. CI #48 passed. Staff provenance presentation and conditional provider activation are now locally verified. Next: permitted live verification and ten genuine evaluation cases, followed by early engineering foundations and circulation.
 
 ### Step 28.3f — Explicit review basis and bounded UI alignment (2026-12-22)
 
@@ -662,7 +662,7 @@ The Book Title lifecycle tests cover service-level restrictions, web confirmatio
 
 These tests establish the functionality currently implemented. They do not establish that the planned circulation, security or live AI workflows are complete.
 
-Further testing required by the professor includes repository slice tests, Testcontainers integration tests, deterministic AI stub tests and service-package coverage measurement.
+Repository slice tests, full Testcontainers integration tests, deterministic AI stub tests and service-package coverage measurement are implemented. Continue extending tests with new business functionality.
 
 ## 7. M2 High-Fidelity Figma Prototype
 
@@ -855,9 +855,22 @@ From the repository root, run:
 ./mvnw clean verify
 ```
 
-The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. No live provider calls, new dependencies or database migrations were introduced. The earlier review concurrency test verifies that exactly one of two competing final decisions succeeds. Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. A measured JaCoCo service-coverage percentage has not yet been established.
+The developer reported all 562 tests passing locally: 517 baseline plus 12 stub unit tests, 12 validator unit tests, six PostgreSQL input-factory integration tests and 15 workflow integration tests. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. No live provider calls, new dependencies or database migrations were introduced. The earlier review concurrency test verifies that exactly one of two competing final decisions succeeds. Step 28.3a adds 12 Spring/PostgreSQL history integration tests and 29 MVC tests (24 controller and five navigation tests). The developer confirmed all 603 tests passing locally; Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. The C.1-C.2 checkpoint establishes measured service coverage (see below).
 
-The integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable.
+The existing integration tests require a running PostgreSQL database and a valid `DB_PASSWORD` environment variable. Docker must also be running for Testcontainers. New container-based tests use separate PostgreSQL 17 instances managed by Spring Boot through `@ServiceConnection`, with Flyway migrations and Hibernate schema validation. Automated AI testing uses the stub.
+
+### Testing infrastructure and coverage (2026-12-25)
+
+JaCoCo 0.8.16 generates HTML, XML and CSV reports in `target/site/jacoco/` during `verify`. The build enforces at least 80% aggregate line coverage for the service package and its subpackages. The complete application is included in the report. The developer verified that the 80% check succeeds and a temporary 100% threshold fails.
+
+The developer reported 1,597 passing tests after adding eight PostgreSQL `@DataJpaTest` cases and four full-context `@SpringBootTest` cases with MockMvc. The tests verify fresh database initialization, relationships, uniqueness constraints, registration, login, authorized catalog writes, public reads and forbidden member writes. The full-context tests use committed transactions in a disposable database. Existing integration tests remain unchanged.
+
+| Coverage scope | Covered lines | Total lines | Line coverage |
+|---|---:|---:|---:|
+| Service package and subpackages | 1,819 | 1,864 | 97.59% |
+| Entire application | 3,419 | 3,580 | 95.50% |
+
+The counters were checked against the generated XML. The checkpoint report is preserved in [docs/coverage/index.html](docs/coverage/index.html) (open locally) and [jacoco.xml](docs/coverage/jacoco.xml). Refresh the report after the final regression run. To run only the new tests, use `./mvnw -Dtest=PostgresRepositorySliceTests,PostgresApplicationIntegrationTests test`; use `clean verify` for the full suite and coverage gate. CI verification of this checkpoint is pending.
 
 The full suite has passed locally through Maven.
 
@@ -1088,9 +1101,9 @@ Circulation services and member workflows will also be scheduled according to th
 Planned:
 
 - Complete remaining circulation, reservation and fine-processing workflows.
-- Additional service unit tests, MVC slice tests and repository slice tests.
-- Testcontainers integration tests.
-- JaCoCo verification of at least 80% service-package line coverage.
+- Extend service, MVC and repository tests with new workflows.
+- Testcontainers integration tests (locally verified).
+- JaCoCo verification of at least 80% service-package line coverage (locally verified; maintain and refresh final evidence).
 - Croatian and English internationalization.
 - Two scheduled jobs with safe execution and recovery behavior.
 - Persistence performance analysis and measured optimization.
@@ -1104,7 +1117,7 @@ Planned:
 - Complete documentation and three ADRs.
 - AI evaluation documentation with ten real test cases (completed).
 - Final review of the Figma prototype PDF and design rationale.
-- Coverage report.
+- Refresh the committed coverage report for final submission.
 - Measured performance improvement evidence.
 - Working deployment and demo accounts.
 - Ten-minute application recording.
@@ -1144,6 +1157,8 @@ ADR-002 records the implemented AI architecture and the AI evaluation document r
 ADR-003 will address reliable scheduled processing, locking and recovery behavior.
 
 ## 13. Current Project Status
+
+C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. CI verification of this checkpoint is pending. Next: internationalization foundation.
 
 **Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and acquisition and human review are CI-verified through #50 (including Gemini configuration, request construction, response parsing, HTTP transport, request admission and backend provenance). Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
 
@@ -1218,6 +1233,6 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 - Scheduled processing.
 - Internationalization.
 - Application containerization and production deployment.
-- Required Testcontainers tests, coverage reports and performance evidence.
+- Maintain Testcontainers tests and coverage reports; complete performance evidence.
 
 The project is developed incrementally. Implemented persistence mappings are not treated as completed business workflows, and prepared designs are not presented as verified application functionality.

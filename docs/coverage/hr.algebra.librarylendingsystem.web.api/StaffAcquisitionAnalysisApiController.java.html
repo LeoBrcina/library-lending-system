@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StaffAcquisitionAnalysisApiController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web.api</a> &gt; <span class="el_source">StaffAcquisitionAnalysisApiController.java</span></div><h1>StaffAcquisitionAnalysisApiController.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web.api;
+
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisHistoryService;
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisService;
+import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisResult;
+import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionAnalysisResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.util.List;
+
+@Tag(
+        name = &quot;Staff Acquisition Analyses&quot;,
+        description = &quot;Staff execution and retrieval of advisory AI acquisition analyses&quot;
+)
+@RestController
+@RequestMapping(&quot;/api/v1/staff/acquisitions/{id}/analyses&quot;)
+public class StaffAcquisitionAnalysisApiController {
+
+    private final PurchaseSuggestionAnalysisService analysisService;
+    private final PurchaseSuggestionAnalysisHistoryService historyService;
+
+    public StaffAcquisitionAnalysisApiController(
+            PurchaseSuggestionAnalysisService analysisService,
+            PurchaseSuggestionAnalysisHistoryService historyService
+<span class="fc" id="L44">    ) {</span>
+<span class="fc" id="L45">        this.analysisService = analysisService;</span>
+<span class="fc" id="L46">        this.historyService = historyService;</span>
+<span class="fc" id="L47">    }</span>
+
+    @Operation(
+            operationId = &quot;createAcquisitionAnalysis&quot;,
+            summary = &quot;Execute an AI acquisition analysis&quot;,
+            description = &quot;&quot;&quot;
+                    Explicitly executes AI analysis for a pending
+                    purchase suggestion.
+
+                    Each accepted execution creates a separate
+                    persisted analysis attempt.
+
+                    HTTP 201 indicates that an analysis attempt
+                    was created. Its processing status communicates
+                    whether processing completed successfully or failed.
+
+                    Existing analysis attempts are retained.
+
+                    Execution does not approve or reject the suggestion,
+                    create a catalog title or confirm recommendations.
+
+                    Requires an active LIBRARIAN or ADMIN account
+                    and a valid CSRF token.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            ),
+            parameters = @Parameter(
+                    name = &quot;X-CSRF-TOKEN&quot;,
+                    in = ParameterIn.HEADER,
+                    required = true,
+                    description = &quot;CSRF token from the authenticated session&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;201&quot;,
+                    description = &quot;Analysis attempt created; inspect processingStatus for the outcome&quot;,
+                    headers = @Header(
+                            name = &quot;Location&quot;,
+                            description = &quot;URI of the newly created analysis attempt&quot;
+                    ),
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation =
+                                            AcquisitionAnalysisResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid purchase suggestion identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Purchase suggestion not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;409&quot;,
+                    description = &quot;Analysis already in progress or suggestion no longer pending&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;Insufficient permissions or invalid/missing CSRF token&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @PostMapping(
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity&lt;AcquisitionAnalysisResponse&gt; createAnalysis(
+            @Parameter(
+                    description = &quot;Purchase suggestion identifier&quot;,
+                    example = &quot;961&quot;
+            )
+            @PathVariable Long id
+    ) {
+<span class="fc" id="L152">        PurchaseSuggestionAnalysisResult result =</span>
+<span class="fc" id="L153">                analysisService.analyze(id);</span>
+
+<span class="fc" id="L155">        AcquisitionAnalysisResponse response =</span>
+<span class="fc" id="L156">                AcquisitionAnalysisResponse.from(</span>
+<span class="fc" id="L157">                        historyService.findAnalysis(</span>
+                                id,
+<span class="fc" id="L159">                                result.id()</span>
+                        )
+                );
+
+<span class="fc" id="L163">        URI location = URI.create(</span>
+                &quot;/api/v1/staff/acquisitions/&quot;
+                        + id
+                        + &quot;/analyses/&quot;
+<span class="fc" id="L167">                        + result.id()</span>
+        );
+
+<span class="fc" id="L170">        return ResponseEntity</span>
+<span class="fc" id="L171">                .created(location)</span>
+<span class="fc" id="L172">                .body(response);</span>
+    }
+
+    @Operation(
+            operationId = &quot;getAcquisitionAnalysisHistory&quot;,
+            summary = &quot;Retrieve AI analysis history&quot;,
+            description = &quot;&quot;&quot;
+                    Returns persisted analysis attempts for the
+                    specified purchase suggestion.
+
+                    Attempts are ordered by creation timestamp
+                    descending and ID descending as a tie-breaker.
+
+                    Pending and failed attempts contain empty
+                    recommendation arrays.
+
+                    Historical attempts remain accessible after
+                    final human review.
+
+                    Results are currently unpaginated.
+
+                    Requires an active LIBRARIAN or ADMIN account.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Persisted analysis history&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            array = @ArraySchema(
+                                    schema = @Schema(
+                                            implementation =
+                                                    AcquisitionAnalysisResponse.class
+                                    )
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid purchase suggestion identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Purchase suggestion not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;An active LIBRARIAN or ADMIN account is required&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @GetMapping(
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public List&lt;AcquisitionAnalysisResponse&gt; findHistory(
+            @Parameter(
+                    description = &quot;Purchase suggestion identifier&quot;,
+                    example = &quot;961&quot;
+            )
+            @PathVariable Long id
+    ) {
+<span class="fc" id="L258">        return historyService</span>
+<span class="fc" id="L259">                .findHistory(id)</span>
+<span class="fc" id="L260">                .stream()</span>
+<span class="fc" id="L261">                .map(AcquisitionAnalysisResponse::from)</span>
+<span class="fc" id="L262">                .toList();</span>
+    }
+
+    @Operation(
+            operationId = &quot;getAcquisitionAnalysis&quot;,
+            summary = &quot;Retrieve an individual AI analysis attempt&quot;,
+            description = &quot;&quot;&quot;
+                    Retrieves one persisted analysis attempt belonging
+                    to the specified purchase suggestion.
+
+                    An unknown analysis identifier or an analysis
+                    belonging to another suggestion returns HTTP 404.
+
+                    This operation does not execute AI.
+
+                    Requires an active LIBRARIAN or ADMIN account.
+                    &quot;&quot;&quot;,
+            security = @SecurityRequirement(
+                    name = &quot;sessionCookie&quot;
+            )
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = &quot;200&quot;,
+                    description = &quot;Persisted analysis attempt&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(
+                                    implementation =
+                                            AcquisitionAnalysisResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid suggestion or analysis identifier&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;404&quot;,
+                    description = &quot;Suggestion or associated analysis not found&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;302&quot;,
+                    description = &quot;Unauthenticated request redirected to login&quot;
+            ),
+            @ApiResponse(
+                    responseCode = &quot;403&quot;,
+                    description = &quot;An active LIBRARIAN or ADMIN account is required&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
+                            )
+                    )
+            )
+    })
+    @GetMapping(
+            value = &quot;/{analysisId}&quot;,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public AcquisitionAnalysisResponse findAnalysis(
+            @Parameter(
+                    description = &quot;Purchase suggestion identifier&quot;,
+                    example = &quot;961&quot;
+            )
+            @PathVariable Long id,
+
+            @Parameter(
+                    description = &quot;Analysis attempt identifier&quot;,
+                    example = &quot;629&quot;
+            )
+            @PathVariable Long analysisId
+    ) {
+<span class="fc" id="L347">        return AcquisitionAnalysisResponse.from(</span>
+<span class="fc" id="L348">                historyService.findAnalysis(</span>
+                        id,
+                        analysisId
+                )
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

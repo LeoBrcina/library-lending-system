@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeminiRequestFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.service.ai.gemini</a> &gt; <span class="el_source">GeminiRequestFactory.java</span></div><h1>GeminiRequestFactory.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.service.ai.gemini;
+
+import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisInput;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class GeminiRequestFactory {
+
+    private final GeminiProperties properties;
+    private final GeminiPromptFactory promptFactory;
+
+    public GeminiRequestFactory(
+            GeminiProperties properties,
+            GeminiPromptFactory promptFactory
+<span class="fc" id="L18">    ) {</span>
+
+<span class="fc" id="L20">        this.properties = properties;</span>
+<span class="fc" id="L21">        this.promptFactory = promptFactory;</span>
+<span class="fc" id="L22">    }</span>
+
+    public Map&lt;String, Object&gt; create(
+            PurchaseSuggestionAnalysisInput input
+    ) {
+
+<span class="fc" id="L28">        return Map.of(</span>
+                &quot;model&quot;,
+<span class="fc" id="L30">                properties.model(),</span>
+
+                &quot;system_instruction&quot;,
+<span class="fc" id="L33">                promptFactory.systemInstruction(),</span>
+
+                &quot;input&quot;,
+<span class="fc" id="L36">                promptFactory.createInput(input),</span>
+
+                &quot;store&quot;,
+<span class="fc" id="L39">                false,</span>
+
+                &quot;stream&quot;,
+<span class="fc" id="L42">                false,</span>
+
+                &quot;background&quot;,
+<span class="fc" id="L45">                false,</span>
+
+                &quot;tools&quot;,
+<span class="fc" id="L48">                List.of(),</span>
+
+                &quot;generation_config&quot;,
+<span class="fc" id="L51">                Map.of(</span>
+                        &quot;max_output_tokens&quot;,
+<span class="fc" id="L53">                        properties.maxOutputTokens()</span>
+                ),
+
+                &quot;response_format&quot;,
+<span class="fc" id="L57">                Map.of(</span>
+                        &quot;type&quot;,
+                        &quot;text&quot;,
+
+                        &quot;mime_type&quot;,
+                        &quot;application/json&quot;,
+
+                        &quot;schema&quot;,
+<span class="fc" id="L65">                        GeminiResponseSchema.create()</span>
+                )
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
