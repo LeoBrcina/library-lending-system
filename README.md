@@ -25,7 +25,7 @@ Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-sys
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, live AI integration, internationalization, scheduled jobs and public deployment remain future work. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
+Circulation services, further member/librarian workflows, role assignment, full internationalization, scheduled jobs and public deployment remain future work. Local live AI integration is verified; public live-AI deployment remains unresolved. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -76,6 +76,12 @@ Implemented:
 The catalog and physical-copy workflows use Spring MVC controllers, service classes, DTOs, form objects and Spring Data JPA repositories.
 
 Book Title deactivation and deletion are available through confirmation pages and POST actions. The service layer checks existing physical copies, reservations and circulation state before permitting these operations.
+
+### Internationalization foundation (C.3)
+
+English is the default language. Croatian and English message bundles use UTF-8, with system-locale fallback disabled. The language switcher stores the selected language in a cookie and is available in desktop and mobile shared navigation. Language links retain safe catalog search parameters without duplicating the language parameter. Existing role-based navigation and CSRF-protected logout are preserved.
+
+The developer reported 1,676 passing tests and successful manual navigation checks. Individual screen content, validation messages and localized date, number and currency formatting still require further work.
 
 ### Authentication and Member Registration
 
@@ -1104,7 +1110,7 @@ Planned:
 - Extend service, MVC and repository tests with new workflows.
 - Testcontainers integration tests (locally verified).
 - JaCoCo verification of at least 80% service-package line coverage (locally verified; maintain and refresh final evidence).
-- Croatian and English internationalization.
+- Complete Croatian and English internationalization beyond shared navigation.
 - Two scheduled jobs with safe execution and recovery behavior.
 - Persistence performance analysis and measured optimization.
 - Docker application packaging and full application/database Compose configuration.
@@ -1158,7 +1164,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. CI verification of this checkpoint is pending. Next: internationalization foundation.
+C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. CI verification of this checkpoint is pending. C.3 subsequently establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests. Next: shared time abstraction and date policy.
 
 **Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and acquisition and human review are CI-verified through #50 (including Gemini configuration, request construction, response parsing, HTTP transport, request admission and backend provenance). Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
 
@@ -1231,7 +1237,7 @@ C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% M
 - Overdue fine calculation and reconciliation.
 - Resolution of public live-AI deployment eligibility.
 - Scheduled processing.
-- Internationalization.
+- Full application internationalization, including validation and locale-aware formatting.
 - Application containerization and production deployment.
 - Maintain Testcontainers tests and coverage reports; complete performance evidence.
 

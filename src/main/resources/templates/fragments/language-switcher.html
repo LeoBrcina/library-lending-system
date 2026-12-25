@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<nav class="language-switcher"
+     th:fragment="languageSwitcher"
+     th:attr="aria-label=#{language.label}">
+
+    <a class="language-switcher__link"
+       th:href="${englishLanguageUrl}"
+       th:classappend="${#locale.language == 'en'} ? 'language-switcher__link--active' : ''"
+       th:attr="aria-current=${#locale.language == 'en' ? 'true' : null}"
+       lang="en"
+       hreflang="en"
+       aria-label="English">
+        EN
+    </a>
+
+    <span class="language-switcher__separator"
+          aria-hidden="true">/</span>
+
+    <a class="language-switcher__link"
+       th:href="${croatianLanguageUrl}"
+       th:classappend="${#locale.language == 'hr'} ? 'language-switcher__link--active' : ''"
+       th:attr="aria-current=${#locale.language == 'hr' ? 'true' : null}"
+       lang="hr"
+       hreflang="hr"
+       aria-label="Hrvatski">
+        HR
+    </a>
+
+</nav>
+
+</body>
+</html>

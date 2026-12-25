@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en"
       xmlns:th="http://www.thymeleaf.org"
@@ -9,21 +10,22 @@
     <div class="sidebar-main">
 
         <div class="sidebar-brand">
-            <div class="sidebar-brand__name">
+            <div class="sidebar-brand__name"
+                 th:text="#{app.brand}">
                 P03 Library
             </div>
 
             <div class="sidebar-brand__subtitle"
-                 th:text="${canManageCatalog} ? 'Librarian workspace' : 'Library catalog'">
+                 th:text="${canManageCatalog} ? #{nav.librarianWorkspace} : #{nav.libraryCatalog}">
                 Library catalog
             </div>
         </div>
 
         <nav class="sidebar-navigation"
-             aria-label="Main navigation">
+             th:attr="aria-label=#{nav.mainNavigation}">
 
             <p class="sidebar-navigation__label"
-               th:text="${canManageCatalog} ? 'WORKSPACE' : 'EXPLORE'">
+               th:text="${canManageCatalog} ? #{nav.workspace} : #{nav.explore}">
                 EXPLORE
             </p>
 
@@ -31,7 +33,7 @@
                th:classappend="${activeNavigation == null or activeNavigation == 'catalog'} ? 'sidebar-navigation__item--active' : ''"
                th:attr="aria-current=${activeNavigation == null or activeNavigation == 'catalog' ? 'page' : null}"
                th:href="@{/catalog}"
-               th:text="${canManageCatalog} ? 'Book Management' : 'Book Catalog'">
+               th:text="${canManageCatalog} ? #{nav.bookManagement} : #{nav.bookCatalog}">
                 Book Catalog
             </a>
 
@@ -39,20 +41,23 @@
                sec:authorize="hasRole('MEMBER')"
                th:classappend="${activeNavigation == 'member-purchase-suggestions'} ? 'sidebar-navigation__item--active' : ''"
                th:attr="aria-current=${activeNavigation == 'member-purchase-suggestions' ? 'page' : null}"
-               th:href="@{/member/purchase-suggestions}">
+               th:href="@{/member/purchase-suggestions}"
+               th:text="#{nav.myPurchaseSuggestions}">
                 My Purchase Suggestions
             </a>
 
             <th:block sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
 
-                <span class="sidebar-navigation__item sidebar-navigation__item--disabled">
+                <span class="sidebar-navigation__item sidebar-navigation__item--disabled"
+                      th:text="#{nav.circulation}">
                     Circulation
                 </span>
 
                 <a class="sidebar-navigation__item"
                    th:classappend="${activeNavigation == 'staff-acquisitions'} ? 'sidebar-navigation__item--active' : ''"
                    th:attr="aria-current=${activeNavigation == 'staff-acquisitions' ? 'page' : null}"
-                   th:href="@{/staff/acquisitions}">
+                   th:href="@{/staff/acquisitions}"
+                   th:text="#{nav.acquisitions}">
                     Acquisitions
                 </a>
 
@@ -62,7 +67,8 @@
                sec:authorize="hasRole('ADMIN')"
                th:classappend="${activeNavigation == 'admin-users'} ? 'sidebar-navigation__item--active' : ''"
                th:attr="aria-current=${activeNavigation == 'admin-users' ? 'page' : null}"
-               th:href="@{/admin/users}">
+               th:href="@{/admin/users}"
+               th:text="#{nav.userManagement}">
                 User Management
             </a>
 
@@ -71,12 +77,13 @@
     </div>
 
     <div class="sidebar-footer">
-        <p class="sidebar-footer__title">
+        <p class="sidebar-footer__title"
+           th:text="#{app.fullName}">
             P03 Library Lending System
         </p>
 
         <p class="sidebar-footer__subtitle"
-           th:text="${canManageCatalog} ? 'Library administration' : 'Library catalog'">
+           th:text="${canManageCatalog} ? #{nav.libraryAdministration} : #{nav.libraryCatalog}">
             Library catalog
         </p>
     </div>

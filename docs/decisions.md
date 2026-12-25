@@ -181,7 +181,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 | AI feature through screen and endpoint | Offline analysis screen CI #38 passed; human confirmation screen locally verified. REST endpoint locally verified with stub; live Gemini pending. |
 | AI provider abstraction and deterministic stub tests | Implemented in Step 28.2 (45 added tests); CI #36 passed. |
 | JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | 1,597 tests passing locally, including PostgreSQL repository slices and full application Testcontainers tests. JaCoCo service line coverage 97.59%; 80% gate verified. Refresh final report and maintain tests for remaining functionality. CI verification of C.1-C.2 pending. |
-| Croatian/English internationalization, validation, date and number formatting | Planned for LO7. |
+| Croatian/English internationalization, validation, date and number formatting | Shared navigation and persistent language selection implemented; full translation and formatting pending for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
 | AI evaluation with at least ten real cases | Pending. |
@@ -642,6 +642,14 @@ The first full run executed 1,585 tests with one failure in `AiProviderActivatio
 Use JaCoCo 0.8.16 to measure the full application and enforce 80% aggregate service-package line coverage during Maven verify. Keep the report outside the ignored build directory for submission and refresh it after the final regression run. The developer verified the normal threshold and the expected failure at 100%; the XML shows 1,819 of 1,864 service lines covered (97.59%) and 3,419 of 3,580 application lines covered (95.50%).
 
 Retain existing PostgreSQL integration tests. Use Spring Boot-managed PostgreSQL 17 Testcontainers with test-scoped dependencies (2.0.5), service connections and actual Flyway migrations for new repository slices and full-context tests. Repository slices roll back transactions; the full application tests use normal committed service transactions and unique fixtures in the disposable database. The developer reported 1,597 tests passing, including eight repository slices and four full application tests. No production changes were required. CI verification remains pending. The duplicate fine constraint test is not a verification of scheduled fine processing.
+
+### C.3 — Internationalization foundation (2026-12-25)
+
+Use Spring MVC locale resolution with a persistent language cookie and English as the default. Keep English and Croatian text in UTF-8 message bundles instead of duplicating templates. Disable system-locale fallback to keep the default predictable. Generate language-switching links centrally through `LanguageNavigationAdvice`, preserving safe query parameters and avoiding unsafe navigation targets.
+
+Shared sidebar, workspace header and mobile navigation use translated labels and a common language switcher. Preserve existing authorization, active navigation indicators and CSRF-protected logout. Verify the selected language in each switcher through HTML-specific assertions rather than XML XPath parsing.
+
+The developer reported 1,676 passing tests and successful manual browser checks. Full screen translation, validation messages and locale-aware formatting remain outstanding. CI verification of this increment is pending.
 
 ### Next development work
 

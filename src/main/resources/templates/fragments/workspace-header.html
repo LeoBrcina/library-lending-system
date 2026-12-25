@@ -14,19 +14,23 @@
         <span class="workspace-header__label"
               th:switch="${activeNavigation}">
 
-            <th:block th:case="'admin-users'">
+            <th:block th:case="'admin-users'"
+                      th:text="#{nav.userAdministration}">
                 User administration
             </th:block>
 
-            <th:block th:case="'member-purchase-suggestions'">
+            <th:block th:case="'member-purchase-suggestions'"
+                      th:text="#{nav.purchaseSuggestionsSection}">
                 Purchase suggestions
             </th:block>
 
-            <th:block th:case="'staff-acquisitions'">
+            <th:block th:case="'staff-acquisitions'"
+                      th:text="#{nav.acquisitions}">
                 Acquisitions
             </th:block>
 
-            <th:block th:case="*">
+            <th:block th:case="*"
+                      th:text="#{nav.libraryCatalog}">
                 Library catalog
             </th:block>
 
@@ -34,11 +38,13 @@
     </div>
 
     <div class="workspace-header__mobile-brand">
-        <span class="workspace-header__mobile-title">
+        <span class="workspace-header__mobile-title"
+              th:text="#{app.brand}">
             P03 Library
         </span>
 
-        <span class="workspace-header__mobile-subtitle">
+        <span class="workspace-header__mobile-subtitle"
+              th:text="#{app.name}">
             Library Lending System
         </span>
     </div>
@@ -55,15 +61,17 @@
                 <span></span>
             </span>
 
-            <span class="mobile-navigation__sr-only">
+            <span class="mobile-navigation__sr-only"
+                  th:text="#{nav.navigationMenu}">
                 Navigation menu
             </span>
         </summary>
 
         <nav class="mobile-navigation__panel"
-             aria-label="Mobile navigation">
+             th:attr="aria-label=#{nav.mobileNavigation}">
 
-            <p class="mobile-navigation__heading">
+            <p class="mobile-navigation__heading"
+               th:text="#{nav.navigationHeading}">
                 NAVIGATION
             </p>
 
@@ -71,7 +79,7 @@
                th:classappend="${activeNavigation == null or activeNavigation == 'catalog'} ? 'mobile-navigation__link--active' : ''"
                th:attr="aria-current=${activeNavigation == null or activeNavigation == 'catalog' ? 'page' : null}"
                th:href="@{/catalog}"
-               th:text="${canManageCatalog} ? 'Book Management' : 'Book Catalog'">
+               th:text="${canManageCatalog} ? #{nav.bookManagement} : #{nav.bookCatalog}">
                 Book Catalog
             </a>
 
@@ -79,21 +87,24 @@
                sec:authorize="hasRole('MEMBER')"
                th:classappend="${activeNavigation == 'member-purchase-suggestions'} ? 'mobile-navigation__link--active' : ''"
                th:attr="aria-current=${activeNavigation == 'member-purchase-suggestions' ? 'page' : null}"
-               th:href="@{/member/purchase-suggestions}">
+               th:href="@{/member/purchase-suggestions}"
+               th:text="#{nav.myPurchaseSuggestions}">
                 My Purchase Suggestions
             </a>
 
             <th:block sec:authorize="hasAnyRole('LIBRARIAN', 'ADMIN')">
 
                 <span class="mobile-navigation__unavailable"
-                      aria-disabled="true">
+                      aria-disabled="true"
+                      th:text="#{nav.circulationComingSoon}">
                     Circulation (coming soon)
                 </span>
 
                 <a class="mobile-navigation__link"
                    th:classappend="${activeNavigation == 'staff-acquisitions'} ? 'mobile-navigation__link--active' : ''"
                    th:attr="aria-current=${activeNavigation == 'staff-acquisitions' ? 'page' : null}"
-                   th:href="@{/staff/acquisitions}">
+                   th:href="@{/staff/acquisitions}"
+                   th:text="#{nav.acquisitions}">
                     Acquisitions
                 </a>
 
@@ -103,24 +114,39 @@
                sec:authorize="hasRole('ADMIN')"
                th:classappend="${activeNavigation == 'admin-users'} ? 'mobile-navigation__link--active' : ''"
                th:attr="aria-current=${activeNavigation == 'admin-users' ? 'page' : null}"
-               th:href="@{/admin/users}">
+               th:href="@{/admin/users}"
+               th:text="#{nav.userManagement}">
                 User Management
             </a>
+
+            <div class="mobile-navigation__language">
+
+                <p class="mobile-navigation__heading"
+                   th:text="#{language.label}">
+                    Language
+                </p>
+
+                <div th:replace="~{fragments/language-switcher :: languageSwitcher}"></div>
+
+            </div>
 
             <div class="mobile-navigation__account"
                  sec:authorize="isAnonymous()">
 
-                <p class="mobile-navigation__heading">
+                <p class="mobile-navigation__heading"
+                   th:text="#{account.heading}">
                     ACCOUNT
                 </p>
 
                 <a class="mobile-navigation__link"
-                   th:href="@{/login}">
+                   th:href="@{/login}"
+                   th:text="#{account.signIn}">
                     Sign in
                 </a>
 
                 <a class="mobile-navigation__link"
-                   th:href="@{/register}">
+                   th:href="@{/register}"
+                   th:text="#{account.createAccount}">
                     Create account
                 </a>
 
@@ -129,11 +155,13 @@
             <div class="mobile-navigation__account"
                  sec:authorize="isAuthenticated()">
 
-                <p class="mobile-navigation__heading">
+                <p class="mobile-navigation__heading"
+                   th:text="#{account.heading}">
                     ACCOUNT
                 </p>
 
-                <span class="mobile-navigation__account-label">
+                <span class="mobile-navigation__account-label"
+                      th:text="#{account.signedInAs}">
                     Signed in as
                 </span>
 
@@ -147,7 +175,8 @@
                       method="post">
 
                     <button class="mobile-navigation__logout"
-                            type="submit">
+                            type="submit"
+                            th:text="#{account.signOut}">
                         Sign out
                     </button>
 
@@ -163,9 +192,12 @@
 
     <div class="workspace-header__account">
 
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher}"></div>
+
         <a class="button button--secondary workspace-header__sign-in"
            sec:authorize="isAnonymous()"
-           th:href="@{/login}">
+           th:href="@{/login}"
+           th:text="#{account.signIn}">
             Sign in
         </a>
 
@@ -181,7 +213,8 @@
                   method="post">
 
                 <button class="button button--secondary"
-                        type="submit">
+                        type="submit"
+                        th:text="#{account.signOut}">
                     Sign out
                 </button>
 
