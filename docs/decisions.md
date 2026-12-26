@@ -657,7 +657,17 @@ Use a single Spring-managed Java `Clock` configured for Europe/Zagreb, as establ
 
 Physical-copy acquisition date validation and demo provisioning now use the shared clock. Demo due dates follow the library calendar; existing demo loans are unchanged. Existing acquisition analysis timestamps, entity lifecycle callbacks and monotonic Gemini quota timing are not refactored. Reservation deadline semantics will be confirmed during circulation implementation.
 
-The developer reported 1,707 passing tests (31 additional cases) and successful manual physical-copy regression checks. Fixed-clock tests cover midnight, DST transitions, calendar arithmetic and service date validation. No migration or dependency was added. CI verification remains pending.
+The developer reported 1,707 passing tests (31 additional cases) and successful manual physical-copy regression checks. Fixed-clock tests cover midnight, DST transitions, calendar arithmetic and service date validation. No migration or dependency was added. C.5 passed [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697) at `c952ebf`.
+
+### C.6a-C.6c — Containerization and local hosting feasibility (2026-12-26)
+
+Retain Render and Neon as hosting candidates subject to public verification. Use a multi-stage Java 25 Docker build, non-root runtime, explicit production profile and runtime database credentials. Keep the existing database-only Compose configuration and add separate application and resource-test overlays. Use a public catalog HTTP 200 check for initial readiness. Keep the AI stub active for infrastructure verification. Do not treat this as satisfying the final deployed real AI requirement; public Gemini eligibility remains unresolved under the zero-expenditure constraint.
+
+Start with a 64 MiB initial heap, 256 MiB maximum heap, five database connections and zero minimum idle connections. Require secure session cookies by default and override them only for local HTTP testing. Enable forwarded headers only after verifying the hosting proxy configuration. Retain the current password hashing settings.
+
+The developer verified a successful 52.2-second image build, Java 25.0.5.1, non-root execution, PostgreSQL 17.11 connectivity, six validated migrations at schema V7 and manual application checks. The local 0.1 CPU/512 MiB/no-extra-swap experiment started in 134.187 seconds versus 7.454 seconds unrestricted. Memory after manual checks was 357.2 MiB versus 415.2 MiB unrestricted; mean catalog response over five requests was 744.96 ms versus 238.68 ms. Constrained authentication took approximately five seconds. The inspected container was healthy with zero unexpected restarts and no OOM termination. The provisional 120-second startup target was missed; retain the configuration for public experimentation rather than tune without further measurements. No sustained-load or remote database conclusions are established.
+
+Future scheduled processing must recover missed work after application suspension or restart, and enforce deadline rules during business operations independently of job execution. Public hosting, fresh remote migrations and compliant live AI deployment remain pending.
 
 ### Next development work
 

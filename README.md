@@ -906,6 +906,37 @@ http://localhost:8080/catalog
 
 The application supports public catalog browsing, role-restricted Book Title and Physical Copy management and member registration. The login and registration pages are available at `/login` and `/register`. Catalog management requires LIBRARIAN or ADMIN; members and anonymous visitors can browse the catalog.
 
+### Containerized application (C.6)
+
+The existing `compose.yaml` starts PostgreSQL only. With the IntelliJ application stopped and the local `.env` configured, build and run the complete application using:
+
+```bash
+docker compose -f compose.yaml -f compose.app.yaml up -d --build
+docker compose -f compose.yaml -f compose.app.yaml ps
+```
+
+Open `http://localhost:8080/catalog`. The application connects to `postgres:5432` on the Compose network. Stop only the application with `docker compose -f compose.yaml -f compose.app.yaml stop app` to return to IntelliJ development. Do not remove the persistent database volume.
+
+The multi-stage Dockerfile uses Java 25 Temurin, Maven Wrapper and a non-root runtime user (UID/GID 10001). The `prod` profile requires `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`, supports `PORT` (default 8080) and uses a five-connection HikariCP maximum with zero minimum idle connections. Flyway and Hibernate validation remain enabled. The initial JVM heap is 64 MiB with a 256 MiB maximum. Runtime secrets are not built into the image. Secure session cookies default to enabled; local HTTP Compose explicitly disables the secure flag. Forwarded headers are disabled until the hosting proxy boundary is verified. Local Compose selects the deterministic AI stub.
+
+For the local hosting resource experiment, recreate only the application with the additional overlay:
+
+```bash
+docker compose -f compose.yaml -f compose.app.yaml -f compose.render-test.yaml up -d --force-recreate --no-deps app
+```
+
+The overlay limits the application to 0.1 CPU and 512 MiB memory without additional swap. PostgreSQL remains a separate local container. The developer verified the limits, healthy containers, HTTP responses, authentication and application workflows. The initial image build took 52.2 seconds; the reported image disk usage was 559 MB and content size 164 MB.
+
+| Local measurement | Unrestricted | Constrained |
+|---|---:|---:|
+| Spring Boot startup | 7.454 s | 134.187 s |
+| Memory after manual checks | 415.2 MiB | 357.2 MiB |
+| Mean catalog response (five requests) | 238.68 ms | 744.96 ms |
+| Mean login page response (five requests) | Not measured | 311.19 ms |
+| Mean Book Title API response (five requests) | Not measured | 535.79 ms |
+
+All sampled HTTP requests returned 200. Actual constrained authentication took approximately five seconds according to the developer. No unexpected restarts or OOM termination were observed in the inspected containers. The constrained startup exceeded the provisional 120-second target. These are short local measurements using an initialized local database, not peak memory, sustained-load or public hosting results. Render/Neon connectivity, fresh remote migrations, public HTTPS, redeployment and cold starts still require verification. The deployed real AI provider requirement remains unresolved.
+
 ### Demo Database
 
 A separate demonstration database is available for testing and presenting the application with sample data.
@@ -1119,7 +1150,7 @@ Planned:
 - Complete Croatian and English internationalization beyond shared navigation.
 - Two scheduled jobs with safe execution and recovery behavior.
 - Persistence performance analysis and measured optimization.
-- Docker application packaging and full application/database Compose configuration.
+- Docker application packaging and full application/database Compose configuration (locally verified).
 - Public HTTPS deployment with a managed PostgreSQL database.
 
 ### Final Submission
@@ -1170,7 +1201,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. C.3 establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests and successful [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`, including the preceding testing infrastructure. C.5 establishes the shared clock and library calendar policy, with 1,707 locally passing tests and successful manual regression checks. CI verification of C.5 is pending. Next: hosting feasibility.
+C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. C.3 establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests and successful [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`, including the preceding testing infrastructure. C.5 establishes the shared clock and library calendar policy, with 1,707 locally passing tests and successful manual regression checks. C.5 passed [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697) at `c952ebf`. C.6a-C.6c establish Docker packaging, a production profile and locally verified resource-constrained operation. Public Render/Neon deployment and compliant live AI deployment remain pending.
 
 **Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and acquisition and human review are CI-verified through #50 (including Gemini configuration, request construction, response parsing, HTTP transport, request admission and backend provenance). Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
 
@@ -1244,7 +1275,7 @@ C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% M
 - Resolution of public live-AI deployment eligibility.
 - Scheduled processing.
 - Full application internationalization, including validation and locale-aware formatting.
-- Application containerization and production deployment.
+- Public production deployment and remote database verification (local containerization is implemented).
 - Maintain Testcontainers tests and coverage reports; complete performance evidence.
 
 The project is developed incrementally. Implemented persistence mappings are not treated as completed business workflows, and prepared designs are not presented as verified application functionality.

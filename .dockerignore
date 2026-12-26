@@ -1,0 +1,26 @@
+# Exclude everything except required build inputs
+*
+
+!pom.xml
+!mvnw
+
+!.mvn/
+!.mvn/**
+
+!src/
+!src/main/
+!src/main/**
+
+# Local configuration and sensitive files
+**/.env
+**/.env.*
+**/application-local.properties
+**/application-local.yml
+**/application-local.yaml
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+
+# Generated Maven Wrapper files
+.mvn/wrapper/maven-wrapper.jar
