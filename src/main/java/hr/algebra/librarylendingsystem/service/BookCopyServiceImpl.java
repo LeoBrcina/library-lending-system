@@ -16,8 +16,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 
@@ -26,13 +26,16 @@ public class BookCopyServiceImpl implements BookCopyService {
 
     private final BookCopyRepository bookCopyRepository;
     private final BookTitleRepository bookTitleRepository;
+    private final Clock clock;
 
     public BookCopyServiceImpl(
             BookCopyRepository bookCopyRepository,
-            BookTitleRepository bookTitleRepository
+            BookTitleRepository bookTitleRepository,
+            Clock clock
     ) {
         this.bookCopyRepository = bookCopyRepository;
         this.bookTitleRepository = bookTitleRepository;
+        this.clock = clock;
     }
 
     @Override
@@ -384,9 +387,7 @@ public class BookCopyServiceImpl implements BookCopyService {
         }
 
         LocalDate acquiredAt = command.acquiredAt();
-        LocalDate today = LocalDate.now(
-                ZoneId.of("Europe/Zagreb")
-        );
+        LocalDate today = LocalDate.now(clock);
 
         if (acquiredAt != null && acquiredAt.isAfter(today)) {
             throw new InvalidBookCopyException(

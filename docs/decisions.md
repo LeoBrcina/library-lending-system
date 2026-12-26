@@ -180,7 +180,7 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 | REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Catalog and acquisition APIs: 23 operations across 15 paths, with 200/201+Location/204/400/403/404/409/422 contracts verified locally. OpenAPI documents all 19 protected operations with 403 ProblemDetail. Catalog title paging is implemented; physical-copy and acquisition collection paging remains outstanding. Anonymous login redirects are preserved. |
 | AI feature through screen and endpoint | Offline analysis screen CI #38 passed; human confirmation screen locally verified. REST endpoint locally verified with stub; live Gemini pending. |
 | AI provider abstraction and deterministic stub tests | Implemented in Step 28.2 (45 added tests); CI #36 passed. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | 1,597 tests passing locally, including PostgreSQL repository slices and full application Testcontainers tests. JaCoCo service line coverage 97.59%; 80% gate verified. Refresh final report and maintain tests for remaining functionality. CI verification of C.1-C.2 pending. |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | 1,597 tests passing locally, including PostgreSQL repository slices and full application Testcontainers tests. JaCoCo service line coverage 97.59%; 80% gate verified. Refresh final report and maintain tests for remaining functionality. Subsequent combined regression build passed [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156). |
 | Croatian/English internationalization, validation, date and number formatting | Shared navigation and persistent language selection implemented; full translation and formatting pending for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -641,7 +641,7 @@ The first full run executed 1,585 tests with one failure in `AiProviderActivatio
 
 Use JaCoCo 0.8.16 to measure the full application and enforce 80% aggregate service-package line coverage during Maven verify. Keep the report outside the ignored build directory for submission and refresh it after the final regression run. The developer verified the normal threshold and the expected failure at 100%; the XML shows 1,819 of 1,864 service lines covered (97.59%) and 3,419 of 3,580 application lines covered (95.50%).
 
-Retain existing PostgreSQL integration tests. Use Spring Boot-managed PostgreSQL 17 Testcontainers with test-scoped dependencies (2.0.5), service connections and actual Flyway migrations for new repository slices and full-context tests. Repository slices roll back transactions; the full application tests use normal committed service transactions and unique fixtures in the disposable database. The developer reported 1,597 tests passing, including eight repository slices and four full application tests. No production changes were required. CI verification remains pending. The duplicate fine constraint test is not a verification of scheduled fine processing.
+Retain existing PostgreSQL integration tests. Use Spring Boot-managed PostgreSQL 17 Testcontainers with test-scoped dependencies (2.0.5), service connections and actual Flyway migrations for new repository slices and full-context tests. Repository slices roll back transactions; the full application tests use normal committed service transactions and unique fixtures in the disposable database. The developer reported 1,597 tests passing, including eight repository slices and four full application tests. No production changes were required. The subsequent combined regression build passed [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`. The duplicate fine constraint test is not a verification of scheduled fine processing.
 
 ### C.3 — Internationalization foundation (2026-12-25)
 
@@ -649,7 +649,15 @@ Use Spring MVC locale resolution with a persistent language cookie and English a
 
 Shared sidebar, workspace header and mobile navigation use translated labels and a common language switcher. Preserve existing authorization, active navigation indicators and CSRF-protected logout. Verify the selected language in each switcher through HTML-specific assertions rather than XML XPath parsing.
 
-The developer reported 1,676 passing tests and successful manual browser checks. Full screen translation, validation messages and locale-aware formatting remain outstanding. CI verification of this increment is pending.
+The developer reported 1,676 passing tests and successful manual browser checks. Full screen translation, validation messages and locale-aware formatting remain outstanding. C.3 passed [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`.
+
+### C.5 — Clock abstraction and date policy (2026-12-26)
+
+Use a single Spring-managed Java `Clock` configured for Europe/Zagreb, as established in ADR-001. Inject it through service constructors. Use `LocalDate` for business calendar dates and calendar-day arithmetic. When both a business date and an audit timestamp are required, capture one instant and derive both values from it. Retain the existing UTC timestamp conventions and persistence types. Do not use the server's default time zone or elapsed 24-hour periods for overdue calendar-day calculations.
+
+Physical-copy acquisition date validation and demo provisioning now use the shared clock. Demo due dates follow the library calendar; existing demo loans are unchanged. Existing acquisition analysis timestamps, entity lifecycle callbacks and monotonic Gemini quota timing are not refactored. Reservation deadline semantics will be confirmed during circulation implementation.
+
+The developer reported 1,707 passing tests (31 additional cases) and successful manual physical-copy regression checks. Fixed-clock tests cover midnight, DST transitions, calendar arithmetic and service date validation. No migration or dependency was added. CI verification remains pending.
 
 ### Next development work
 

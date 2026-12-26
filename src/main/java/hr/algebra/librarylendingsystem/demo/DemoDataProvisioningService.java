@@ -14,8 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 
 @Service
 @Profile("demo")
@@ -26,19 +26,22 @@ public class DemoDataProvisioningService {
     private final BookCopyRepository bookCopyRepository;
     private final LoanRepository loanRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     public DemoDataProvisioningService(
             AppUserRepository appUserRepository,
             RoleRepository roleRepository,
             BookCopyRepository bookCopyRepository,
             LoanRepository loanRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            Clock clock
     ) {
         this.appUserRepository = appUserRepository;
         this.roleRepository = roleRepository;
         this.bookCopyRepository = bookCopyRepository;
         this.loanRepository = loanRepository;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
     }
 
     @Transactional
@@ -76,7 +79,7 @@ public class DemoDataProvisioningService {
                 librarianRole
         );
 
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate today = LocalDate.now(clock);
 
         createLoanIfMissing(
                 "DEMO-002",
