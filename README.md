@@ -15,7 +15,7 @@ The application follows a hybrid lending workflow: members will be able to brows
 
 Development follows the course milestones M1-M4 and the final submission requirements.
 
-**Current status:** M1 foundation and design completed. M2 persistence, parent-child catalog management, physical-copy management and high-fidelity Figma design have been implemented. The core M2 implementation has passed its functional review, with final deliverable checks remaining.
+**Current status:** M1 foundation and design completed. M2 persistence, parent-child catalog management, physical-copy management and high-fidelity Figma design have been implemented. The public Render deployment uses a separate Neon demonstration database. Initial cloud migrations and demonstration data have been verified. Administrator bootstrap is locally implemented and verified with 1,721 passing tests; cloud administrator provisioning and final deployment checks remain.
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
@@ -25,7 +25,7 @@ Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-sys
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, full internationalization, scheduled jobs and public deployment remain future work. Local live AI integration is verified; public live-AI deployment remains unresolved. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
+Circulation services, further member/librarian workflows, role assignment, full internationalization and scheduled jobs remain future work. The public Render deployment uses Neon PostgreSQL and has passed initial application, migration and demonstration-data checks. Public live-AI deployment remains unresolved. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -36,7 +36,7 @@ Circulation services, further member/librarian workflows, role assignment, full 
 | Web layer | Spring MVC |
 | Server-side templates | Thymeleaf with the Spring Security dialect |
 | Persistence | Spring Data JPA / Hibernate 7 |
-| Database | PostgreSQL 17 |
+| Database | PostgreSQL 17 locally; Neon PostgreSQL 18.7 for the public demo |
 | Database migrations | Flyway |
 | Connection pooling | HikariCP |
 | Security | Spring Security 7, form login, BCrypt, CSRF, HTTP authorization and `@PreAuthorize` method security |
@@ -46,8 +46,8 @@ Circulation services, further member/librarian workflows, role assignment, full 
 | Continuous integration | GitHub Actions |
 | Local development | Docker Compose, IntelliJ IDEA |
 | AI provider | Provider-independent interface; deterministic stub (default); configurable Gemini adapter; one local live Gemini workflow verified |
-| Planned hosting | Render Free |
-| Planned managed database | Neon Free |
+| Hosting | Render Free (public demonstration deployment) |
+| Managed database | Neon Free (public demonstration database) |
 | UI/UX design | Figma |
 
 ## 3. Application Features
@@ -189,6 +189,8 @@ Implemented:
 - Enable and disable eligible MEMBER and LIBRARIAN accounts using CSRF-protected POST actions. ADMIN accounts are protected, including against self-disable.
 - Restrict account administration at both the HTTP filter chain and the service boundary. Use database row locking for account status updates.
 - Present a desktop account table and dedicated mobile account cards with account actions. Shared role-aware mobile navigation replaces the earlier ADMIN-only catalog shortcut.
+
+- Provision the initial administrator through an explicitly enabled startup bootstrap. It is disabled by default, BCrypt-encodes the supplied password, preserves an existing enabled ADMIN unchanged and refuses to elevate non-ADMIN accounts or reactivate disabled accounts.
 
 Planned: administrator role assignment and additional account administration features. The implemented filter revokes each database-authenticated session when it next sends a request; it does not proactively locate and invalidate all open sessions at disable time.
 
@@ -935,7 +937,30 @@ The overlay limits the application to 0.1 CPU and 512 MiB memory without additio
 | Mean login page response (five requests) | Not measured | 311.19 ms |
 | Mean Book Title API response (five requests) | Not measured | 535.79 ms |
 
-All sampled HTTP requests returned 200. Actual constrained authentication took approximately five seconds according to the developer. No unexpected restarts or OOM termination were observed in the inspected containers. The constrained startup exceeded the provisional 120-second target. These are short local measurements using an initialized local database, not peak memory, sustained-load or public hosting results. Render/Neon connectivity, fresh remote migrations, public HTTPS, redeployment and cold starts still require verification. The deployed real AI provider requirement remains unresolved.
+All sampled HTTP requests returned 200. Actual constrained authentication took approximately five seconds according to the developer. No unexpected restarts or OOM termination were observed in the inspected containers. The constrained startup exceeded the provisional 120-second target. These are short local measurements using an initialized local database, not peak memory, sustained-load or public hosting results. The public Render/Neon deployment and fresh remote migrations were subsequently verified under C.6d. Public request measurements and remaining deployment checks are recorded in the following section. The deployed real AI provider requirement remains unresolved.
+
+### Public deployment (C.6d)
+
+The application is publicly available at [https://library-lending-system-dfjo.onrender.com](https://library-lending-system-dfjo.onrender.com).
+
+The Render service connects to a separate Neon database named `library_lending_demo`. The cloud database is independent of the local Docker database.
+
+The initial cloud deployment connected to PostgreSQL 18.7 and successfully validated and applied seven Flyway migrations in order, V1 through V7, including the demonstration catalog migration V4. The schema reached version V7. Spring Boot reported an application startup duration of 147.903 seconds. This is the observed deployment startup time, not a controlled idle-wake or cold-start measurement.
+
+The developer manually checked the public application in a browser and on a mobile device. Five sequential requests to `/catalog` and five to `/api/v1/book-titles` all returned HTTP 200.
+
+| Public endpoint | Mean response time | Observed range |
+|---|---:|---:|
+| `/catalog` | 437.55 ms | 240.25–612.58 ms |
+| `/api/v1/book-titles` | 215.17 ms | 93.31–640.13 ms |
+
+These are short sequential samples and include network and hosting conditions. They are not sustained-load or controlled performance benchmarks.
+
+The demonstration migration defines ten book titles and twenty physical copies. Direct SQL verification confirmed two enabled MEMBER accounts, one enabled LIBRARIAN account and three unreturned loan records. Two loans were not overdue and one was overdue. Member-facing loan history and circulation workflows remain planned; the loan records were verified directly in PostgreSQL.
+
+Public deployment verification used the existing deterministic AI provider. It does not establish that public live Gemini execution is available or permitted. The deployed real-AI requirement remains unresolved.
+
+Cloud administrator provisioning, redeployment persistence checks, actual idle-wake measurements and final deployment documentation remain outstanding.
 
 ### Demo Database
 
@@ -964,6 +989,8 @@ When enabled, the application provisions two member accounts, one librarian acco
 The provisioning process checks existing accounts and loan history to avoid recreating records on subsequent startups. Demo passwords are supplied through environment variables and encoded with BCrypt.
 
 The demo database is separate from the normal development database. Demonstration data is not included in production migrations.
+
+The public Render deployment uses a separate Neon database with this name. Its initial migration run and demonstration accounts and loans were verified independently of the local Docker database.
 
 **Profile warning:** Removing `--library.demo-data.enabled=true` stops optional demo account and loan provisioning, but does **not** disable the Spring `demo` profile or change its datasource. To sign in with `member@library.test`, `librarian@library.test` or `admin@library.test`, run against the normal `library_lending` database with the `demo` profile disabled. Development account passwords come from `DEV_MEMBER_PASSWORD`, `DEV_LIBRARIAN_PASSWORD` and `DEV_ADMIN_PASSWORD` when provisioning is explicitly enabled; existing accounts are not overwritten on later startups. Passwords are stored as BCrypt hashes and cannot be recovered as plaintext.
 
@@ -1019,6 +1046,7 @@ library-lending-system/
 │   │   ├── java/hr/algebra/librarylendingsystem/
 │   │   │   ├── domain/
 │   │   │   ├── repository/
+│   │   │   ├── security/
 │   │   │   ├── service/
 │   │   │   └── web/
 │   │   └── resources/
@@ -1039,9 +1067,7 @@ library-lending-system/
 └── README.md
 ```
 
-The structure contains the implemented M2 persistence and web application packages.
-
-Additional security, REST, AI integration, scheduling and deployment components will be added during subsequent milestones.
+The structure contains the implemented persistence, security, service and web application packages. REST, AI integration, containerization and deployment components have been added incrementally. Circulation, scheduling and remaining localization work are upcoming.
 
 ## 11. Development Roadmap
 
@@ -1201,7 +1227,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. C.3 establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests and successful [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`, including the preceding testing infrastructure. C.5 establishes the shared clock and library calendar policy, with 1,707 locally passing tests and successful manual regression checks. C.5 passed [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697) at `c952ebf`. C.6a-C.6c establish Docker packaging, a production profile and locally verified resource-constrained operation. Public Render/Neon deployment and compliant live AI deployment remain pending.
+C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. C.3 establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests and successful [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`, including the preceding testing infrastructure. C.5 establishes the shared clock and library calendar policy, with 1,707 locally passing tests and successful manual regression checks. C.5 passed [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697) at `c952ebf`. C.6a-C.6c establish Docker packaging, a production profile and locally verified resource-constrained operation. C.6d establishes a public Render deployment with a Neon demonstration database, seven successful migrations and verified demonstration records. C.6d.4c adds opt-in administrator provisioning, with 1,721 locally passing tests after 14 new cases. Cloud administrator provisioning, bootstrap deactivation, redeployment persistence and cold-start measurements remain outstanding. C.4 reusable REST pagination and sorting remains the next Phase C implementation step. Public live-AI deployment eligibility remains unresolved.
 
 **Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and acquisition and human review are CI-verified through #50 (including Gemini configuration, request construction, response parsing, HTTP transport, request admission and backend provenance). Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
 
@@ -1275,7 +1301,7 @@ C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% M
 - Resolution of public live-AI deployment eligibility.
 - Scheduled processing.
 - Full application internationalization, including validation and locale-aware formatting.
-- Public production deployment and remote database verification (local containerization is implemented).
+- Cloud administrator provisioning, bootstrap deactivation, redeployment persistence and cold-start verification.
 - Maintain Testcontainers tests and coverage reports; complete performance evidence.
 
 The project is developed incrementally. Implemented persistence mappings are not treated as completed business workflows, and prepared designs are not presented as verified application functionality.

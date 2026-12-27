@@ -669,15 +669,49 @@ The developer verified a successful 52.2-second image build, Java 25.0.5.1, non-
 
 Future scheduled processing must recover missed work after application suspension or restart, and enforce deadline rules during business operations independently of job execution. Public hosting, fresh remote migrations and compliant live AI deployment remain pending.
 
+### C.6d — Public Render and Neon demonstration deployment (2026-12-26–27)
+
+Use Render Free for the public Spring Boot application and Neon Free for the managed PostgreSQL database. Keep the cloud demonstration database separate from the local Docker database and use runtime environment variables for database credentials.
+
+The public application is available at https://library-lending-system-dfjo.onrender.com. The initial deployment connected to Neon PostgreSQL 18.7 and successfully applied Flyway V1–V7 to a fresh `library_lending_demo` database, including the demonstration-only V4 catalog migration. The final schema version is V7.
+
+The developer manually checked the public application through a browser and mobile device. Five sequential `/catalog` requests and five `/api/v1/book-titles` requests all returned HTTP 200. Their observed mean response times were 437.55 ms and 215.17 ms respectively. These short samples are affected by network and hosting conditions and are not sustained-load benchmarks.
+
+The deployment startup log reported 147.903 seconds for Spring Boot startup. This is not a controlled cold-start or idle-wake measurement. Actual suspension and wake-up behavior remains to be measured.
+
+The demonstration catalog migration defines ten titles and twenty physical copies. Direct SQL checks confirmed two enabled MEMBER accounts, one enabled LIBRARIAN account and three unreturned loans, including one overdue loan. Member-facing loan history and circulation workflows are not implemented yet; the loan records were verified directly in the database.
+
+The public deployment was checked with the deterministic AI provider. Public live-AI availability and eligibility remain unresolved under the zero-expenditure requirement. A working public application does not establish that the live-AI requirement is satisfied.
+
+### C.6d.4c — Initial administrator provisioning (2026-12-27)
+
+Provide a dedicated, opt-in startup mechanism for creating the initial administrator without enabling development fixtures or changing the database schema.
+
+`AdminAccountBootstrap` implements `ApplicationRunner` and is registered only when `library.admin-bootstrap.enabled=true`. The default remains disabled. Runtime environment variables supply the account details and password; credentials are not stored in source code or logged.
+
+`AdminAccountProvisioningService` performs transactional account creation using the existing user and role repositories and the configured password encoder. It validates the email, names and password, resolves the existing ADMIN role and stores a BCrypt password hash.
+
+An existing enabled administrator is retained without modifying its credentials or account details. An existing non-ADMIN account is never elevated, and a disabled administrator is never reactivated by the bootstrap. Missing ADMIN reference data or invalid configuration causes provisioning to fail rather than silently creating an incomplete account.
+
+The service has eight unit tests, three PostgreSQL integration tests and three bootstrap activation tests. The developer confirmed all 1,721 tests passing with `./mvnw clean verify`, including fourteen new cases. No migration or additional dependency was introduced.
+
+The implementation has been verified locally only. The Render bootstrap has not yet been enabled. Cloud administrator creation, disabling the bootstrap, removing temporary credentials and verifying account persistence after redeployment remain outstanding.
+
+The bootstrap is an operator-controlled initial provisioning mechanism, not a global restriction that only one ADMIN account may exist. Existing administrator role assignment and account administration remain separate workflows.
+
 ### Next development work
 
-- Extend role-based security to future member, circulation and administrator-specific workflows as they are implemented.
-- Review security changes when introducing additional authentication mechanisms; the new session filter covers database-backed library principals and revokes their access on the next request.
-- Implement circulation services incrementally, beginning with checkout and return rules.
-- Complete remaining M2 deliverable checks, including Figma sharing and prototype PDF review.
+- Finish C.6d: provision the initial administrator on Render using the opt-in bootstrap, verify login and role access, disable the bootstrap and remove its temporary credentials.
+- Verify that demonstration and administrator records persist after an application redeployment.
+- Measure actual Render idle suspension and wake-up behavior separately from the already observed application startup duration.
+- Record final public hosting configuration, limitations and verification evidence.
+- Complete C.4 shared REST pagination and sorting for growing collections while preserving business-specific ordering such as FIFO queues.
+- Begin Phase D circulation with checkout and return services, transactional copy locking and focused concurrency tests.
+- Extend member-facing functionality, reservations and renewals incrementally, applying localization and authorization as each workflow is introduced.
+- Implement reliable scheduled processing and prepare ADR-003 when the scheduling design is established.
+- Resolve public live-AI deployment eligibility without enabling billing or bypassing provider terms.
+- Complete remaining M2 Figma and prototype PDF acceptance checks.
 - Keep README, decision register and AI usage log synchronized with verified implementation.
-- Prepare ADR-003 when scheduled processing is implemented.
-- Continue with engineering foundations, circulation, scheduling, internationalization, testing and deployment. Resolve public live-AI deployment eligibility and complete final prototype alignment.
 
 ## 9. Change management
 
