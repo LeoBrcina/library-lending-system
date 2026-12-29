@@ -669,44 +669,35 @@ The developer verified a successful 52.2-second image build, Java 25.0.5.1, non-
 
 Future scheduled processing must recover missed work after application suspension or restart, and enforce deadline rules during business operations independently of job execution. Public hosting, fresh remote migrations and compliant live AI deployment remain pending.
 
-### C.6d — Public Render and Neon demonstration deployment (2026-12-26–27)
+### C.6d — Public Render and Neon demonstration deployment (2026-12-26–29)
 
-Use Render Free for the public Spring Boot application and Neon Free for the managed PostgreSQL database. Keep the cloud demonstration database separate from the local Docker database and use runtime environment variables for database credentials.
+Retain Render Free in Frankfurt for the Dockerized Spring Boot application and Neon Free in Frankfurt for PostgreSQL 18.7. Use manual deployment from verified GitHub commits, `/catalog` for health checks and a separate `library_lending_demo` database. Retain the five-connection HikariCP maximum, zero minimum idle, bounded heap, secure cookies and framework forwarded headers. Local development and CI retain PostgreSQL 17.
 
-The public application is available at https://library-lending-system-dfjo.onrender.com. The initial deployment connected to Neon PostgreSQL 18.7 and successfully applied Flyway V1–V7 to a fresh `library_lending_demo` database, including the demonstration-only V4 catalog migration. The final schema version is V7.
+The December 26 normal cloud database applied six migrations (V1–V3, V5–V7); the December 27 fresh demo database applied V1–V7 including V4. Use a fresh demo database rather than enabling out-of-order migrations. The initial pgJDBC TLS failure was resolved with `sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` using JVM trust roots, retaining `sslmode=verify-full` and `channelBinding=require`. Runtime database credentials remain outside source control. Initial populated catalog and API means were 437.51 ms and 215.17 ms (five requests each, HTTP 200); browser and mobile access were developer-verified. These samples are not load benchmarks.
 
-The developer manually checked the public application through a browser and mobile device. Five sequential `/catalog` requests and five `/api/v1/book-titles` requests all returned HTTP 200. Their observed mean response times were 437.55 ms and 215.17 ms respectively. These short samples are affected by network and hosting conditions and are not sustained-load benchmarks.
+### C.6d.4c — Initial administrator provisioning (2026-12-27–29)
 
-The deployment startup log reported 147.903 seconds for Spring Boot startup. This is not a controlled cold-start or idle-wake measurement. Actual suspension and wake-up behavior remains to be measured.
+Use the opt-in `AdminAccountBootstrap` ApplicationRunner and transactional `AdminAccountProvisioningService` without schema changes or development fixtures. Validate supplied account details and password, reuse the existing ADMIN role and BCrypt encoder, preserve an existing enabled ADMIN, reject non-ADMIN elevation and disabled ADMIN reactivation. This mechanism is not a global single-administrator restriction. The developer verified fourteen new tests (eight unit, three PostgreSQL integration, three activation), 1,721 local tests and successful cloud account creation and login on December 29. CI #56 passed.
 
-The demonstration catalog migration defines ten titles and twenty physical copies. Direct SQL checks confirmed two enabled MEMBER accounts, one enabled LIBRARIAN account and three unreturned loans, including one overdue loan. Member-facing loan history and circulation workflows are not implemented yet; the loan records were verified directly in the database.
+Enable `LIBRARY_ADMINBOOTSTRAP_ENABLED` and `LIBRARY_DEMODATA_ENABLED` only for intentional provisioning. Disable both and remove the four administrator and two demo temporary variables afterwards. Retain `prod,demo` and the database URL/credentials so V4 remains recognized. No development profile on Render. SQL before and after redeployment confirmed the same account IDs 1–4, emails, roles and enabled flags, with four users, four role rows, ten titles, twenty copies, three loans, zero reservations and zero purchase suggestions. Startup succeeded without bootstrap execution messages; schema remained V7. Full login regression was subsequently verified after correcting root navigation.
 
-The public deployment was checked with the deterministic AI provider. Public live-AI availability and eligibility remain unresolved under the zero-expenditure requirement. A working public application does not establish that the live-AI requirement is satisfied.
+### C.6d.5a.1–2 — Public root navigation correction (2026-12-29)
 
-### C.6d.4c — Initial administrator provisioning (2026-12-27)
+The developer reproduced HTTP 404 at `/?continue` after initial administrator login from the public root; direct login and manual access to `/admin/users` succeeded. The root was protected but unmapped, so the existing saved-request mechanism restored a nonexistent destination. Add `HomeController` and permit GET `/` to redirect to the public catalog. Preserve the default success URL and legitimate saved requests, CSRF and all protected-route role restrictions. Seven new integration cases, 1,728 local tests, local browser checks and public regression checks passed. CI #57 passed at `0323f4e`. Swagger/OpenAPI GET endpoints are publicly permitted by the existing configuration, not authenticated-only; protected operations remain authorized separately.
 
-Provide a dedicated, opt-in startup mechanism for creating the initial administrator without enabling development fixtures or changing the database schema.
+### C.6d.5b–6 — Idle-wake evidence and feasibility closure (2026-12-29)
 
-`AdminAccountBootstrap` implements `ApplicationRunner` and is registered only when `library.admin-bootstrap.enabled=true`. The default remains disabled. Runtime environment variables supply the account details and password; credentials are not stored in source code or logged.
+The developer measured a natural idle-wake cycle using five warm catalog requests, approximately 25 minutes of inactivity, one cold request and five subsequent warm requests. All eleven returned HTTP 200. Mean warm latency was 527.51 ms before and 911.66 ms after recovery. The first request took 193.432226 seconds, with 193.424084 seconds to first byte. Runtime logs confirmed a fresh Spring Boot startup (142.999 seconds, JVM process runtime 153.731 seconds), database connectivity and seven validated migrations at V7. No manual restart or retry was needed. Neon compute suspension itself was not independently verified. These measurements do not establish peak resource use, sustained-load performance or a performance improvement.
 
-`AdminAccountProvisioningService` performs transactional account creation using the existing user and role repositories and the configured password encoder. It validates the email, names and password, resolves the existing ADMIN role and stores a BCrypt password hash.
+Accept the free-tier startup limitation for feasibility; document it to users. Design fine accrual and reservation expiry with persistent coordination, missed-period recovery and idempotency, and enforce deadlines in transactional business operations regardless of scheduler execution. Do not rely on an always-running free host or artificial keep-alive traffic. The exact scheduler implementation and ADR-003 remain Phase E work.
 
-An existing enabled administrator is retained without modifying its credentials or account details. An existing non-ADMIN account is never elevated, and a disabled administrator is never reactivated by the bootstrap. Missing ADMIN reference data or invalid configuration causes provisioning to fail rather than silently creating an incomplete account.
-
-The service has eight unit tests, three PostgreSQL integration tests and three bootstrap activation tests. The developer confirmed all 1,721 tests passing with `./mvnw clean verify`, including fourteen new cases. No migration or additional dependency was introduced.
-
-The implementation has been verified locally only. The Render bootstrap has not yet been enabled. Cloud administrator creation, disabling the bootstrap, removing temporary credentials and verifying account persistence after redeployment remain outstanding.
-
-The bootstrap is an operator-controlled initial provisioning mechanism, not a global restriction that only one ADMIN account may exist. Existing administrator role assignment and account administration remain separate workflows.
+[Java CI #55](https://github.com/LeoBrcina/library-lending-system/actions/runs/51970281712) at `9b64956`, [Java CI #56](https://github.com/LeoBrcina/library-lending-system/actions/runs/52110041650) at `adfc52b` and [Java CI #57](https://github.com/LeoBrcina/library-lending-system/actions/runs/52569518392) at `0323f4e` passed. C.6 hosting feasibility is closed in scope. Final deployment acceptance and compliant deployed real AI remain mandatory outstanding requirements; public stub operation is not live AI. Retain the zero-expenditure constraint and seek a compliant provider or professor clarification rather than bypassing terms or enabling billing.
 
 ### Next development work
 
-- Finish C.6d: provision the initial administrator on Render using the opt-in bootstrap, verify login and role access, disable the bootstrap and remove its temporary credentials.
-- Verify that demonstration and administrator records persist after an application redeployment.
-- Measure actual Render idle suspension and wake-up behavior separately from the already observed application startup duration.
-- Record final public hosting configuration, limitations and verification evidence.
+- Carry forward final deployment acceptance and the unresolved public real-AI requirement.
 - Complete C.4 shared REST pagination and sorting for growing collections while preserving business-specific ordering such as FIFO queues.
-- Begin Phase D circulation with checkout and return services, transactional copy locking and focused concurrency tests.
+- Begin Phase D with D.1 transaction and lock-order design, then D.2 checkout and D.3 waiting reservations. Bring E.1/E.2 fine reconciliation forward before final D.4 return verification; retain stable roadmap step IDs and focused concurrency tests.
 - Extend member-facing functionality, reservations and renewals incrementally, applying localization and authorization as each workflow is introduced.
 - Implement reliable scheduled processing and prepare ADR-003 when the scheduling design is established.
 - Resolve public live-AI deployment eligibility without enabling billing or bypassing provider terms.

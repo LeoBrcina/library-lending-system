@@ -15,17 +15,17 @@ The application follows a hybrid lending workflow: members will be able to brows
 
 Development follows the course milestones M1-M4 and the final submission requirements.
 
-**Current status:** M1 foundation and design completed. M2 persistence, parent-child catalog management, physical-copy management and high-fidelity Figma design have been implemented. The public Render deployment uses a separate Neon demonstration database. Initial cloud migrations and demonstration data have been verified. Administrator bootstrap is locally implemented and verified with 1,721 passing tests; cloud administrator provisioning and final deployment checks remain.
+**Current status:** M1 foundation and design completed. M2 persistence, parent-child catalog management, physical-copy management and high-fidelity Figma design have been implemented. C.6 hosting feasibility is verified on Render and Neon, including secure administrator creation, persistent data, root navigation and natural idle-wake recovery. The developer reports 1,728 passing tests; Java CI #57 passed. C.4 pagination and sorting is next. Circulation, scheduled jobs, full localization and public live AI remain outstanding.
 
 The application includes PostgreSQL persistence managed through Flyway, Book Title and Physical Copy management, user and role mappings, circulation persistence mappings and purchase-suggestion persistence. Spring MVC and Thymeleaf provide the web interface. Spring Security provides database-backed authentication, public member registration, HTTP-level role checks and service-level authorization for catalog and physical-copy administration. ADMIN-only user listing and account enable/disable functionality are implemented through separate service and web layers.
 
 Step 28.1a passed CI #34, Step 28.1b passed CI #35 and Step 28.2 passed CI #36. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`.
 
-Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved. Acquisition REST and the authenticated Swagger workflow are locally verified with the deterministic stub.
+Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved. Acquisition REST and Swagger workflows are locally verified with the deterministic stub; protected operations require the appropriate authenticated role.
 
 The M2 Figma work includes reusable components, high-fidelity desktop and mobile screens, a tested clickable prototype and an accessibility design review.
 
-Circulation services, further member/librarian workflows, role assignment, full internationalization and scheduled jobs remain future work. The public Render deployment uses Neon PostgreSQL and has passed initial application, migration and demonstration-data checks. Public live-AI deployment remains unresolved. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
+Circulation services, further member/librarian workflows, role assignment, full internationalization and scheduled jobs remain future work. The public Render deployment uses Neon PostgreSQL and has passed migration, demonstration-data, administrator provisioning, redeployment and idle-wake checks. Public live-AI deployment remains unresolved. Disabled-account sessions are rejected and invalidated on their next request; this is not instantaneous server-wide session revocation.
 
 ## 2. Technology Stack
 
@@ -941,26 +941,89 @@ All sampled HTTP requests returned 200. Actual constrained authentication took a
 
 ### Public deployment (C.6d)
 
-The application is publicly available at [https://library-lending-system-dfjo.onrender.com](https://library-lending-system-dfjo.onrender.com).
+The application is publicly available at [https://library-lending-system-dfjo.onrender.com](https://library-lending-system-dfjo.onrender.com). The public root redirects to `/catalog`. The Book Title API is available at `/api/v1/book-titles`, Swagger UI at `/swagger-ui/index.html` and OpenAPI JSON at `/v3/api-docs`. Documentation GET endpoints are public; protected API operations retain role authorization.
 
-The Render service connects to a separate Neon database named `library_lending_demo`. The cloud database is independent of the local Docker database.
+Render Free runs the Dockerfile from GitHub `main` in Frankfurt, with manual deployment and `/catalog` as the health check. Neon Free provides PostgreSQL 18.7 in Frankfurt. The cloud `library_lending_demo` database is independent of the local PostgreSQL 17 Docker database.
 
-The initial cloud deployment connected to PostgreSQL 18.7 and successfully validated and applied seven Flyway migrations in order, V1 through V7, including the demonstration catalog migration V4. The schema reached version V7. Spring Boot reported an application startup duration of 147.903 seconds. This is the observed deployment startup time, not a controlled idle-wake or cold-start measurement.
+On December 26, the initial normal cloud database deployment applied six migrations (V1–V3 and V5–V7). On December 27, a separate fresh demonstration database applied all seven migrations, V1–V7, including demo-only V4. Both reached schema V7. The fresh demo database avoids applying V4 out of order to the normal database.
 
-The developer manually checked the public application in a browser and on a mobile device. Five sequential requests to `/catalog` and five to `/api/v1/book-titles` all returned HTTP 200.
+#### Runtime configuration and redeployment
 
-| Public endpoint | Mean response time | Observed range |
+Set the following environment variables in Render. Supply real database credentials through the dashboard, not source code or documentation.
+
+| Variable | Value |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod,demo` |
+| `DB_URL`, `DEMO_DB_URL` | Same direct Neon JDBC URL for `library_lending_demo` |
+| `DB_USERNAME`, `DB_PASSWORD` | Database role and secret supplied at runtime |
+| `DB_POOL_MAX_SIZE` | `5` (minimum idle 0, connection timeout 30 seconds in the production profile) |
+| `SESSION_COOKIE_SECURE` | `true` |
+| `FORWARD_HEADERS_STRATEGY` | `framework` |
+| `AI_PROVIDER` | `stub` |
+| `LIBRARY_DEMODATA_ENABLED` | `false` |
+| `LIBRARY_ADMINBOOTSTRAP_ENABLED` | `false` |
+
+JDBC URL pattern:
+
+```text
+jdbc:postgresql://<neon-direct-host>/library_lending_demo?sslmode=verify-full&channelBinding=require&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
+```
+
+The initial TLS connection failed because the default pgJDBC SSL factory expected a local root certificate file. Using the JVM trust store through `DefaultJavaSSLFactory` resolved the failure while retaining certificate and hostname verification and required channel binding. Do not disable TLS verification. Render supplies `PORT` (10000 in the observed deployments); the production profile binds to it. The bounded JVM heap is 64–256 MiB.
+
+For a fresh demonstration database, temporarily enable `LIBRARY_DEMODATA_ENABLED=true` and supply `DEMO_MEMBER_PASSWORD` and `DEMO_LIBRARIAN_PASSWORD`. For initial administrator creation, temporarily enable `LIBRARY_ADMINBOOTSTRAP_ENABLED=true` and supply `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_FIRST_NAME` and `BOOTSTRAP_ADMIN_LAST_NAME`. Use unique strong credentials; the administrator password must contain at least 12 characters and at most 72 UTF-8 bytes. Verify account creation and login, set both flags back to `false` and remove all six temporary variables. Keep the `demo` profile active so Flyway continues to recognize V4. Never enable the `dev` profile on Render.
+
+For subsequent releases, verify CI for the intended commit, select Manual Deploy / Deploy latest commit in Render, confirm the commit, inspect startup and Flyway logs, and check the catalog, REST API and role-specific login. Keep both provisioning flags disabled and preserve the database configuration. Application replacement must not recreate or erase existing data.
+
+#### Verified deployment and persistence (December 29, 2026)
+
+The administrator was created on Render using the opt-in bootstrap. After disabling both provisioning mechanisms and removing their temporary variables, the developer redeployed and verified unchanged account IDs, emails, roles and enabled status. SQL counts before and after the redeployment were identical: four users, four user-role rows, ten titles, twenty copies, three unreturned loans, zero reservations and zero purchase suggestions. The accounts are two MEMBER accounts, one LIBRARIAN and one ADMIN. The earlier demo loan verification found two active non-overdue loans and one overdue loan; member-facing loan history and circulation workflows are not implemented yet.
+
+| Demonstration account | Role |
+|---|---|
+| `demo.member.one@library.test` | MEMBER |
+| `demo.member.two@library.test` | MEMBER |
+| `demo.librarian@library.test` | LIBRARIAN |
+| `demo.admin@library.test` | ADMIN |
+
+Passwords are not published in the repository at this checkpoint. Provide approved demonstration access for final assessment through the agreed secure submission procedure.
+
+A first visit to `/` previously produced a saved-request redirect to `/?continue` after login and HTTP 404. `HomeController` now redirects the public GET root to `/catalog`; `WebSecurityConfig` permits that route without changing legitimate saved-request behavior or protected-route authorization. Seven new integration test cases cover root navigation, all three roles and administrator saved-request login. The developer confirmed 1,728 passing local tests, local browser checks and successful deployed regression checks for all roles and the public API. The deployed fix is `0323f4e`. Flyway validated all seven migrations at V7 without reapplying them; neither bootstrap execution was observed.
+
+#### Observed hosting performance
+
+Initial populated public catalog and API samples (five sequential requests each, all HTTP 200):
+
+| Endpoint | Mean response time | Observed range |
 |---|---:|---:|
-| `/catalog` | 437.55 ms | 240.25–612.58 ms |
+| `/catalog` | 437.51 ms | 240.25–612.58 ms |
 | `/api/v1/book-titles` | 215.17 ms | 93.31–640.13 ms |
 
-These are short sequential samples and include network and hosting conditions. They are not sustained-load or controlled performance benchmarks.
+| Deployment | Spring Boot startup |
+|---|---:|
+| Normal database | 147.300 s |
+| Fresh demo database | 147.903 s |
+| Administrator provisioning | 160.702 s |
+| Provisioning disabled | 149.296 s |
+| Root navigation fix | 149.098 s |
 
-The demonstration migration defines ten book titles and twenty physical copies. Direct SQL verification confirmed two enabled MEMBER accounts, one enabled LIBRARIAN account and three unreturned loan records. Two loans were not overdue and one was overdue. Member-facing loan history and circulation workflows remain planned; the loan records were verified directly in PostgreSQL.
+On December 29, a natural idle-wake experiment used five warm catalog requests, approximately 25 minutes without intentional application traffic, one cold request and five further warm requests. The cold request began at 18:41:13 CET and completed at 18:44:27 CET without a retry. All eleven requests returned HTTP 200.
 
-Public deployment verification used the existing deterministic AI provider. It does not establish that public live Gemini execution is available or permitted. The deployed real-AI requirement remains unresolved.
+| Metric | Observed result |
+|---|---:|
+| Warm mean before inactivity | 527.51 ms |
+| Warm range before inactivity | 320.64–855.66 ms |
+| Cold TCP connection | 74.86 ms |
+| Cold time to first byte | 193.424084 s |
+| Cold total response | 193.432226 s |
+| Spring Boot wake-up startup | 142.999 s |
+| JVM process runtime at startup completion | 153.731 s |
+| Warm mean after recovery | 911.66 ms |
+| Warm range after recovery | 587.20–1189.09 ms |
 
-Cloud administrator provisioning, redeployment persistence checks, actual idle-wake measurements and final deployment documentation remain outstanding.
+Runtime logs confirm fresh application startup, successful Neon connectivity, seven validated migrations and schema V7. They do not independently establish whether Neon compute had also suspended. These are small sequential samples, not sustained-load benchmarks or evidence of a measured optimization. Cold access can take more than three minutes. The free host cannot be treated as an always-running scheduler: future jobs must recover missed work, coordinate through persistent database state, remain idempotent and enforce deadlines within business operations independently of job execution.
+
+C.6 establishes hosting feasibility, not final deployment acceptance. Public verification used the deterministic AI stub. A compliant real AI provider on the deployed application remains an unresolved mandatory requirement under the zero-expenditure constraint. Preserve the verified local Gemini integration and resolve public eligibility or obtain professor clarification before final acceptance. Final performance improvement evidence, scheduling, security exposure review and deployment acceptance remain outstanding.
 
 ### Demo Database
 
@@ -1013,9 +1076,9 @@ The workflow:
 
 The PostgreSQL service uses port 5432 in the GitHub Actions environment. The application datasource URL is overridden through `DB_URL`, so the workflow does not require changes to the local port 5433 configuration.
 
-**Latest verified CI checkpoint:** Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
+**Latest verified implementation CI checkpoint:** [Java CI #55](https://github.com/LeoBrcina/library-lending-system/actions/runs/51970281712) at `9b64956`, [Java CI #56](https://github.com/LeoBrcina/library-lending-system/actions/runs/52110041650) at `adfc52b` and [Java CI #57](https://github.com/LeoBrcina/library-lending-system/actions/runs/52569518392) at `0323f4e` passed. The developer reports 1,728 locally passing tests at `0323f4e`; earlier checkpoints are recorded in the project status and AI usage log.
 
-The current workflow performs continuous integration only. Automatic production deployment is planned for a later milestone.
+The current workflow performs continuous integration only. Render deployment is manual after successful CI; automatic production deployment is not required for this checkpoint.
 
 [View GitHub Actions runs](https://github.com/LeoBrcina/library-lending-system/actions)
 
@@ -1227,7 +1290,7 @@ ADR-003 will address reliable scheduled processing, locking and recovery behavio
 
 ## 13. Current Project Status
 
-C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. C.3 establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests and successful [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`, including the preceding testing infrastructure. C.5 establishes the shared clock and library calendar policy, with 1,707 locally passing tests and successful manual regression checks. C.5 passed [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697) at `c952ebf`. C.6a-C.6c establish Docker packaging, a production profile and locally verified resource-constrained operation. C.6d establishes a public Render deployment with a Neon demonstration database, seven successful migrations and verified demonstration records. C.6d.4c adds opt-in administrator provisioning, with 1,721 locally passing tests after 14 new cases. Cloud administrator provisioning, bootstrap deactivation, redeployment persistence and cold-start measurements remain outstanding. C.4 reusable REST pagination and sorting remains the next Phase C implementation step. Public live-AI deployment eligibility remains unresolved.
+C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% Maven coverage gate verified. PostgreSQL repository slices and full application Testcontainers tests implemented. C.3 establishes persistent language selection and bilingual shared navigation, with 1,676 locally passing tests and successful [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156) at `201bd3e`, including the preceding testing infrastructure. C.5 establishes the shared clock and library calendar policy, with 1,707 locally passing tests and successful manual regression checks. C.5 passed [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697) at `c952ebf`. C.6a-C.6c establish Docker packaging, a production profile and locally verified resource-constrained operation. C.6d establishes a public Render deployment with a Neon demonstration database, seven successful migrations and verified demonstration records. C.6d.4c adds opt-in administrator provisioning, with 1,721 locally passing tests after 14 new cases. Cloud administrator provisioning, bootstrap deactivation, redeployment persistence, root navigation regression and cold-start measurements are verified. The hosting implementation and correction passed [Java CI #55](https://github.com/LeoBrcina/library-lending-system/actions/runs/51970281712) at `9b64956`, [Java CI #56](https://github.com/LeoBrcina/library-lending-system/actions/runs/52110041650) at `adfc52b` and [Java CI #57](https://github.com/LeoBrcina/library-lending-system/actions/runs/52569518392) at `0323f4e`. The current local baseline is 1,728 passing tests. C.4 reusable REST pagination and sorting remains the next Phase C implementation step. Public live-AI deployment eligibility remains unresolved.
 
 **Milestone:** M2 core implementation verified; final Figma/PDF review remains. M3 security, catalog REST/OpenAPI and acquisition and human review are CI-verified through #50 (including Gemini configuration, request construction, response parsing, HTTP transport, request admission and backend provenance). Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
 
@@ -1301,7 +1364,7 @@ C.1-C.2: 1,597 locally passing tests, 97.59% service line coverage and the 80% M
 - Resolution of public live-AI deployment eligibility.
 - Scheduled processing.
 - Full application internationalization, including validation and locale-aware formatting.
-- Cloud administrator provisioning, bootstrap deactivation, redeployment persistence and cold-start verification.
+- Final deployment acceptance, including compliant public live AI, scheduling and security exposure review.
 - Maintain Testcontainers tests and coverage reports; complete performance evidence.
 
 The project is developed incrementally. Implemented persistence mappings are not treated as completed business workflows, and prepared designs are not presented as verified application functionality.
