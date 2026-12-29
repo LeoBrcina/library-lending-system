@@ -108,6 +108,7 @@ public class WebSecurityConfig {
 
                 .requestMatchers(
                         HttpMethod.GET,
+                        "/",
                         "/catalog"
                 ).permitAll()
 
