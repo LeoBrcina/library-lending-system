@@ -17,6 +17,9 @@ import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
 import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
 import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionReviewConflictException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -46,6 +49,13 @@ public class PurchaseSuggestionServiceImpl
 
     private static final Set<String> STAFF_ROLES =
             Set.of("LIBRARIAN", "ADMIN");
+
+    private static final Sort MEMBER_HISTORY_SORT =
+            Sort.by(
+                    Sort.Direction.DESC,
+                    "submittedAt",
+                    "id"
+            );
 
     private final PurchaseSuggestionRepository purchaseSuggestionRepository;
     private final AppUserRepository appUserRepository;
@@ -107,6 +117,29 @@ public class PurchaseSuggestionServiceImpl
                 .stream()
                 .map(this::toHistoryItem)
                 .toList();
+    }
+
+    @Override
+    @PreAuthorize("hasRole('MEMBER')")
+    @Transactional(readOnly = true)
+    public Page<PurchaseSuggestionHistoryItem> findMySuggestions(
+            int page,
+            int size
+    ) {
+        AppUser member = findAuthenticatedMember();
+
+        Pageable pageable = PaginationSupport.fixed(
+                page,
+                size,
+                MEMBER_HISTORY_SORT
+        );
+
+        return purchaseSuggestionRepository
+                .findByMember_Id(
+                        member.getId(),
+                        pageable
+                )
+                .map(this::toHistoryItem);
     }
 
     @Override

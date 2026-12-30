@@ -5,6 +5,7 @@ import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionHistoryItem
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewCommand;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionReviewDetails;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 
@@ -15,6 +16,11 @@ public interface PurchaseSuggestionService {
     );
 
     List<PurchaseSuggestionHistoryItem> findMySuggestions();
+
+    Page<PurchaseSuggestionHistoryItem> findMySuggestions(
+            int page,
+            int size
+    );
 
     PurchaseSuggestionHistoryItem findMySuggestion(
             Long suggestionId

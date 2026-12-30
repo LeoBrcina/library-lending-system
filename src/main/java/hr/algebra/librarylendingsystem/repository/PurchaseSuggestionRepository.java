@@ -3,6 +3,8 @@ package hr.algebra.librarylendingsystem.repository;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestion;
 import hr.algebra.librarylendingsystem.domain.PurchaseSuggestionStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -21,6 +23,11 @@ public interface PurchaseSuggestionRepository
 
     List<PurchaseSuggestion> findByMember_IdOrderBySubmittedAtDescIdDesc(
             Long memberId
+    );
+
+    Page<PurchaseSuggestion> findByMember_Id(
+            Long memberId,
+            Pageable pageable
     );
 
     Optional<PurchaseSuggestion> findByIdAndMember_Id(
