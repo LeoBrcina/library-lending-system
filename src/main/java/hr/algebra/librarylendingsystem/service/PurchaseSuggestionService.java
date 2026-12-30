@@ -28,6 +28,11 @@ public interface PurchaseSuggestionService {
 
     List<PurchaseSuggestionReviewDetails> findPendingForReview();
 
+    Page<PurchaseSuggestionReviewDetails> findPendingForReview(
+            int page,
+            int size
+    );
+
     PurchaseSuggestionReviewDetails findReviewDetails(
             Long suggestionId
     );

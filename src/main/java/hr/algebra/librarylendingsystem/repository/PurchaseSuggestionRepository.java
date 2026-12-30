@@ -40,6 +40,12 @@ public interface PurchaseSuggestionRepository
             PurchaseSuggestionStatus status
     );
 
+    @EntityGraph(attributePaths = "member")
+    Page<PurchaseSuggestion> findByStatus(
+            PurchaseSuggestionStatus status,
+            Pageable pageable
+    );
+
     List<PurchaseSuggestion> findByReviewedBy_IdOrderByReviewedAtDesc(
             Long reviewerId
     );

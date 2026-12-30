@@ -57,6 +57,13 @@ public class PurchaseSuggestionServiceImpl
                     "id"
             );
 
+    private static final Sort STAFF_QUEUE_SORT =
+            Sort.by(
+                    Sort.Direction.ASC,
+                    "submittedAt",
+                    "id"
+            );
+
     private final PurchaseSuggestionRepository purchaseSuggestionRepository;
     private final AppUserRepository appUserRepository;
     private final PurchaseSuggestionConfirmationResolver confirmationResolver;
@@ -180,6 +187,29 @@ public class PurchaseSuggestionServiceImpl
                 .stream()
                 .map(this::toReviewDetails)
                 .toList();
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
+    @Transactional(readOnly = true)
+    public Page<PurchaseSuggestionReviewDetails> findPendingForReview(
+            int page,
+            int size
+    ) {
+        findAuthenticatedStaff();
+
+        Pageable pageable = PaginationSupport.fixed(
+                page,
+                size,
+                STAFF_QUEUE_SORT
+        );
+
+        return purchaseSuggestionRepository
+                .findByStatus(
+                        PurchaseSuggestionStatus.PENDING,
+                        pageable
+                )
+                .map(this::toReviewDetails);
     }
 
     @Override
