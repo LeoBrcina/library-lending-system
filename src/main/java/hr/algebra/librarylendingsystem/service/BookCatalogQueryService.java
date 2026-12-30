@@ -10,11 +10,10 @@ import hr.algebra.librarylendingsystem.repository.BookTitleSpecifications;
 import hr.algebra.librarylendingsystem.service.dto.BookCatalogCategory;
 import hr.algebra.librarylendingsystem.service.dto.BookCatalogItem;
 import hr.algebra.librarylendingsystem.service.dto.BookCatalogSearchCriteria;
+import hr.algebra.librarylendingsystem.service.dto.PaginationCriteria;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,8 +27,6 @@ import java.util.Set;
 
 @Service
 public class BookCatalogQueryService {
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
             "id",
@@ -59,26 +56,15 @@ public class BookCatalogQueryService {
     ) {
         validateSearchCriteria(criteria);
 
-        String sortField = criteria.sortBy();
-
-        if (sortField == null || sortField.isBlank()) {
-            sortField = "title";
-        }
-
-        Sort.Direction direction = criteria.ascending()
-                ? Sort.Direction.ASC
-                : Sort.Direction.DESC;
-
-        Sort sort = Sort.by(direction, sortField);
-
-        if (!"id".equals(sortField)) {
-            sort = sort.and(Sort.by("id").ascending());
-        }
-
-        Pageable pageable = PageRequest.of(
-                criteria.page(),
-                criteria.size(),
-                sort
+        Pageable pageable = PaginationSupport.sortable(
+                new PaginationCriteria(
+                        criteria.page(),
+                        criteria.size(),
+                        criteria.sortBy(),
+                        criteria.ascending()
+                ),
+                ALLOWED_SORT_FIELDS,
+                "title"
         );
 
         Specification<BookTitle> specification = Specification.allOf(
@@ -159,34 +145,10 @@ public class BookCatalogQueryService {
             );
         }
 
-        if (criteria.page() < 0) {
-            throw new IllegalArgumentException(
-                    "Page number cannot be negative."
-            );
-        }
-
-        if (criteria.size() < 1
-                || criteria.size() > MAX_PAGE_SIZE) {
-            throw new IllegalArgumentException(
-                    "Page size must be between 1 and "
-                            + MAX_PAGE_SIZE + "."
-            );
-        }
-
         if (criteria.categoryId() != null
                 && criteria.categoryId() <= 0) {
             throw new IllegalArgumentException(
                     "Category ID must be positive."
-            );
-        }
-
-        String sortBy = criteria.sortBy();
-
-        if (sortBy != null
-                && !sortBy.isBlank()
-                && !ALLOWED_SORT_FIELDS.contains(sortBy)) {
-            throw new IllegalArgumentException(
-                    "Unsupported catalog sort field: " + sortBy
             );
         }
     }

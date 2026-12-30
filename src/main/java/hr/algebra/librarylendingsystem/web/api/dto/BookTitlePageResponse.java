@@ -22,20 +22,20 @@ public record BookTitlePageResponse(
     public static BookTitlePageResponse from(
             Page<BookCatalogItem> results
     ) {
-        List<BookTitleSummaryResponse> content = results
-                .getContent()
-                .stream()
-                .map(BookTitleSummaryResponse::from)
-                .toList();
+        PageResponse<BookTitleSummaryResponse> response =
+                PageResponse.from(
+                        results,
+                        BookTitleSummaryResponse::from
+                );
 
         return new BookTitlePageResponse(
-                content,
-                results.getNumber(),
-                results.getSize(),
-                results.getTotalElements(),
-                results.getTotalPages(),
-                results.isFirst(),
-                results.isLast()
+                response.content(),
+                response.page(),
+                response.size(),
+                response.totalElements(),
+                response.totalPages(),
+                response.first(),
+                response.last()
         );
     }
 }
