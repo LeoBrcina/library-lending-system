@@ -1,4 +1,3 @@
-
 package hr.algebra.librarylendingsystem.service.ai;
 
 import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
@@ -7,12 +6,16 @@ import hr.algebra.librarylendingsystem.domain.AppUser;
 import hr.algebra.librarylendingsystem.repository.AiSuggestionResultRepository;
 import hr.algebra.librarylendingsystem.repository.AppUserRepository;
 import hr.algebra.librarylendingsystem.repository.PurchaseSuggestionRepository;
+import hr.algebra.librarylendingsystem.service.PaginationSupport;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem.CategoryRecommendation;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisHistoryItem.DuplicateRecommendation;
 import hr.algebra.librarylendingsystem.service.exception.InvalidPurchaseSuggestionException;
 import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionAnalysisNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -26,6 +29,13 @@ import java.util.Map;
 
 @Service
 public class PurchaseSuggestionAnalysisHistoryService {
+
+    private static final Sort ANALYSIS_HISTORY_SORT =
+            Sort.by(
+                    Sort.Direction.DESC,
+                    "createdAt",
+                    "id"
+            );
 
     private final PurchaseSuggestionRepository suggestionRepository;
     private final AiSuggestionResultRepository aiResultRepository;
@@ -62,6 +72,39 @@ public class PurchaseSuggestionAnalysisHistoryService {
                 .stream()
                 .map(result -> toHistoryItem(result, suggestionId))
                 .toList();
+    }
+
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")
+    @Transactional(readOnly = true)
+    public Page<PurchaseSuggestionAnalysisHistoryItem> findHistory(
+            Long suggestionId,
+            int page,
+            int size
+    ) {
+        validateSuggestionId(suggestionId);
+        requireActiveStaffAccount();
+
+        Pageable pageable = PaginationSupport.fixed(
+                page,
+                size,
+                ANALYSIS_HISTORY_SORT
+        );
+
+        if (!suggestionRepository.existsById(suggestionId)) {
+            throw new PurchaseSuggestionNotFoundException(
+                    suggestionId
+            );
+        }
+
+        return aiResultRepository
+                .findByPurchaseSuggestion_Id(
+                        suggestionId,
+                        pageable
+                )
+                .map(result -> toHistoryItem(
+                        result,
+                        suggestionId
+                ));
     }
 
     @PreAuthorize("hasAnyRole('LIBRARIAN', 'ADMIN')")

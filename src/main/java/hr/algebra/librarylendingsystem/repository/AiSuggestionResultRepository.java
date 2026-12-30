@@ -2,6 +2,8 @@ package hr.algebra.librarylendingsystem.repository;
 
 import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
 import hr.algebra.librarylendingsystem.domain.AiSuggestionResult;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,6 +14,11 @@ public interface AiSuggestionResultRepository
 
     List<AiSuggestionResult> findByPurchaseSuggestion_IdOrderByCreatedAtDescIdDesc(
             Long purchaseSuggestionId
+    );
+
+    Page<AiSuggestionResult> findByPurchaseSuggestion_Id(
+            Long purchaseSuggestionId,
+            Pageable pageable
     );
 
     Optional<AiSuggestionResult> findFirstByPurchaseSuggestion_IdOrderByCreatedAtDescIdDesc(
