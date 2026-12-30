@@ -2,14 +2,15 @@
 
 import hr.algebra.librarylendingsystem.service.BookCopyService;
 import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
+import hr.algebra.librarylendingsystem.service.dto.PaginationCriteria;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.BookCopyPageResponse;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,11 +29,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
-import java.util.List;
 
 @Tag(
         name = &quot;Physical Copies&quot;,
@@ -46,34 +47,46 @@ public class BookCopyApiController {
 
     public BookCopyApiController(
             BookCopyService bookCopyService
-<span class="fc" id="L49">    ) {</span>
-<span class="fc" id="L50">        this.bookCopyService = bookCopyService;</span>
-<span class="fc" id="L51">    }</span>
+<span class="fc" id="L50">    ) {</span>
+<span class="fc" id="L51">        this.bookCopyService = bookCopyService;</span>
+<span class="fc" id="L52">    }</span>
 
     @Operation(
             operationId = &quot;listBookCopies&quot;,
             summary = &quot;List Physical Copies&quot;,
             description = &quot;&quot;&quot;
-                    Public list of all Physical Copies belonging to the
-                    specified Book Title, sorted by inventory code.
+                    Public paginated list of Physical Copies belonging
+                    to the specified Book Title.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
+
+                    Allowed sortBy fields: id, inventoryCode,
+                    copyCondition, status and acquiredAt.
+
+                    Defaults to inventoryCode ascending.
+                    Equal primary sort values are ordered by ID ascending.
+
+                    Acquisition dates use database-native null ordering:
+                    nulls last when ascending and first when descending.
+
+                    An existing title without copies returns an empty page.
                     &quot;&quot;&quot;
     )
     @ApiResponses({
             @ApiResponse(
                     responseCode = &quot;200&quot;,
-                    description = &quot;Physical Copies belonging to the Book Title&quot;,
+                    description = &quot;Paginated Physical Copies belonging to the Book Title&quot;,
                     content = @Content(
                             mediaType = &quot;application/json&quot;,
-                            array = @ArraySchema(
-                                    schema = @Schema(
-                                            implementation = BookCopyResponse.class
-                                    )
+                            schema = @Schema(
+                                    implementation = BookCopyPageResponse.class
                             )
                     )
             ),
             @ApiResponse(
                     responseCode = &quot;400&quot;,
-                    description = &quot;Malformed Book Title identifier&quot;,
+                    description = &quot;Invalid identifier, pagination or sorting parameters&quot;,
                     content = @Content(
                             mediaType = &quot;application/problem+json&quot;,
                             schema = @Schema(implementation = ProblemDetail.class)
@@ -89,14 +102,59 @@ public class BookCopyApiController {
             )
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public List&lt;BookCopyResponse&gt; findAll(
-            @Parameter(description = &quot;Parent Book Title identifier&quot;, example = &quot;10&quot;)
-            @PathVariable Long bookTitleId
+    public BookCopyPageResponse findAll(
+            @Parameter(
+                    description = &quot;Parent Book Title identifier&quot;,
+                    example = &quot;10&quot;
+            )
+            @PathVariable Long bookTitleId,
+
+            @Parameter(
+                    description = &quot;Zero-based page number&quot;,
+                    example = &quot;0&quot;
+            )
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+
+            @Parameter(
+                    description = &quot;Page size, from 1 through 100&quot;,
+                    example = &quot;10&quot;
+            )
+            @RequestParam(defaultValue = &quot;10&quot;) int size,
+
+            @Parameter(
+                    description = &quot;Allowed field used to sort results&quot;,
+                    schema = @Schema(
+                            type = &quot;string&quot;,
+                            defaultValue = &quot;inventoryCode&quot;,
+                            allowableValues = {
+                                    &quot;id&quot;,
+                                    &quot;inventoryCode&quot;,
+                                    &quot;copyCondition&quot;,
+                                    &quot;status&quot;,
+                                    &quot;acquiredAt&quot;
+                            }
+                    )
+            )
+            @RequestParam(defaultValue = &quot;inventoryCode&quot;) String sortBy,
+
+            @Parameter(
+                    description = &quot;True for ascending, false for descending&quot;
+            )
+            @RequestParam(defaultValue = &quot;true&quot;) boolean ascending
     ) {
-<span class="fc" id="L96">        return bookCopyService.findByBookTitleId(bookTitleId)</span>
-<span class="fc" id="L97">                .stream()</span>
-<span class="fc" id="L98">                .map(BookCopyResponse::from)</span>
-<span class="fc" id="L99">                .toList();</span>
+<span class="fc" id="L145">        PaginationCriteria criteria = new PaginationCriteria(</span>
+                page,
+                size,
+                sortBy,
+                ascending
+        );
+
+<span class="fc" id="L152">        return BookCopyPageResponse.from(</span>
+<span class="fc" id="L153">                bookCopyService.findByBookTitleId(</span>
+                        bookTitleId,
+                        criteria
+                )
+        );
     }
 
     @Operation(
@@ -148,8 +206,8 @@ public class BookCopyApiController {
             @Parameter(description = &quot;Physical Copy identifier&quot;, example = &quot;21&quot;)
             @PathVariable Long copyId
     ) {
-<span class="fc" id="L151">        return BookCopyResponse.from(</span>
-<span class="fc" id="L152">                bookCopyService.findById(bookTitleId, copyId)</span>
+<span class="fc" id="L209">        return BookCopyResponse.from(</span>
+<span class="fc" id="L210">                bookCopyService.findById(bookTitleId, copyId)</span>
         );
     }
 
@@ -237,21 +295,21 @@ public class BookCopyApiController {
             @PathVariable Long bookTitleId,
             @Valid @RequestBody BookCopyCreateRequest request
     ) {
-<span class="fc" id="L240">        BookCopyDetails created = bookCopyService.create(</span>
+<span class="fc" id="L298">        BookCopyDetails created = bookCopyService.create(</span>
                 bookTitleId,
-<span class="fc" id="L242">                request.toCommand()</span>
+<span class="fc" id="L300">                request.toCommand()</span>
         );
 
-<span class="fc" id="L245">        URI location = URI.create(</span>
+<span class="fc" id="L303">        URI location = URI.create(</span>
                 &quot;/api/v1/book-titles/&quot;
-<span class="fc" id="L247">                        + created.bookTitleId()</span>
+<span class="fc" id="L305">                        + created.bookTitleId()</span>
                         + &quot;/copies/&quot;
-<span class="fc" id="L249">                        + created.id()</span>
+<span class="fc" id="L307">                        + created.id()</span>
         );
 
-<span class="fc" id="L252">        return ResponseEntity</span>
-<span class="fc" id="L253">                .created(location)</span>
-<span class="fc" id="L254">                .body(BookCopyResponse.from(created));</span>
+<span class="fc" id="L310">        return ResponseEntity</span>
+<span class="fc" id="L311">                .created(location)</span>
+<span class="fc" id="L312">                .body(BookCopyResponse.from(created));</span>
     }
 
     @Operation(
@@ -341,13 +399,13 @@ public class BookCopyApiController {
 
             @Valid @RequestBody BookCopyCreateRequest request
     ) {
-<span class="fc" id="L344">        BookCopyDetails updated = bookCopyService.update(</span>
+<span class="fc" id="L402">        BookCopyDetails updated = bookCopyService.update(</span>
                 bookTitleId,
                 copyId,
-<span class="fc" id="L347">                request.toCommand()</span>
+<span class="fc" id="L405">                request.toCommand()</span>
         );
 
-<span class="fc" id="L350">        return BookCopyResponse.from(updated);</span>
+<span class="fc" id="L408">        return BookCopyResponse.from(updated);</span>
     }
 
     @Operation(
@@ -432,16 +490,16 @@ public class BookCopyApiController {
             @PathVariable Long copyId
     ) {
         try {
-<span class="fc" id="L435">            return BookCopyResponse.from(</span>
-<span class="fc" id="L436">                    bookCopyService.releaseFromMaintenance(</span>
+<span class="fc" id="L493">            return BookCopyResponse.from(</span>
+<span class="fc" id="L494">                    bookCopyService.releaseFromMaintenance(</span>
                             bookTitleId,
                             copyId
                     )
             );
-<span class="fc" id="L441">        } catch (InvalidBookCopyException exception) {</span>
-<span class="fc" id="L442">            throw new ResponseStatusException(</span>
+<span class="fc" id="L499">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L500">            throw new ResponseStatusException(</span>
                     HttpStatus.CONFLICT,
-<span class="fc" id="L444">                    exception.getMessage(),</span>
+<span class="fc" id="L502">                    exception.getMessage(),</span>
                     exception
             );
         }
@@ -531,16 +589,16 @@ public class BookCopyApiController {
             @PathVariable Long copyId
     ) {
         try {
-<span class="fc" id="L534">            return BookCopyResponse.from(</span>
-<span class="fc" id="L535">                    bookCopyService.withdraw(</span>
+<span class="fc" id="L592">            return BookCopyResponse.from(</span>
+<span class="fc" id="L593">                    bookCopyService.withdraw(</span>
                             bookTitleId,
                             copyId
                     )
             );
-<span class="fc" id="L540">        } catch (InvalidBookCopyException exception) {</span>
-<span class="fc" id="L541">            throw new ResponseStatusException(</span>
+<span class="fc" id="L598">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L599">            throw new ResponseStatusException(</span>
                     HttpStatus.CONFLICT,
-<span class="fc" id="L543">                    exception.getMessage(),</span>
+<span class="fc" id="L601">                    exception.getMessage(),</span>
                     exception
             );
         }
@@ -621,16 +679,16 @@ public class BookCopyApiController {
             @PathVariable Long copyId
     ) {
         try {
-<span class="fc" id="L624">            bookCopyService.delete(bookTitleId, copyId);</span>
-<span class="fc" id="L625">        } catch (InvalidBookCopyException exception) {</span>
-<span class="fc" id="L626">            throw new ResponseStatusException(</span>
+<span class="fc" id="L682">            bookCopyService.delete(bookTitleId, copyId);</span>
+<span class="fc" id="L683">        } catch (InvalidBookCopyException exception) {</span>
+<span class="fc" id="L684">            throw new ResponseStatusException(</span>
                     HttpStatus.CONFLICT,
-<span class="fc" id="L628">                    exception.getMessage(),</span>
+<span class="fc" id="L686">                    exception.getMessage(),</span>
                     exception
             );
-<span class="fc" id="L631">        }</span>
+<span class="fc" id="L689">        }</span>
 
-<span class="fc" id="L633">        return ResponseEntity.noContent().build();</span>
+<span class="fc" id="L691">        return ResponseEntity.noContent().build();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

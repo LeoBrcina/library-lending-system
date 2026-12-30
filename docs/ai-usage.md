@@ -1203,7 +1203,7 @@ The first full run executed 1,585 tests with one failure in `AiProviderActivatio
 | Area | Verified result |
 |---|---|
 | Public routes | Four GET endpoints for title search/details and nested copy list/details. |
-| Response contracts | Dedicated API records; stable title search pagination; no direct JPA entity serialization. |
+| Response contracts | Dedicated API records; consistent pagination across five operational REST collections; no direct JPA entity serialization. |
 | Errors | API-scoped 400 invalid input and 404 missing title/copy `ProblemDetail` responses. |
 | Automated tests | 25 new `@WebMvcTest` tests: 8 search, 6 details and 11 copy endpoints. The full-suite target is 357 tests after this increment. |
 | Manual checks | Developer reported JSON search/details and error responses working, with existing Thymeleaf catalog unaffected. |
@@ -1326,7 +1326,7 @@ The developer confirmed all 1,088 tests passing locally. The seven full REST wor
 
 Authenticated Swagger verification: suggestion #4978 (Clean Code), member #1093, submitted 2026-12-22 18:21:46.895710 UTC. Stub analysis #2403 completed at 18:26:08.638145 UTC and recommended Technology & Computing (`TECHNOLOGY_COMPUTING`) with heuristic confidence 0.9 and no duplicate candidates. Reviewer #1094 approved at 18:29:39.541103 UTC, confirmed analysis #2403 and the technology category with empty confirmed duplicates, and recorded notes: “Relevant addition to the library's software development collection.” Member history exposed the decision and notes without staff-only details. Member-to-staff access and invalid CSRF returned the generic 403 ProblemDetail; fractional analysis/duplicate IDs returned 400; valid integer replay and repeated analysis returned 409; an unknown category returned 422. The initial Swagger fractional-ID discrepancy was traced to the submitted default example body; the corrected request was rejected with 400. The final pending queue excluded #4978, the recorded review remained unchanged and original analysis #2403 remained intact. Creation Location headers are covered by automated tests; they were not included in the pasted manual evidence. Missing CSRF was reported blocked, with the exact body not supplied; invalid CSRF was explicitly verified. No live Gemini calls or model accuracy claims are made.
 
-Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolved the login redirect defect and passed CI #42. Step 28.4a.1 passed CI #43 with 1,134 locally passing tests. Step 28.4b.1 adds the versioned prompt, structured schema and request factory, with 1,159 locally passing tests. Step 28.4b.1 passed CI #44. Step 28.4b.2a passed CI #45 with 1,277 locally passing tests. Step 28.4b.2b adds HTTP transport with 1,328 locally passing tests and passed CI #46. Step 28.4c.1 passed CI #47 with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b add network safeguards and backend provenance with 1,504 locally passing tests. CI #48 passed. Staff provenance presentation and conditional provider activation are now locally verified. Next: permitted live verification and ten genuine evaluation cases, followed by early engineering foundations and circulation.
+C.4 provides consistent database-level REST pagination for catalog titles, physical copies, member purchase suggestions, the pending staff acquisition queue and AI analysis history. The category reference list remains an unpaginated array. Existing MVC collection methods remain compatible. Actual circulation, scheduling, full localization, final deployment acceptance and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolved the login redirect defect and passed CI #42. Step 28.4a.1 passed CI #43 with 1,134 locally passing tests. Step 28.4b.1 adds the versioned prompt, structured schema and request factory, with 1,159 locally passing tests. Step 28.4b.1 passed CI #44. Step 28.4b.2a passed CI #45 with 1,277 locally passing tests. Step 28.4b.2b adds HTTP transport with 1,328 locally passing tests and passed CI #46. Step 28.4c.1 passed CI #47 with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b add network safeguards and backend provenance with 1,504 locally passing tests. CI #48 passed. Staff provenance presentation and conditional provider activation are now locally verified. Next: permitted live verification and ten genuine evaluation cases, followed by early engineering foundations and circulation.
 
 ### Step 28.3f — Explicit review basis and bounded UI alignment (2026-12-22)
 
@@ -1410,6 +1410,80 @@ The default operating mode remains offline. For permitted local Gemini verificat
 
 Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved. See AI-094 and AI-095 for the observed request, human decision, browser checks and corrected regression failure.
 
+### AI-104 — Shared REST pagination, regression and Phase C closure (C.4)
+
+- **Date:** 2026-12-30.
+- **Developer objective:** Complete shared pagination and sorting
+  infrastructure for existing operational REST collections before
+  starting circulation implementation.
+- **AI contribution:** Reviewed current repository, service, controller
+  and integration test sources; proposed shared pagination validation
+  and response mapping; supplied replacement Java files, database
+  integration tests, MVC contract tests, OpenAPI regression tests
+  and guarded updates to existing workflow assertions.
+- **Developer contribution:** Applied and reviewed the changes in the
+  local project, executed Maven verification, performed browser and
+  Swagger smoke checks, resolved integration regressions, committed
+  each increment and pushed the verified implementation to GitHub.
+- **Implementation:** Added database-level pagination for physical
+  copies, member suggestions, pending staff acquisitions and AI
+  analysis history; integrated existing title search with shared
+  pagination infrastructure. Preserved fixed business ordering,
+  authorization, parent and member scoping, scoped total counts,
+  provider provenance and existing MVC methods.
+- **Corrections:** Initial regression runs exposed existing array-based
+  assertions that required updating, and an OpenAPI sort parameter
+  default that required an explicit schema annotation. During the
+  physical-copy service replacement, the assistant unintentionally
+  changed the title lookup in maintenance release to a pessimistic
+  lock. The assistant disclosed the discrepancy, compared the
+  committed source against its pre-pagination version and recommended
+  restoring the original behavior. The developer applied the isolated
+  correction in `817fec7`. Lock-order design remains a D.1 task.
+- **Verification:** Developer reported successful local automated
+  regression and manual smoke checks. Expected cumulative baseline:
+  1,957 tests. The assistant independently checked GitHub commit
+  contents and successful CI results, but did not independently
+  execute the developer's local Maven build.
+- **Coverage evidence:** Developer-provided JaCoCo counters show
+  3,684/3,850 application lines (95.69%), 935/1,118 application
+  branches (83.63%), 13,247/13,911 application instructions (95.23%)
+  and 767/793 application methods (96.72%). Service counters show
+  1,870/1,914 lines (97.70%), 634/718 branches (88.30%),
+  6,890/7,086 instructions (97.23%) and 303/305 methods (99.34%).
+  The developer refreshed `docs/coverage/` from the generated
+  JaCoCo report.
+- **Workflow improvement:** The developer questioned the need to
+  manually repeat numerous automated scenarios. Agreed to use
+  representative smoke checks for bounded increments while retaining
+  comprehensive automated tests and broader verification for new
+  business workflows and milestone acceptance.
+- **Limitations:** Offset pagination is not a cross-request snapshot.
+  Existing MVC collections remain unpaginated. No live AI provider
+  requests, deployment changes, database migrations, circulation
+  services or scheduled jobs were introduced by C.4.
+
+| Increment | Commit | CI result |
+|---|---|---|
+| Shared pagination infrastructure | `d9a83cd` | #59 passed |
+| Book Title integration | `00df360` | #60 passed |
+| Physical Copy service pagination | `8e5e838` | #61 passed |
+| Physical Copy REST pagination | `a04eae0` | #62 passed |
+| Member suggestion service pagination | `b492bd0` | #63 passed |
+| Member suggestion REST pagination | `d909c4e` | #64 passed |
+| Staff acquisition queue service pagination | `afdeb70` | #65 passed |
+| Staff acquisition queue REST pagination | `9b5a61c` | #66 passed |
+| AI analysis history service pagination | `c474981` | #67 passed |
+| AI analysis history REST pagination | `019ea70` | #68 passed |
+| Maintenance-release lookup correction | `817fec7` | #69 passed |
+
+CI runs #61-66 were initially delayed in the GitHub Actions queue.
+They subsequently completed successfully without changing the CI
+configuration.
+
+Final implementation checkpoint:
+[Java CI #69](https://github.com/LeoBrcina/library-lending-system/actions/runs/52835150388).
+
 ## Remaining work
 
 The database migrations, permanent reference data, JPA mappings, repositories, Book Title management screens, Book Copy service operations, physical-copy management screens, integration tests and GitHub Actions CI workflow are in place.
@@ -1420,7 +1494,7 @@ Book Title creation, editing, deactivation and deletion are implemented through 
 
 The developer previously verified the Figma share link and clickable flow. A final audit of the existing prototype PDF remains before submission; the Figma artifact does not hold up Step 28 development.
 
-Circulation services, administrator role assignment, scheduling and full application internationalization remain pending. The public Render/Neon demonstration deployment is operational. C.6 hosting feasibility is verified, including cloud administrator provisioning, bootstrap deactivation, persistence, root navigation and idle-wake recovery (AI-101–103). The developer reports 1,728 passing tests; [Java CI #55](https://github.com/LeoBrcina/library-lending-system/actions/runs/51970281712) at `9b64956`, [Java CI #56](https://github.com/LeoBrcina/library-lending-system/actions/runs/52110041650) at `adfc52b` and [Java CI #57](https://github.com/LeoBrcina/library-lending-system/actions/runs/52569518392) at `0323f4e` passed. C.4 pagination and sorting is next. Public live-AI deployment eligibility remains unresolved. Shared navigation and language persistence are verified in C.3 (AI-098; [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156)). The shared clock and business calendar are verified in C.5 (AI-099; [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697)). Local containerization and constrained operation are verified in C.6a-C.6c (AI-100); the public Render/Neon demonstration deployment is verified in C.6d. Public live-AI deployment eligibility remains unresolved. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
+Circulation services, administrator role assignment, scheduling and full application internationalization remain pending. The public Render/Neon demonstration deployment is operational. C.6 hosting feasibility is verified, including cloud administrator provisioning, bootstrap deactivation, persistence, root navigation and idle-wake recovery (AI-101–103). The developer reports 1,728 passing tests; [Java CI #55](https://github.com/LeoBrcina/library-lending-system/actions/runs/51970281712) at `9b64956`, [Java CI #56](https://github.com/LeoBrcina/library-lending-system/actions/runs/52110041650) at `adfc52b` and [Java CI #57](https://github.com/LeoBrcina/library-lending-system/actions/runs/52569518392) at `0323f4e` passed. C.4 pagination and sorting is verified (AI-104). D.1 circulation transaction and lock-order design is next. Public live-AI deployment eligibility remains unresolved. Shared navigation and language persistence are verified in C.3 (AI-098; [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156)). The shared clock and business calendar are verified in C.5 (AI-099; [Java CI #54](https://github.com/LeoBrcina/library-lending-system/actions/runs/51956367697)). Local containerization and constrained operation are verified in C.6a-C.6c (AI-100); the public Render/Neon demonstration deployment is verified in C.6d. Public live-AI deployment eligibility remains unresolved. Step 28.1a submission service passed GitHub Actions CI #34. Step 28.1b staff review and V5 passed CI #35. Step 28.2 passed [Java CI #36](https://github.com/LeoBrcina/library-lending-system/actions/runs/50385846715) at `7fd3a84`. Step 28.3a passed [Java CI #37](https://github.com/LeoBrcina/library-lending-system/actions/runs/50431643346) at `2a91141`. The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline plus 26 staff MVC tests, 27 PostgreSQL analysis-history integration tests and 22 AI MVC tests. That increment passed [Java CI #38](https://github.com/LeoBrcina/library-lending-system/actions/runs/50475001722) at `d1e0450`. Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`. Step 28.3e passed [Java CI #40](https://github.com/LeoBrcina/library-lending-system/actions/runs/51160248356) at `0506c6c` with 1,088 locally passing tests (289 added since Step 28.3d). Step 28.3f passed [Java CI #41](https://github.com/LeoBrcina/library-lending-system/actions/runs/51167955611) at `9fcade5` with 1,096 locally passing tests. Step 28.3g passed [Java CI #42](https://github.com/LeoBrcina/library-lending-system/actions/runs/51172489175) at `bc2fa02` with 1,106 locally passing tests. Step 28.4a.1 passed [Java CI #43](https://github.com/LeoBrcina/library-lending-system/actions/runs/51374244134) at `6c088bd` with 1,134 locally passing tests. Step 28.4b.1 passed [Java CI #44](https://github.com/LeoBrcina/library-lending-system/actions/runs/51377581462) at `4ea4fea` with 1,159 locally passing tests. Step 28.4b.2a passed [Java CI #45](https://github.com/LeoBrcina/library-lending-system/actions/runs/51381089458) at `4675cbf` with 1,277 locally passing tests. Step 28.4b.2b passed [Java CI #46](https://github.com/LeoBrcina/library-lending-system/actions/runs/51384102156) at `2f57792` with 1,328 locally passing tests. Step 28.4c.1 passed [Java CI #47](https://github.com/LeoBrcina/library-lending-system/actions/runs/51385969725) at `974b8b6` with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b passed [Java CI #48](https://github.com/LeoBrcina/library-lending-system/actions/runs/51393647036) at `1169fac` with 1,504 locally passing tests (143 additional cases). Steps 28.4d.2c–28.4e.2 passed [Java CI #49](https://github.com/LeoBrcina/library-lending-system/actions/runs/51402753328) at `0861c85`; the developer reported successful local verification with an expected baseline of 1,576 tests. Steps 28.4f–28.4g passed [Java CI #50](https://github.com/LeoBrcina/library-lending-system/actions/runs/51412054981) at `cded44b` with 1,585 locally passing tests (nine additional MVC cases). Step 28.5 completed ten local live evaluation cases and ADR-002. Public live-AI deployment remains unresolved.
 
 The required test categories and initial service coverage are locally verified in C.1-C.2 (AI-097). Continue testing new workflows, broaden concurrency verification and collect performance measurements. Final deployment acceptance remains pending; the public demonstration deployment is operational.
 

@@ -22,20 +22,20 @@ public record BookTitlePageResponse(
     public static BookTitlePageResponse from(
             Page&lt;BookCatalogItem&gt; results
     ) {
-<span class="fc" id="L25">        List&lt;BookTitleSummaryResponse&gt; content = results</span>
-<span class="fc" id="L26">                .getContent()</span>
-<span class="fc" id="L27">                .stream()</span>
-<span class="fc" id="L28">                .map(BookTitleSummaryResponse::from)</span>
-<span class="fc" id="L29">                .toList();</span>
+<span class="fc" id="L25">        PageResponse&lt;BookTitleSummaryResponse&gt; response =</span>
+<span class="fc" id="L26">                PageResponse.from(</span>
+                        results,
+                        BookTitleSummaryResponse::from
+                );
 
 <span class="fc" id="L31">        return new BookTitlePageResponse(</span>
-                content,
-<span class="fc" id="L33">                results.getNumber(),</span>
-<span class="fc" id="L34">                results.getSize(),</span>
-<span class="fc" id="L35">                results.getTotalElements(),</span>
-<span class="fc" id="L36">                results.getTotalPages(),</span>
-<span class="fc" id="L37">                results.isFirst(),</span>
-<span class="fc" id="L38">                results.isLast()</span>
+<span class="fc" id="L32">                response.content(),</span>
+<span class="fc" id="L33">                response.page(),</span>
+<span class="fc" id="L34">                response.size(),</span>
+<span class="fc" id="L35">                response.totalElements(),</span>
+<span class="fc" id="L36">                response.totalPages(),</span>
+<span class="fc" id="L37">                response.first(),</span>
+<span class="fc" id="L38">                response.last()</span>
         );
     }
 }

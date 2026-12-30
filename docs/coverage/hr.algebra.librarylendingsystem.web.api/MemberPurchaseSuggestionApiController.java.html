@@ -3,12 +3,12 @@
 import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionSubmission;
 import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionPageResponse;
 import hr.algebra.librarylendingsystem.web.api.dto.PurchaseSuggestionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -24,10 +24,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.List;
 
 @Tag(
         name = &quot;Member Purchase Suggestions&quot;,
@@ -145,14 +145,22 @@ public class MemberPurchaseSuggestionApiController {
             operationId = &quot;getMyPurchaseSuggestions&quot;,
             summary = &quot;Retrieve personal purchase suggestion history&quot;,
             description = &quot;&quot;&quot;
-                    Returns only suggestions belonging to the
-                    authenticated member.
+                    Returns a paginated history containing only
+                    suggestions belonging to the authenticated member.
 
                     Includes pending, approved and rejected suggestions,
                     ordered by submission timestamp descending and ID
                     descending as a tie-breaker.
 
-                    Results are currently unpaginated.
+                    Ordering is fixed and cannot be overridden.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
+
+                    Total counts include only the authenticated
+                    member's suggestions.
+
+                    Members without suggestions receive an empty page.
                     &quot;&quot;&quot;,
             security = @SecurityRequirement(
                     name = &quot;sessionCookie&quot;
@@ -161,14 +169,22 @@ public class MemberPurchaseSuggestionApiController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = &quot;200&quot;,
-                    description = &quot;Personal purchase suggestion history&quot;,
+                    description = &quot;Paginated personal purchase suggestion history&quot;,
                     content = @Content(
                             mediaType = &quot;application/json&quot;,
-                            array = @ArraySchema(
-                                    schema = @Schema(
-                                            implementation =
-                                                    PurchaseSuggestionResponse.class
-                                    )
+                            schema = @Schema(
+                                    implementation =
+                                            PurchaseSuggestionPageResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid pagination parameters&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
                             )
                     )
             ),
@@ -190,12 +206,25 @@ public class MemberPurchaseSuggestionApiController {
     @GetMapping(
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public List&lt;PurchaseSuggestionResponse&gt; findMySuggestions() {
-<span class="fc" id="L194">        return purchaseSuggestionService</span>
-<span class="fc" id="L195">                .findMySuggestions()</span>
-<span class="fc" id="L196">                .stream()</span>
-<span class="fc" id="L197">                .map(PurchaseSuggestionResponse::from)</span>
-<span class="fc" id="L198">                .toList();</span>
+    public PurchaseSuggestionPageResponse findMySuggestions(
+            @Parameter(
+                    description = &quot;Zero-based page number&quot;,
+                    example = &quot;0&quot;
+            )
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+
+            @Parameter(
+                    description = &quot;Page size, from 1 through 100&quot;,
+                    example = &quot;10&quot;
+            )
+            @RequestParam(defaultValue = &quot;10&quot;) int size
+    ) {
+<span class="fc" id="L222">        return PurchaseSuggestionPageResponse.from(</span>
+<span class="fc" id="L223">                purchaseSuggestionService.findMySuggestions(</span>
+                        page,
+                        size
+                )
+        );
     }
 
     @Operation(
@@ -271,8 +300,8 @@ public class MemberPurchaseSuggestionApiController {
             )
             @PathVariable Long id
     ) {
-<span class="fc" id="L274">        return PurchaseSuggestionResponse.from(</span>
-<span class="fc" id="L275">                purchaseSuggestionService.findMySuggestion(id)</span>
+<span class="fc" id="L303">        return PurchaseSuggestionResponse.from(</span>
+<span class="fc" id="L304">                purchaseSuggestionService.findMySuggestion(id)</span>
         );
     }
 }

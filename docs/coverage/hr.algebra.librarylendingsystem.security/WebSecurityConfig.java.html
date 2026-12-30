@@ -108,56 +108,57 @@ import tools.jackson.databind.json.JsonMapper;
 
 <span class="fc" id="L109">                .requestMatchers(</span>
                         HttpMethod.GET,
+                        &quot;/&quot;,
                         &quot;/catalog&quot;
-<span class="fc" id="L112">                ).permitAll()</span>
+<span class="fc" id="L113">                ).permitAll()</span>
 
-<span class="fc" id="L114">                .requestMatchers(</span>
+<span class="fc" id="L115">                .requestMatchers(</span>
                         HttpMethod.GET,
                         &quot;/catalog/{id:[0-9]+}&quot;
-<span class="fc" id="L117">                ).permitAll()</span>
+<span class="fc" id="L118">                ).permitAll()</span>
 
-<span class="fc" id="L119">                .requestMatchers(&quot;/catalog/**&quot;)</span>
-<span class="fc" id="L120">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L120">                .requestMatchers(&quot;/catalog/**&quot;)</span>
+<span class="fc" id="L121">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
 
-<span class="fc" id="L122">                .requestMatchers(&quot;/admin/**&quot;)</span>
-<span class="fc" id="L123">                .hasRole(&quot;ADMIN&quot;)</span>
+<span class="fc" id="L123">                .requestMatchers(&quot;/admin/**&quot;)</span>
+<span class="fc" id="L124">                .hasRole(&quot;ADMIN&quot;)</span>
 
-<span class="fc" id="L125">                .requestMatchers(&quot;/member/**&quot;)</span>
-<span class="fc" id="L126">                .hasRole(&quot;MEMBER&quot;)</span>
+<span class="fc" id="L126">                .requestMatchers(&quot;/member/**&quot;)</span>
+<span class="fc" id="L127">                .hasRole(&quot;MEMBER&quot;)</span>
 
-<span class="fc" id="L128">                .requestMatchers(&quot;/staff/**&quot;)</span>
-<span class="fc" id="L129">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L129">                .requestMatchers(&quot;/staff/**&quot;)</span>
+<span class="fc" id="L130">                .hasAnyRole(&quot;LIBRARIAN&quot;, &quot;ADMIN&quot;)</span>
 
-<span class="fc" id="L131">                .anyRequest()</span>
-<span class="fc" id="L132">                .authenticated()</span>
+<span class="fc" id="L132">                .anyRequest()</span>
+<span class="fc" id="L133">                .authenticated()</span>
         );
 
-<span class="fc" id="L135">        http.exceptionHandling(exceptions -&gt; exceptions</span>
-<span class="fc" id="L136">                .accessDeniedHandler(</span>
+<span class="fc" id="L136">        http.exceptionHandling(exceptions -&gt; exceptions</span>
+<span class="fc" id="L137">                .accessDeniedHandler(</span>
                         new ApiAccessDeniedHandler(jsonMapper)
                 )
         );
 
-<span class="fc" id="L141">        http.formLogin(form -&gt; form</span>
-<span class="fc" id="L142">                .loginPage(&quot;/login&quot;)</span>
-<span class="fc" id="L143">                .defaultSuccessUrl(&quot;/catalog&quot;, false)</span>
-<span class="fc" id="L144">                .permitAll()</span>
+<span class="fc" id="L142">        http.formLogin(form -&gt; form</span>
+<span class="fc" id="L143">                .loginPage(&quot;/login&quot;)</span>
+<span class="fc" id="L144">                .defaultSuccessUrl(&quot;/catalog&quot;, false)</span>
+<span class="fc" id="L145">                .permitAll()</span>
         );
 
-<span class="fc" id="L147">        http.logout(logout -&gt; logout</span>
-<span class="fc" id="L148">                .logoutUrl(&quot;/logout&quot;)</span>
-<span class="fc" id="L149">                .logoutSuccessUrl(&quot;/login?logout&quot;)</span>
-<span class="fc" id="L150">                .invalidateHttpSession(true)</span>
-<span class="fc" id="L151">                .clearAuthentication(true)</span>
-<span class="fc" id="L152">                .permitAll()</span>
+<span class="fc" id="L148">        http.logout(logout -&gt; logout</span>
+<span class="fc" id="L149">                .logoutUrl(&quot;/logout&quot;)</span>
+<span class="fc" id="L150">                .logoutSuccessUrl(&quot;/login?logout&quot;)</span>
+<span class="fc" id="L151">                .invalidateHttpSession(true)</span>
+<span class="fc" id="L152">                .clearAuthentication(true)</span>
+<span class="fc" id="L153">                .permitAll()</span>
         );
 
-<span class="fc" id="L155">        http.addFilterBefore(</span>
+<span class="fc" id="L156">        http.addFilterBefore(</span>
                 new ActiveAccountSessionFilter(appUserRepository),
                 AuthorizationFilter.class
         );
 
-<span class="fc" id="L160">        return http.build();</span>
+<span class="fc" id="L161">        return http.build();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

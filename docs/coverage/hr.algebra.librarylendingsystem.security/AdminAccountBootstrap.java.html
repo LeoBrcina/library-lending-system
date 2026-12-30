@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminAccountBootstrap.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.security</a> &gt; <span class="el_source">AdminAccountBootstrap.java</span></div><h1>AdminAccountBootstrap.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.security;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConditionalOnProperty(
+        prefix = &quot;library.admin-bootstrap&quot;,
+        name = &quot;enabled&quot;,
+        havingValue = &quot;true&quot;
+)
+public class AdminAccountBootstrap implements ApplicationRunner {
+
+<span class="fc" id="L19">    private static final Logger log =</span>
+<span class="fc" id="L20">            LoggerFactory.getLogger(AdminAccountBootstrap.class);</span>
+
+    private final AdminAccountProvisioningService provisioningService;
+    private final String email;
+    private final String password;
+    private final String firstName;
+    private final String lastName;
+
+    public AdminAccountBootstrap(
+            AdminAccountProvisioningService provisioningService,
+            @Value(&quot;${BOOTSTRAP_ADMIN_EMAIL:}&quot;) String email,
+            @Value(&quot;${BOOTSTRAP_ADMIN_PASSWORD:}&quot;) String password,
+            @Value(&quot;${BOOTSTRAP_ADMIN_FIRST_NAME:}&quot;) String firstName,
+            @Value(&quot;${BOOTSTRAP_ADMIN_LAST_NAME:}&quot;) String lastName
+<span class="fc" id="L34">    ) {</span>
+<span class="fc" id="L35">        this.provisioningService = provisioningService;</span>
+<span class="fc" id="L36">        this.email = email;</span>
+<span class="fc" id="L37">        this.password = password;</span>
+<span class="fc" id="L38">        this.firstName = firstName;</span>
+<span class="fc" id="L39">        this.lastName = lastName;</span>
+<span class="fc" id="L40">    }</span>
+
+    @Override
+    public void run(ApplicationArguments args) {
+<span class="fc" id="L44">        boolean created = provisioningService.provision(</span>
+                email,
+                password,
+                firstName,
+                lastName
+        );
+
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (created) {</span>
+<span class="nc" id="L52">            log.info(</span>
+                    &quot;Administrator bootstrap completed: account created.&quot;
+            );
+        } else {
+<span class="fc" id="L56">            log.info(</span>
+                    &quot;Administrator bootstrap completed: existing account retained.&quot;
+            );
+        }
+<span class="fc" id="L60">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

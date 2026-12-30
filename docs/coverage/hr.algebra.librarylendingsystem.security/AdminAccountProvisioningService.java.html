@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminAccountProvisioningService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.security</a> &gt; <span class="el_source">AdminAccountProvisioningService.java</span></div><h1>AdminAccountProvisioningService.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.security;
+
+import hr.algebra.librarylendingsystem.domain.AppUser;
+import hr.algebra.librarylendingsystem.domain.Role;
+import hr.algebra.librarylendingsystem.repository.AppUserRepository;
+import hr.algebra.librarylendingsystem.repository.RoleRepository;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+@Service
+public class AdminAccountProvisioningService {
+
+    private static final String ADMIN_ROLE = &quot;ADMIN&quot;;
+    private static final int MIN_PASSWORD_LENGTH = 12;
+    private static final int MAX_PASSWORD_BYTES = 72;
+
+    private final AppUserRepository appUserRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final Validator validator;
+
+    public AdminAccountProvisioningService(
+            AppUserRepository appUserRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder,
+            Validator validator
+<span class="fc" id="L35">    ) {</span>
+<span class="fc" id="L36">        this.appUserRepository = appUserRepository;</span>
+<span class="fc" id="L37">        this.roleRepository = roleRepository;</span>
+<span class="fc" id="L38">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L39">        this.validator = validator;</span>
+<span class="fc" id="L40">    }</span>
+
+    @Transactional
+    public boolean provision(
+            String email,
+            String password,
+            String firstName,
+            String lastName
+    ) {
+<span class="fc" id="L49">        AccountDetails details = new AccountDetails(</span>
+<span class="fc" id="L50">                normalizeEmail(email),</span>
+<span class="fc" id="L51">                normalizeName(firstName),</span>
+<span class="fc" id="L52">                normalizeName(lastName)</span>
+        );
+
+<span class="fc" id="L55">        validateDetails(details);</span>
+<span class="fc" id="L56">        validatePassword(password);</span>
+
+<span class="fc" id="L58">        AppUser existing = appUserRepository</span>
+<span class="fc" id="L59">                .findWithRolesByEmailIgnoreCase(details.email())</span>
+<span class="fc" id="L60">                .orElse(null);</span>
+
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc" id="L63">            validateExistingAccount(existing);</span>
+<span class="fc" id="L64">            return false;</span>
+        }
+
+<span class="fc" id="L67">        Role adminRole = roleRepository.findByName(ADMIN_ROLE)</span>
+<span class="fc" id="L68">                .orElseThrow(() -&gt; new IllegalStateException(</span>
+                        &quot;The ADMIN role is not configured.&quot;
+                ));
+
+<span class="fc" id="L72">        AppUser administrator = new AppUser(</span>
+<span class="fc" id="L73">                details.email(),</span>
+<span class="fc" id="L74">                passwordEncoder.encode(password),</span>
+<span class="fc" id="L75">                details.firstName(),</span>
+<span class="fc" id="L76">                details.lastName()</span>
+        );
+
+<span class="fc" id="L79">        administrator.addRole(adminRole);</span>
+
+<span class="fc" id="L81">        appUserRepository.saveAndFlush(administrator);</span>
+
+<span class="fc" id="L83">        return true;</span>
+    }
+
+    private void validateExistingAccount(AppUser existing) {
+<span class="fc" id="L87">        boolean administrator = existing.getRoles()</span>
+<span class="fc" id="L88">                .stream()</span>
+<span class="fc" id="L89">                .anyMatch(role -&gt;</span>
+<span class="fc" id="L90">                        ADMIN_ROLE.equals(role.getName())</span>
+                );
+
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (!administrator) {</span>
+<span class="fc" id="L94">            throw new IllegalStateException(</span>
+                    &quot;Administrator bootstrap cannot elevate an existing account.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (!existing.isEnabled()) {</span>
+<span class="fc" id="L100">            throw new IllegalStateException(</span>
+                    &quot;Administrator bootstrap cannot reactivate a disabled account.&quot;
+            );
+        }
+<span class="fc" id="L104">    }</span>
+
+    private void validateDetails(AccountDetails details) {
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (!validator.validate(details).isEmpty()) {</span>
+<span class="fc" id="L108">            throw new IllegalArgumentException(</span>
+                    &quot;Administrator bootstrap account details are invalid.&quot;
+            );
+        }
+<span class="fc" id="L112">    }</span>
+
+    private void validatePassword(String password) {
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        if (password == null</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">                || password.isBlank()</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                || password.length() &lt; MIN_PASSWORD_LENGTH) {</span>
+<span class="fc" id="L118">            throw new IllegalArgumentException(</span>
+                    &quot;Administrator password must contain at least 12 characters.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (password.getBytes(StandardCharsets.UTF_8).length</span>
+                &gt; MAX_PASSWORD_BYTES) {
+<span class="fc" id="L125">            throw new IllegalArgumentException(</span>
+                    &quot;Administrator password must not exceed 72 UTF-8 bytes.&quot;
+            );
+        }
+<span class="fc" id="L129">    }</span>
+
+    private String normalizeEmail(String email) {
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        return email == null</span>
+<span class="nc" id="L133">                ? null</span>
+<span class="fc" id="L134">                : email.trim().toLowerCase(Locale.ROOT);</span>
+    }
+
+    private String normalizeName(String name) {
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        return name == null</span>
+<span class="nc" id="L139">                ? null</span>
+<span class="fc" id="L140">                : name.trim();</span>
+    }
+
+<span class="fc" id="L143">    private record AccountDetails(</span>
+            @NotBlank
+            @Email
+            @Size(max = 255)
+            String email,
+
+            @NotBlank
+            @Size(max = 100)
+            String firstName,
+
+            @NotBlank
+            @Size(max = 100)
+            String lastName
+    ) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

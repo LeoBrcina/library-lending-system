@@ -96,7 +96,7 @@ The professor's official assignment takes precedence over project decisions. An 
 | D-074 | Provide member history through a MEMBER-only read-only service with no caller-supplied member ID. Resolve the enabled account and persisted MEMBER role from the principal, query only its suggestions, sort by submission timestamp then ID descending and return a dedicated immutable DTO without reviewer identity or AI internals. | Step 28.3a.1: 12 new integration tests; developer reported 574 passing locally. Initial history is unpaginated. |
 | D-075 | Expose member submission and history through GET/POST `/member/purchase-suggestions`, protect `/member/**` with MEMBER authority and CSRF, validate a two-field form, use Post/Redirect/Get and role-aware responsive navigation. Review notes are member-visible feedback. | Step 28.3a.2: 24 controller and five navigation tests; 603 total locally passing and developer-reported manual verification. CI #37 passed. Persisted-role checks for submission/review operations implemented in Step 28.3d. |
 | D-076 | Expose pending acquisition queue and individual details through GET `/staff/acquisitions` and `/staff/acquisitions/{id}`. Require LIBRARIAN or ADMIN for `/staff/**`; preserve oldest-first queue ordering and role-aware responsive navigation. Map missing and invalid identifiers to 404 and 400. | Step 28.3b: 26 new MVC tests, 629 passing locally; developer reported successful browser checks. |
-| D-077 | Read persisted analysis attempts through an authorized read-only service; require an enabled account still holding a staff role. Return immutable typed snapshots ordered by creation time and ID descending, with no recommendations for pending/failed attempts. Preserve older attempts and tolerate missing legacy display metadata without fabricating scores. | Step 28.3c.1: 27 new PostgreSQL integration tests, 656 passing locally. History is unpaginated. |
+| D-077 | Read persisted analysis attempts through an authorized read-only service; require an enabled account still holding a staff role. Return immutable typed snapshots ordered by creation time and ID descending, with no recommendations for pending/failed attempts. Preserve older attempts and tolerate missing legacy display metadata without fabricating scores. | Step 28.3c.1: 27 new PostgreSQL integration tests, 656 passing locally. Initial MVC history is unpaginated; REST history supports pagination from C.4. |
 | D-078 | Invoke AI only on explicit CSRF-protected POST; redirect to the details page and retrieve persisted history. Present advisory scores, duplicate links, attempt status and expandable history; preserve failed attempts and delegate retry eligibility to the execution service. Keep reviewed suggestions read-only for analysis. Degrade the panel if stored recommendation mapping fails. | Step 28.3c.2: 22 new MVC tests, 678 passing locally; developer-reported browser checks and screenshot of offline analysis #629. CI #38 passed. |
 | D-079 | Store human confirmation separately on the purchase suggestion using shared V6 JSONB arrays and a nullable analysis ID; enforce same-suggestion ownership through a composite foreign key. Preserve null legacy confirmations and explicit empty arrays. | Step 28.3d.1: 20 new persistence tests, 698 passing locally; developer verified V6 and constraints in PostgreSQL. |
 | D-080 | Resolve category and duplicate snapshots from catalog data inside the locked review transaction; validate selected completed attempt and duplicate membership, allow category overrides and independent manual reviews, reject repeated/unknown identifiers. | Step 28.3d.2a: 26 tests, 724 passing locally. |
@@ -177,10 +177,10 @@ A short interval can demonstrate repeated scheduling during the defense, but it 
 | Requirement | Current position |
 |---|---|
 | Spring Security 7, BCrypt, CSRF, three roles and service-level authorization | Authentication, BCrypt, CSRF, HTTP/service authorization, public member registration, Thymeleaf Security dialect and ADMIN-only user management implemented. Disabled database-authenticated sessions are invalidated on their next request; further member/admin workflows remain. |
-| REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Catalog and acquisition APIs: 23 operations across 15 paths, with 200/201+Location/204/400/403/404/409/422 contracts verified locally. OpenAPI documents all 19 protected operations with 403 ProblemDetail. Catalog title paging is implemented; physical-copy and acquisition collection paging remains outstanding. Anonymous login redirects are preserved. |
+| REST API with DTOs, pagination, sorting, status codes and ProblemDetail | Catalog and acquisition APIs: 23 operations across 15 paths, with 200/201+Location/204/400/403/404/409/422 contracts verified locally. OpenAPI documents all 19 protected operations with 403 ProblemDetail. C.4 implements paging for all five operational REST collections, preserving authorization, scoped totals, validated parameters and deterministic ordering. Anonymous login redirects are preserved. |
 | AI feature through screen and endpoint | Offline analysis screen CI #38 passed; human confirmation screen locally verified. REST endpoint locally verified with stub; live Gemini pending. |
 | AI provider abstraction and deterministic stub tests | Implemented in Step 28.2 (45 added tests); CI #36 passed. |
-| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | 1,597 tests passing locally, including PostgreSQL repository slices and full application Testcontainers tests. JaCoCo service line coverage 97.59%; 80% gate verified. Refresh final report and maintain tests for remaining functionality. Subsequent combined regression build passed [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156). |
+| JUnit 6, Mockito, MVC/repository/Testcontainers tests and JaCoCo coverage | PostgreSQL repository slices and full application Testcontainers tests are implemented. The C.1-C.2 baseline was 1,597 tests and 97.59% service line coverage. Phase C closure has successful local verification, an expected cumulative baseline of 1,957 tests, 97.70% service line coverage and 95.69% application line coverage. The 80% gate remains verified. Refresh final report and maintain tests for remaining functionality. Subsequent combined regression build passed [Java CI #53](https://github.com/LeoBrcina/library-lending-system/actions/runs/51841970156). |
 | Croatian/English internationalization, validation, date and number formatting | Shared navigation and persistent language selection implemented; full translation and formatting pending for LO7. |
 | Two scheduled jobs and persistent coordination | Planned for LO7. |
 | Figma prototypes and reusable components | M1 wireframes and M2 high-fidelity prototype prepared. Final sharing and PDF checks pending. |
@@ -488,7 +488,7 @@ The developer reported 678 passing tests after Steps 28.3b–28.3c: 603 baseline
 
 The developer reported successful desktop/mobile and manual workflow checks. A local screenshot of Clean Code suggestion #961 shows two analysis attempts, latest attempt #629 COMPLETED, Technology & Computing (`TECHNOLOGY_COMPUTING`) at 90.0% heuristic confidence and no identified duplicates. This is offline stub evidence, not live Gemini evaluation or an accuracy measurement. The screenshot does not establish that the catalog contains no duplicate. The developer corrected misplaced acquisition HTML templates after 68 initial rendering errors, then reported all 629 tests passing for Step 28.3b. No new dependencies or migrations were introduced.
 
-At the end of Step 28.3c, human confirmation and persisted-role harmonization were still pending; Step 28.3d completes both. History is unpaginated; malformed stored essential fields cause a mapping error and the MVC panel degrades to an unavailable notice. The current controller catches IllegalStateException for that fallback. Historical catalog links may return 404 if titles are deleted.
+At the end of Step 28.3c, human confirmation and persisted-role harmonization were still pending; Step 28.3d completes both. MVC history remains unpaginated; REST history supports pagination from C.4. Malformed stored essential fields cause a mapping error and the MVC panel degrades to an unavailable notice. The current controller catches IllegalStateException for that fallback. Historical catalog links may return 404 if titles are deleted.
 
 ### Step 28.3d — Human confirmation and final acquisition decision
 
@@ -502,7 +502,7 @@ Developer-provided PostgreSQL output confirms V6 applied successfully and all fo
 
 Step 28.3d adds 121 tests: 20 persistence, 26 confirmation-resolver integration, 19 transactional review, 23 form/category and 33 review MVC tests. The developer confirmed all 799 tests passing locally and successful manual browser checks. Step 28.3d passed [Java CI #39](https://github.com/LeoBrcina/library-lending-system/actions/runs/50478711522) at `d8ad26b`.
 
-Remaining work includes live Gemini with provider/model provenance and privacy/request controls, formal evaluation, localization and final Figma/PDF acceptance. Analysis history remains unpaginated; malformed stored AI history allows intentional manual review; an unresolved submitted AI basis requires explicit reselection before resubmission. Malformed stored human-confirmation snapshots may cause a mapping error. Switching review basis clears unsaved selections and notes; manual duplicate searching is not exposed in the MVC form. Historical catalog links may return 404 if titles are deleted. The database allows legacy reviews without confirmation, but the review service records both collections for every new decision.
+Remaining work includes live Gemini with provider/model provenance and privacy/request controls, formal evaluation, localization and final Figma/PDF acceptance. MVC analysis history remains unpaginated; REST history supports pagination from C.4; malformed stored AI history allows intentional manual review; an unresolved submitted AI basis requires explicit reselection before resubmission. Malformed stored human-confirmation snapshots may cause a mapping error. Switching review basis clears unsaved selections and notes; manual duplicate searching is not exposed in the MVC form. Historical catalog links may return 404 if titles are deleted. The database allows legacy reviews without confirmation, but the review service records both collections for every new decision.
 
 ### Step 28.3e — Acquisition REST and security error contract (2026-12-22)
 
@@ -543,7 +543,7 @@ The developer confirmed all 1,088 tests passing locally. The seven full REST wor
 
 Authenticated Swagger verification: suggestion #4978 (Clean Code), member #1093, submitted 2026-12-22 18:21:46.895710 UTC. Stub analysis #2403 completed at 18:26:08.638145 UTC and recommended Technology & Computing (`TECHNOLOGY_COMPUTING`) with heuristic confidence 0.9 and no duplicate candidates. Reviewer #1094 approved at 18:29:39.541103 UTC, confirmed analysis #2403 and the technology category with empty confirmed duplicates, and recorded notes: “Relevant addition to the library's software development collection.” Member history exposed the decision and notes without staff-only details. Member-to-staff access and invalid CSRF returned the generic 403 ProblemDetail; fractional analysis/duplicate IDs returned 400; valid integer replay and repeated analysis returned 409; an unknown category returned 422. The initial Swagger fractional-ID discrepancy was traced to the submitted default example body; the corrected request was rejected with 400. The final pending queue excluded #4978, the recorded review remained unchanged and original analysis #2403 remained intact. Creation Location headers are covered by automated tests; they were not included in the pasted manual evidence. Missing CSRF was reported blocked, with the exact body not supplied; invalid CSRF was explicitly verified. No live Gemini calls or model accuracy claims are made.
 
-Catalog title search is paginated; physical-copy collections and growing acquisition collections still use fixed ordering without pagination. The category reference list is small and fixed. Broader paging, localization, actual circulation, scheduling, deployment and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolved the login redirect defect and passed CI #42. Step 28.4a.1 passed CI #43 with 1,134 locally passing tests. Step 28.4b.1 adds the versioned prompt, structured schema and request factory, with 1,159 locally passing tests. Step 28.4b.1 passed CI #44. Step 28.4b.2a passed CI #45 with 1,277 locally passing tests. Step 28.4b.2b adds HTTP transport with 1,328 locally passing tests and passed CI #46. Step 28.4c.1 passed CI #47 with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b add network safeguards and backend provenance with 1,504 locally passing tests. CI #48 passed. Staff provenance presentation and conditional provider activation are now locally verified. Next: permitted live verification and ten genuine evaluation cases, followed by early engineering foundations and circulation.
+C.4 provides consistent database-level REST pagination for catalog titles, physical copies, member purchase suggestions, the pending staff acquisition queue and AI analysis history. The category reference list remains an unpaginated array. Existing MVC collection methods remain compatible. Actual circulation, scheduling, full localization, final deployment acceptance and performance evidence remain outstanding. Step 28.3e passed CI #40. The bounded acquisition UI/Figma alignment in Step 28.3f passed CI #41. Step 28.3g resolved the login redirect defect and passed CI #42. Step 28.4a.1 passed CI #43 with 1,134 locally passing tests. Step 28.4b.1 adds the versioned prompt, structured schema and request factory, with 1,159 locally passing tests. Step 28.4b.1 passed CI #44. Step 28.4b.2a passed CI #45 with 1,277 locally passing tests. Step 28.4b.2b adds HTTP transport with 1,328 locally passing tests and passed CI #46. Step 28.4c.1 passed CI #47 with 1,361 locally passing tests. Steps 28.4c.2–28.4d.2b add network safeguards and backend provenance with 1,504 locally passing tests. CI #48 passed. Staff provenance presentation and conditional provider activation are now locally verified. Next: permitted live verification and ten genuine evaluation cases, followed by early engineering foundations and circulation.
 
 ### Step 28.3f — Explicit review basis and bounded UI alignment (2026-12-22)
 
@@ -696,7 +696,7 @@ Accept the free-tier startup limitation for feasibility; document it to users. D
 ### Next development work
 
 - Carry forward final deployment acceptance and the unresolved public real-AI requirement.
-- Complete C.4 shared REST pagination and sorting for growing collections while preserving business-specific ordering such as FIFO queues.
+- C.4 shared REST pagination and sorting is verified. Proceed to D.1 circulation transaction and lock-order design.
 - Begin Phase D with D.1 transaction and lock-order design, then D.2 checkout and D.3 waiting reservations. Bring E.1/E.2 fine reconciliation forward before final D.4 return verification; retain stable roadmap step IDs and focused concurrency tests.
 - Extend member-facing functionality, reservations and renewals incrementally, applying localization and authorization as each workflow is introduced.
 - Implement reliable scheduled processing and prepare ADR-003 when the scheduling design is established.
@@ -709,3 +709,90 @@ Accept the free-tier startup limitation for feasibility; document it to users. D
 Record new decisions when they affect the architecture, business rules or implementation approach. Keep the corresponding documentation synchronized with the code.
 
 Verify implemented behavior before marking a requirement complete. Use focused commits for reviewed changes.
+
+## C.4 — Shared REST pagination and sorting (2026-12-30)
+
+### Pagination architecture
+
+Reuse `PaginationSupport`, `PaginationCriteria` and `PageResponse`
+rather than duplicating validation and mapping in each controller.
+Keep business ordering and authorization in the service layer.
+Return named immutable REST response DTOs rather than serializing
+JPA entities or Spring Data Page implementation details.
+
+Use zero-based pages, default size 10, maximum size 100 and validate
+offset multiplication using a wider numeric type. Reject offsets
+outside the supported integer range. Preserve scoped totals for
+out-of-range pages.
+
+Catalog title and physical-copy collections support allowlisted
+sorting. Add ID ascending as a deterministic tie-breaker when
+the primary field is not ID. Physical copies default to inventoryCode
+ascending and permit id, inventoryCode, copyCondition, status and
+acquiredAt. Native PostgreSQL null ordering is retained.
+
+Member purchase-suggestion history uses submittedAt DESC, id DESC
+and remains scoped to the enabled authenticated member.
+
+The staff acquisition queue uses submittedAt ASC, id ASC and
+includes only pending suggestions in both content and total counts.
+Retain existing member fetching and active persisted-role validation.
+
+AI analysis history uses createdAt DESC, id DESC, includes all
+processing statuses and is scoped to an existing parent suggestion.
+Reuse the existing recommendation and provenance mapping. Reading
+history never executes a provider request.
+
+The four previously array-based operational collections intentionally
+adopt the standard seven-property page envelope. Category reference
+data remains an array. Existing individual-resource, write and MVC
+contracts are preserved. No compatibility endpoint or new API
+version is introduced during this development phase.
+
+Offset pagination does not guarantee snapshot consistency across
+separate requests when the underlying collection changes.
+
+### Maintenance-release locking correction
+
+The C.4c.1 full-file replacement unintentionally changed the parent
+lookup in `BookCopyServiceImpl.releaseFromMaintenance()` from
+`findTitle` to `findTitleForUpdate`.
+
+Restore the original lookup in the separate commit `817fec7`.
+The copy-level pessimistic lock remains unchanged. This restores
+the previously implemented behavior rather than claiming that the
+original locking strategy has been proven sufficient for concurrent
+circulation.
+
+Reassess parent-title, copy, member and circulation locking together
+during D.1. Avoid introducing unrelated transactional changes in
+pagination increments.
+
+### Verification and coverage policy
+
+The developer confirmed successful local automated regression and
+manual smoke verification. All C.4 implementation and correction
+CI runs #59-69 passed. The expected cumulative automated test
+baseline is 1,957.
+
+Measured Phase C service line coverage is 1,870/1,914 (97.70%).
+Application line coverage is 3,684/3,850 (95.69%). Service branch
+coverage is 634/718 (88.30%). The aggregate service coverage gate
+remains 80%.
+
+Refresh the committed JaCoCo evidence at major checkpoints.
+Use comprehensive automated regression tests and representative
+manual smoke tests for bounded increments. Perform broader
+end-to-end verification for new circulation workflows, deployment
+acceptance and final milestone evidence.
+
+### Phase C closure
+
+C.1-C.6 engineering foundations are verified. This does not mean
+the full course project is complete.
+
+Proceed to D.1 transaction and lock-order design, followed by
+incremental circulation implementation. Fines, reliable scheduled
+processing, full internationalization, final prototype acceptance,
+performance evidence and final public deployment acceptance remain
+pending. Public live-AI deployment eligibility remains unresolved.

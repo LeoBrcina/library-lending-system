@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LanguageNavigationAdvice.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">library-lending-system</a> &gt; <a href="index.source.html" class="el_package">hr.algebra.librarylendingsystem.web</a> &gt; <span class="el_source">LanguageNavigationAdvice.java</span></div><h1>LanguageNavigationAdvice.java</h1><pre class="source lang-java linenums">package hr.algebra.librarylendingsystem.web;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Set;
+
+@ControllerAdvice(annotations = Controller.class)
+<span class="fc" id="L15">public class LanguageNavigationAdvice {</span>
+
+    private static final String LANGUAGE_PARAMETER = &quot;lang&quot;;
+
+<span class="fc" id="L19">    private static final Set&lt;String&gt; EXCLUDED_PARAMETERS =</span>
+<span class="fc" id="L20">            Set.of(</span>
+                    &quot;lang&quot;,
+                    &quot;password&quot;,
+                    &quot;confirmpassword&quot;,
+                    &quot;_csrf&quot;
+            );
+
+    @ModelAttribute(&quot;englishLanguageUrl&quot;)
+    public String englishLanguageUrl(
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L31">        return buildLanguageUrl(request, &quot;en&quot;);</span>
+    }
+
+    @ModelAttribute(&quot;croatianLanguageUrl&quot;)
+    public String croatianLanguageUrl(
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L38">        return buildLanguageUrl(request, &quot;hr&quot;);</span>
+    }
+
+    private String buildLanguageUrl(
+            HttpServletRequest request,
+            String language
+    ) {
+<span class="fc" id="L45">        String requestUri = resolveGetPath(request);</span>
+
+<span class="fc" id="L47">        UriComponentsBuilder builder =</span>
+<span class="fc" id="L48">                UriComponentsBuilder.fromPath(requestUri);</span>
+
+<span class="fc" id="L50">        appendExistingQueryParameters(</span>
+                builder,
+<span class="fc" id="L52">                request.getQueryString()</span>
+        );
+
+<span class="fc" id="L55">        builder.queryParam(LANGUAGE_PARAMETER, language);</span>
+
+        try {
+<span class="fc" id="L58">            return builder.build(true).toUriString();</span>
+<span class="nc" id="L59">        } catch (IllegalArgumentException exception) {</span>
+<span class="nc" id="L60">            return request.getContextPath()</span>
+                    + &quot;/catalog?lang=&quot;
+                    + language;
+        }
+    }
+
+    private String resolveGetPath(
+            HttpServletRequest request
+    ) {
+<span class="fc" id="L69">        String requestUri = request.getRequestURI();</span>
+<span class="fc" id="L70">        String contextPath = request.getContextPath();</span>
+
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (!isSafeRequestPath(requestUri)) {</span>
+<span class="fc" id="L73">            return contextPath + &quot;/catalog&quot;;</span>
+        }
+
+<span class="fc" id="L76">        String applicationPath =</span>
+<span class="fc" id="L77">                requestUri.substring(contextPath.length());</span>
+
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (&quot;POST&quot;.equals(request.getMethod())) {</span>
+
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            if (applicationPath.matches(</span>
+                    &quot;/staff/acquisitions/[0-9]+/(review|analyze)&quot;
+            )) {
+<span class="fc" id="L84">                return requestUri.substring(</span>
+                        0,
+<span class="fc" id="L86">                        requestUri.lastIndexOf('/')</span>
+                );
+            }
+
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (applicationPath.matches(</span>
+                    &quot;/catalog/[0-9]+/copies/[0-9]+/release&quot;
+            )) {
+<span class="fc" id="L93">                String titleId = applicationPath.split(&quot;/&quot;)[2];</span>
+
+<span class="fc" id="L95">                return contextPath + &quot;/catalog/&quot; + titleId;</span>
+            }
+
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            if (&quot;/logout&quot;.equals(applicationPath)) {</span>
+<span class="fc" id="L99">                return contextPath + &quot;/login&quot;;</span>
+            }
+        }
+
+<span class="fc" id="L103">        return requestUri;</span>
+    }
+
+    private boolean isSafeRequestPath(
+            String path
+    ) {
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">        if (path == null</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                || !path.startsWith(&quot;/&quot;)</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                || path.startsWith(&quot;//&quot;)</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                || path.contains(&quot;\\&quot;)</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                || path.contains(&quot;\r&quot;)</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">                || path.contains(&quot;\n&quot;)) {</span>
+<span class="fc" id="L115">            return false;</span>
+        }
+
+        try {
+<span class="fc" id="L119">            String decodedPath = UriUtils.decode(</span>
+                    path,
+                    StandardCharsets.UTF_8
+            );
+
+<span class="fc bfc" id="L124" title="All 2 branches covered.">            return !decodedPath.startsWith(&quot;//&quot;)</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">                    &amp;&amp; !decodedPath.contains(&quot;\\&quot;)</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">                    &amp;&amp; !decodedPath.contains(&quot;\r&quot;)</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">                    &amp;&amp; !decodedPath.contains(&quot;\n&quot;);</span>
+
+<span class="fc" id="L129">        } catch (IllegalArgumentException exception) {</span>
+<span class="fc" id="L130">            return false;</span>
+        }
+    }
+
+    private void appendExistingQueryParameters(
+            UriComponentsBuilder builder,
+            String queryString
+    ) {
+<span class="pc bpc" id="L138" title="1 of 4 branches missed.">        if (queryString == null || queryString.isBlank()) {</span>
+<span class="fc" id="L139">            return;</span>
+        }
+
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        for (String parameter : queryString.split(&quot;&amp;&quot;)) {</span>
+
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">            if (parameter.isEmpty()) {</span>
+<span class="nc" id="L145">                continue;</span>
+            }
+
+<span class="fc" id="L148">            String[] parts = parameter.split(&quot;=&quot;, 2);</span>
+
+            try {
+<span class="fc" id="L151">                String decodedName = UriUtils.decode(</span>
+                        parts[0],
+                        StandardCharsets.UTF_8
+                );
+
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                if (EXCLUDED_PARAMETERS.contains(</span>
+<span class="fc" id="L157">                        decodedName.toLowerCase(Locale.ROOT)</span>
+                )) {
+<span class="fc" id="L159">                    continue;</span>
+                }
+
+                UriComponentsBuilder parameterBuilder =
+<span class="fc" id="L163">                        UriComponentsBuilder.newInstance();</span>
+
+<span class="fc bfc" id="L165" title="All 2 branches covered.">                if (parts.length == 2) {</span>
+<span class="fc" id="L166">                    UriUtils.decode(</span>
+                            parts[1],
+                            StandardCharsets.UTF_8
+                    );
+
+<span class="fc" id="L171">                    parameterBuilder.queryParam(</span>
+                            parts[0],
+                            parts[1]
+                    );
+                } else {
+<span class="fc" id="L176">                    parameterBuilder.queryParam(parts[0]);</span>
+                }
+
+                // Validate the encoded parameter before adding it.
+<span class="fc" id="L180">                parameterBuilder.build(true);</span>
+
+<span class="fc" id="L182">                builder.queryParams(</span>
+<span class="fc" id="L183">                        parameterBuilder.build(true)</span>
+<span class="fc" id="L184">                                .getQueryParams()</span>
+                );
+
+<span class="fc" id="L187">            } catch (IllegalArgumentException exception) {</span>
+                // Ignore malformed parameters without discarding
+                // the remaining valid query parameters.
+<span class="fc" id="L190">            }</span>
+        }
+<span class="fc" id="L192">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

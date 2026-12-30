@@ -4,6 +4,7 @@ import hr.algebra.librarylendingsystem.service.AcquisitionCategoryQueryService;
 import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
 import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionCategoryResponse;
 import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionDetailsResponse;
+import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionPageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -18,6 +19,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -36,23 +38,34 @@ public class StaffAcquisitionApiController {
     public StaffAcquisitionApiController(
             PurchaseSuggestionService purchaseSuggestionService,
             AcquisitionCategoryQueryService categoryQueryService
-<span class="fc" id="L39">    ) {</span>
-<span class="fc" id="L40">        this.purchaseSuggestionService =</span>
+<span class="fc" id="L41">    ) {</span>
+<span class="fc" id="L42">        this.purchaseSuggestionService =</span>
                 purchaseSuggestionService;
 
-<span class="fc" id="L43">        this.categoryQueryService =</span>
+<span class="fc" id="L45">        this.categoryQueryService =</span>
                 categoryQueryService;
-<span class="fc" id="L45">    }</span>
+<span class="fc" id="L47">    }</span>
 
     @Operation(
             operationId = &quot;getPendingAcquisitions&quot;,
             summary = &quot;Retrieve the pending acquisition queue&quot;,
             description = &quot;&quot;&quot;
-                    Returns pending purchase suggestions ordered by
-                    submission timestamp ascending and ID ascending
+                    Returns a paginated queue of pending purchase suggestions
+                    ordered by submission timestamp ascending and ID ascending
                     as a tie-breaker.
 
-                    Results are currently unpaginated.
+                    Ordering is fixed and cannot be overridden.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
+
+                    Only pending suggestions contribute to the returned
+                    content and pagination totals.
+
+                    Approved and rejected suggestions are excluded
+                    from the queue.
+
+                    An empty queue returns an empty page.
 
                     Requires an active LIBRARIAN or ADMIN account.
                     &quot;&quot;&quot;,
@@ -63,14 +76,22 @@ public class StaffAcquisitionApiController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = &quot;200&quot;,
-                    description = &quot;Pending acquisition queue&quot;,
+                    description = &quot;Paginated pending acquisition queue&quot;,
                     content = @Content(
                             mediaType = &quot;application/json&quot;,
-                            array = @ArraySchema(
-                                    schema = @Schema(
-                                            implementation =
-                                                    AcquisitionDetailsResponse.class
-                                    )
+                            schema = @Schema(
+                                    implementation =
+                                            AcquisitionPageResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = &quot;400&quot;,
+                    description = &quot;Invalid pagination parameters&quot;,
+                    content = @Content(
+                            mediaType = &quot;application/problem+json&quot;,
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
                             )
                     )
             ),
@@ -92,12 +113,25 @@ public class StaffAcquisitionApiController {
     @GetMapping(
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public List&lt;AcquisitionDetailsResponse&gt; findPendingAcquisitions() {
-<span class="fc" id="L96">        return purchaseSuggestionService</span>
-<span class="fc" id="L97">                .findPendingForReview()</span>
-<span class="fc" id="L98">                .stream()</span>
-<span class="fc" id="L99">                .map(AcquisitionDetailsResponse::from)</span>
-<span class="fc" id="L100">                .toList();</span>
+    public AcquisitionPageResponse findPendingAcquisitions(
+            @Parameter(
+                    description = &quot;Zero-based page number&quot;,
+                    example = &quot;0&quot;
+            )
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+
+            @Parameter(
+                    description = &quot;Page size, from 1 through 100&quot;,
+                    example = &quot;10&quot;
+            )
+            @RequestParam(defaultValue = &quot;10&quot;) int size
+    ) {
+<span class="fc" id="L129">        return AcquisitionPageResponse.from(</span>
+<span class="fc" id="L130">                purchaseSuggestionService.findPendingForReview(</span>
+                        page,
+                        size
+                )
+        );
     }
 
     @Operation(
@@ -176,8 +210,8 @@ public class StaffAcquisitionApiController {
             )
             @PathVariable Long id
     ) {
-<span class="fc" id="L179">        return AcquisitionDetailsResponse.from(</span>
-<span class="fc" id="L180">                purchaseSuggestionService.findReviewDetails(id)</span>
+<span class="fc" id="L213">        return AcquisitionDetailsResponse.from(</span>
+<span class="fc" id="L214">                purchaseSuggestionService.findReviewDetails(id)</span>
         );
     }
 
@@ -231,11 +265,11 @@ public class StaffAcquisitionApiController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public List&lt;AcquisitionCategoryResponse&gt; findCategories() {
-<span class="fc" id="L234">        return categoryQueryService</span>
-<span class="fc" id="L235">                .findAll()</span>
-<span class="fc" id="L236">                .stream()</span>
-<span class="fc" id="L237">                .map(AcquisitionCategoryResponse::from)</span>
-<span class="fc" id="L238">                .toList();</span>
+<span class="fc" id="L268">        return categoryQueryService</span>
+<span class="fc" id="L269">                .findAll()</span>
+<span class="fc" id="L270">                .stream()</span>
+<span class="fc" id="L271">                .map(AcquisitionCategoryResponse::from)</span>
+<span class="fc" id="L272">                .toList();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
