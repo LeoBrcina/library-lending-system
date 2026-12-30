@@ -2,14 +2,15 @@ package hr.algebra.librarylendingsystem.web.api;
 
 import hr.algebra.librarylendingsystem.service.BookCopyService;
 import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
+import hr.algebra.librarylendingsystem.service.dto.PaginationCriteria;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyCreateRequest;
+import hr.algebra.librarylendingsystem.web.api.dto.BookCopyPageResponse;
 import hr.algebra.librarylendingsystem.web.api.dto.BookCopyResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,11 +29,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
-import java.util.List;
 
 @Tag(
         name = "Physical Copies",
@@ -54,26 +55,38 @@ public class BookCopyApiController {
             operationId = "listBookCopies",
             summary = "List Physical Copies",
             description = """
-                    Public list of all Physical Copies belonging to the
-                    specified Book Title, sorted by inventory code.
+                    Public paginated list of Physical Copies belonging
+                    to the specified Book Title.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
+
+                    Allowed sortBy fields: id, inventoryCode,
+                    copyCondition, status and acquiredAt.
+
+                    Defaults to inventoryCode ascending.
+                    Equal primary sort values are ordered by ID ascending.
+
+                    Acquisition dates use database-native null ordering:
+                    nulls last when ascending and first when descending.
+
+                    An existing title without copies returns an empty page.
                     """
     )
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Physical Copies belonging to the Book Title",
+                    description = "Paginated Physical Copies belonging to the Book Title",
                     content = @Content(
                             mediaType = "application/json",
-                            array = @ArraySchema(
-                                    schema = @Schema(
-                                            implementation = BookCopyResponse.class
-                                    )
+                            schema = @Schema(
+                                    implementation = BookCopyPageResponse.class
                             )
                     )
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Malformed Book Title identifier",
+                    description = "Invalid identifier, pagination or sorting parameters",
                     content = @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(implementation = ProblemDetail.class)
@@ -89,14 +102,59 @@ public class BookCopyApiController {
             )
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<BookCopyResponse> findAll(
-            @Parameter(description = "Parent Book Title identifier", example = "10")
-            @PathVariable Long bookTitleId
+    public BookCopyPageResponse findAll(
+            @Parameter(
+                    description = "Parent Book Title identifier",
+                    example = "10"
+            )
+            @PathVariable Long bookTitleId,
+
+            @Parameter(
+                    description = "Zero-based page number",
+                    example = "0"
+            )
+            @RequestParam(defaultValue = "0") int page,
+
+            @Parameter(
+                    description = "Page size, from 1 through 100",
+                    example = "10"
+            )
+            @RequestParam(defaultValue = "10") int size,
+
+            @Parameter(
+                    description = "Allowed field used to sort results",
+                    schema = @Schema(
+                            type = "string",
+                            defaultValue = "inventoryCode",
+                            allowableValues = {
+                                    "id",
+                                    "inventoryCode",
+                                    "copyCondition",
+                                    "status",
+                                    "acquiredAt"
+                            }
+                    )
+            )
+            @RequestParam(defaultValue = "inventoryCode") String sortBy,
+
+            @Parameter(
+                    description = "True for ascending, false for descending"
+            )
+            @RequestParam(defaultValue = "true") boolean ascending
     ) {
-        return bookCopyService.findByBookTitleId(bookTitleId)
-                .stream()
-                .map(BookCopyResponse::from)
-                .toList();
+        PaginationCriteria criteria = new PaginationCriteria(
+                page,
+                size,
+                sortBy,
+                ascending
+        );
+
+        return BookCopyPageResponse.from(
+                bookCopyService.findByBookTitleId(
+                        bookTitleId,
+                        criteria
+                )
+        );
     }
 
     @Operation(

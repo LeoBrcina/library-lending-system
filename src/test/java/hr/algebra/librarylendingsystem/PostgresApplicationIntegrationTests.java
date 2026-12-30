@@ -272,12 +272,20 @@ class PostgresApplicationIntegrationTests {
 
         mockMvc.perform(get(titlePath + "/copies"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(copyId))
-                .andExpect(jsonPath("$[0].inventoryCode")
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(copyId))
+                .andExpect(jsonPath("$.content[0].bookTitleId")
+                        .value(titleId))
+                .andExpect(jsonPath("$.content[0].inventoryCode")
                         .value(inventoryCode))
-                .andExpect(jsonPath("$[0].status")
-                        .value("AVAILABLE"));
+                .andExpect(jsonPath("$.content[0].status")
+                        .value("AVAILABLE"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
     }
 
     @Test
