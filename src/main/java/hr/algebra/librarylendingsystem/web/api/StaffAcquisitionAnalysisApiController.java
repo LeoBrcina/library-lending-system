@@ -3,12 +3,12 @@ package hr.algebra.librarylendingsystem.web.api;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisHistoryService;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisService;
 import hr.algebra.librarylendingsystem.service.dto.PurchaseSuggestionAnalysisResult;
+import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionAnalysisPageResponse;
 import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionAnalysisResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -22,10 +22,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.List;
 
 @Tag(
         name = "Staff Acquisition Analyses",
@@ -176,11 +176,16 @@ public class StaffAcquisitionAnalysisApiController {
             operationId = "getAcquisitionAnalysisHistory",
             summary = "Retrieve AI analysis history",
             description = """
-                    Returns persisted analysis attempts for the
-                    specified purchase suggestion.
+                    Returns a paginated history of persisted analysis
+                    attempts for the specified purchase suggestion.
 
                     Attempts are ordered by creation timestamp
                     descending and ID descending as a tie-breaker.
+
+                    Ordering is fixed and cannot be overridden.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
 
                     Pending and failed attempts contain empty
                     recommendation arrays.
@@ -188,7 +193,13 @@ public class StaffAcquisitionAnalysisApiController {
                     Historical attempts remain accessible after
                     final human review.
 
-                    Results are currently unpaginated.
+                    Pagination totals include only analysis attempts
+                    belonging to the specified purchase suggestion.
+
+                    An existing suggestion without analysis attempts
+                    returns an empty page.
+
+                    This operation does not execute AI.
 
                     Requires an active LIBRARIAN or ADMIN account.
                     """,
@@ -199,20 +210,18 @@ public class StaffAcquisitionAnalysisApiController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Persisted analysis history",
+                    description = "Paginated persisted analysis history",
                     content = @Content(
                             mediaType = "application/json",
-                            array = @ArraySchema(
-                                    schema = @Schema(
-                                            implementation =
-                                                    AcquisitionAnalysisResponse.class
-                                    )
+                            schema = @Schema(
+                                    implementation =
+                                            AcquisitionAnalysisPageResponse.class
                             )
                     )
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid purchase suggestion identifier",
+                    description = "Invalid purchase suggestion identifier or pagination parameters",
                     content = @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(
@@ -248,18 +257,32 @@ public class StaffAcquisitionAnalysisApiController {
     @GetMapping(
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public List<AcquisitionAnalysisResponse> findHistory(
+    public AcquisitionAnalysisPageResponse findHistory(
             @Parameter(
                     description = "Purchase suggestion identifier",
                     example = "961"
             )
-            @PathVariable Long id
+            @PathVariable Long id,
+
+            @Parameter(
+                    description = "Zero-based page number",
+                    example = "0"
+            )
+            @RequestParam(defaultValue = "0") int page,
+
+            @Parameter(
+                    description = "Page size, from 1 through 100",
+                    example = "10"
+            )
+            @RequestParam(defaultValue = "10") int size
     ) {
-        return historyService
-                .findHistory(id)
-                .stream()
-                .map(AcquisitionAnalysisResponse::from)
-                .toList();
+        return AcquisitionAnalysisPageResponse.from(
+                historyService.findHistory(
+                        id,
+                        page,
+                        size
+                )
+        );
     }
 
     @Operation(

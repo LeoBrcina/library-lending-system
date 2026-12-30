@@ -37,6 +37,9 @@ class PaginationOpenApiIntegrationTests {
     private static final String ACQUISITION_CATEGORIES_PATH =
             STAFF_ACQUISITION_PATH + "/categories";
 
+    private static final String ANALYSIS_HISTORY_PATH =
+            STAFF_ACQUISITION_PATH + "/{id}/analyses";
+
     private static final Set<String> PAGE_PROPERTIES = Set.of(
             "content",
             "page",
@@ -278,6 +281,78 @@ class PaginationOpenApiIntegrationTests {
                         specification,
                         schemaPath + ".items['$ref']"
                 )
+        );
+    }
+
+    @Test
+    void analysisHistoryUsesNamedPageSchema() {
+        assertCollectionResponseSchema(
+                ANALYSIS_HISTORY_PATH,
+                "AcquisitionAnalysisPageResponse"
+        );
+
+        assertPageSchema(
+                "AcquisitionAnalysisPageResponse",
+                "AcquisitionAnalysisResponse"
+        );
+    }
+
+    @Test
+    void analysisHistoryDocumentsOnlyFixedPaginationParameters() {
+        assertFixedPaginationParameters(
+                ANALYSIS_HISTORY_PATH
+        );
+    }
+
+    @Test
+    void analysisHistoryPreservesRequiredParentIdentifier() {
+        List<Map<String, Object>> parameters = JsonPath.read(
+                specification,
+                operationPath(ANALYSIS_HISTORY_PATH)
+                        + ".parameters"
+        );
+
+        Map<String, Object> id = findParameter(
+                parameters,
+                "id"
+        );
+
+        assertEquals("path", id.get("in"));
+        assertEquals(true, id.get("required"));
+
+        assertEquals(
+                "integer",
+                schemaOf(id).get("type")
+        );
+
+        assertEquals(
+                "int64",
+                schemaOf(id).get("format")
+        );
+    }
+
+    @Test
+    void analysisHistoryDocumentsValidationAndMissingParentErrors() {
+        assertProblemDetailSchema(
+                ANALYSIS_HISTORY_PATH,
+                "400"
+        );
+
+        assertProblemDetailSchema(
+                ANALYSIS_HISTORY_PATH,
+                "404"
+        );
+    }
+
+    @Test
+    void analysisHistoryPreservesSessionSecurity() {
+        assertSessionSecurity(
+                ANALYSIS_HISTORY_PATH
+        );
+
+        assertProblemDetailSchema(
+                ANALYSIS_HISTORY_PATH,
+                "403"
         );
     }
 

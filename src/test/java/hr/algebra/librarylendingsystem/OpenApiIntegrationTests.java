@@ -355,25 +355,12 @@ class OpenApiIntegrationTests {
                 "AcquisitionAnalysisResponse"
         );
 
-        Map<String, Object> historySchema =
-                responseSchema(
-                        json,
-                        STAFF_ANALYSES_PATH,
-                        "get",
-                        "200"
-                );
-
-        assertEquals(
-                "array",
-                historySchema.get("type")
-        );
-
-        Map<String, Object> historyItemSchema =
-                castMap(historySchema.get("items"));
-
-        assertEquals(
-                "#/components/schemas/AcquisitionAnalysisResponse",
-                historyItemSchema.get("$ref")
+        assertResponseSchema(
+                json,
+                STAFF_ANALYSES_PATH,
+                "get",
+                "200",
+                "AcquisitionAnalysisPageResponse"
         );
 
         assertResponseSchema(

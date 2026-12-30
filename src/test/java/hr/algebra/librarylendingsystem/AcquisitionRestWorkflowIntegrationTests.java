@@ -407,11 +407,17 @@ class AcquisitionRestWorkflowIntegrationTests {
                                 .session(librarianSession)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id")
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id")
                         .value(analysisId))
-                .andExpect(jsonPath("$[0].processingStatus")
-                        .value("COMPLETED"));
+                .andExpect(jsonPath("$.content[0].processingStatus")
+                        .value("COMPLETED"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
         // AI must not finalize the purchase suggestion.
 

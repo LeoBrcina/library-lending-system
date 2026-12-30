@@ -1,6 +1,7 @@
 package hr.algebra.librarylendingsystem;
 
 import hr.algebra.librarylendingsystem.domain.AiProcessingStatus;
+import hr.algebra.librarylendingsystem.domain.AiProviderType;
 import hr.algebra.librarylendingsystem.security.WebSecurityConfig;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisHistoryService;
 import hr.algebra.librarylendingsystem.service.ai.PurchaseSuggestionAnalysisService;
@@ -15,10 +16,15 @@ import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFo
 import hr.algebra.librarylendingsystem.web.api.ApiExceptionHandler;
 import hr.algebra.librarylendingsystem.web.api.StaffAcquisitionAnalysisApiController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithAnonymousUser;
@@ -215,20 +221,38 @@ class StaffAcquisitionAnalysisApiControllerTests {
 
         verify(historyService, never())
                 .findHistory(anyLong());
+
+        verify(historyService, never())
+                .findHistory(
+                        anyLong(),
+                        anyInt(),
+                        anyInt()
+                );
     }
 
     @Test
-    void emptyHistoryReturnsEmptyArray()
+    void emptyHistoryReturnsEmptyPage()
             throws Exception {
 
-        when(historyService.findHistory(10L))
-                .thenReturn(List.of());
+        when(historyService.findHistory(10L, 0, 10))
+                .thenReturn(
+                        Page.empty(PageRequest.of(0, 10))
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(historyService).findHistory(10L);
+        verify(historyService)
+                .findHistory(10L, 0, 10);
+
         verifyNoInteractions(analysisService);
     }
 
@@ -236,50 +260,457 @@ class StaffAcquisitionAnalysisApiControllerTests {
     void historyPreservesOrderingAndProcessingStates()
             throws Exception {
 
-        when(historyService.findHistory(10L))
-                .thenReturn(List.of(
-                        analysisItem(
-                                103L,
-                                AiProcessingStatus.PENDING
-                        ),
-                        analysisItem(
-                                102L,
-                                AiProcessingStatus.FAILED
-                        ),
-                        analysisItem(
-                                101L,
-                                AiProcessingStatus.COMPLETED
+        when(historyService.findHistory(10L, 0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        analysisItem(
+                                                103L,
+                                                AiProcessingStatus.PENDING
+                                        ),
+                                        analysisItem(
+                                                102L,
+                                                AiProcessingStatus.FAILED
+                                        ),
+                                        analysisItem(
+                                                101L,
+                                                AiProcessingStatus.COMPLETED
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                3
                         )
-                ));
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].id").value(103))
-                .andExpect(jsonPath("$[0].processingStatus")
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(103))
+                .andExpect(jsonPath("$.content[0].processingStatus")
                         .value("PENDING"))
-                .andExpect(jsonPath("$[0].suggestedCategories.length()")
+                .andExpect(jsonPath(
+                        "$.content[0].suggestedCategories.length()")
                         .value(0))
-                .andExpect(jsonPath("$[0].duplicateCandidates.length()")
+                .andExpect(jsonPath(
+                        "$.content[0].duplicateCandidates.length()")
                         .value(0))
-                .andExpect(jsonPath("$[1].id").value(102))
-                .andExpect(jsonPath("$[1].processingStatus")
+                .andExpect(jsonPath("$.content[1].id").value(102))
+                .andExpect(jsonPath("$.content[1].processingStatus")
                         .value("FAILED"))
-                .andExpect(jsonPath("$[1].suggestedCategories.length()")
+                .andExpect(jsonPath(
+                        "$.content[1].suggestedCategories.length()")
                         .value(0))
-                .andExpect(jsonPath("$[1].duplicateCandidates.length()")
+                .andExpect(jsonPath(
+                        "$.content[1].duplicateCandidates.length()")
                         .value(0))
-                .andExpect(jsonPath("$[2].id").value(101))
-                .andExpect(jsonPath("$[2].processingStatus")
+                .andExpect(jsonPath("$.content[2].id").value(101))
+                .andExpect(jsonPath("$.content[2].processingStatus")
                         .value("COMPLETED"))
-                .andExpect(jsonPath("$[2].suggestedCategories.length()")
+                .andExpect(jsonPath(
+                        "$.content[2].suggestedCategories.length()")
                         .value(1))
-                .andExpect(jsonPath("$[2].duplicateCandidates.length()")
-                        .value(1));
+                .andExpect(jsonPath(
+                        "$.content[2].duplicateCandidates.length()")
+                        .value(1))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(historyService).findHistory(10L);
+        verify(historyService)
+                .findHistory(10L, 0, 10);
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
+    void customPaginationParametersArePassedToHistoryService()
+            throws Exception {
+
+        when(historyService.findHistory(10L, 1, 2))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        analysisItem(
+                                                103L,
+                                                AiProcessingStatus.FAILED
+                                        ),
+                                        analysisItem(
+                                                102L,
+                                                AiProcessingStatus.COMPLETED
+                                        )
+                                ),
+                                PageRequest.of(1, 2),
+                                5
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "1")
+                                .param("size", "2")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(103))
+                .andExpect(jsonPath("$.content[1].id").value(102))
+                .andExpect(jsonPath(
+                        "$.content[0].purchaseSuggestionId")
+                        .value(10))
+                .andExpect(jsonPath(
+                        "$.content[1].purchaseSuggestionId")
+                        .value(10))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(false));
+
+        verify(historyService)
+                .findHistory(10L, 1, 2);
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
+    void pageBeyondAvailableHistoryPreservesScopedTotals()
+            throws Exception {
+
+        when(historyService.findHistory(10L, 20, 2))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(),
+                                PageRequest.of(20, 2),
+                                5
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "20")
+                                .param("size", "2")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(20))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(historyService)
+                .findHistory(10L, 20, 2);
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
+    void maximumPageSizeCanBeRequested()
+            throws Exception {
+
+        when(historyService.findHistory(10L, 0, 100))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        analysisItem(
+                                                101L,
+                                                AiProcessingStatus.COMPLETED
+                                        )
+                                ),
+                                PageRequest.of(0, 100),
+                                1
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("size", "100")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(historyService)
+                .findHistory(10L, 0, 100);
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, -1, -1, 10, Page number cannot be negative.",
+            "size, 0, 0, 0, Page size must be between 1 and 100.",
+            "size, 101, 0, 101, Page size must be between 1 and 100."
+    })
+    void invalidPaginationReturnsProblemDetail(
+            String parameter,
+            String value,
+            int page,
+            int size,
+            String message
+    ) throws Exception {
+
+        when(historyService.findHistory(10L, page, size))
+                .thenThrow(new IllegalArgumentException(message));
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param(parameter, value)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title")
+                        .value("Invalid API request"))
+                .andExpect(jsonPath("$.detail").value(message))
+                .andExpect(jsonPath("$.instance").value(PATH));
+
+        verify(historyService)
+                .findHistory(10L, page, size);
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
+    void excessivePageOffsetReturnsProblemDetail()
+            throws Exception {
+
+        when(historyService.findHistory(
+                10L,
+                Integer.MAX_VALUE,
+                100
+        )).thenThrow(
+                new IllegalArgumentException(
+                        "Page offset exceeds the supported range."
+                )
+        );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "2147483647")
+                                .param("size", "100")
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail")
+                        .value("Page offset exceeds the supported range."));
+
+        verify(historyService)
+                .findHistory(10L, Integer.MAX_VALUE, 100);
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, invalid",
+            "size, invalid"
+    })
+    void malformedPaginationReturnsBadRequest(
+            String parameter,
+            String value
+    ) throws Exception {
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param(parameter, value)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(
+                historyService,
+                analysisService
+        );
+    }
+
+    @Test
+    void queryParametersCannotOverrideParentOrOrdering()
+            throws Exception {
+
+        when(historyService.findHistory(10L, 0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        analysisItem(
+                                                101L,
+                                                AiProcessingStatus.COMPLETED
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("suggestionId", "999")
+                                .param("purchaseSuggestionId", "999")
+                                .param("sortBy", "id")
+                                .param("ascending", "true")
+                                .param("processingStatus", "FAILED")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(
+                        "$.content[0].purchaseSuggestionId")
+                        .value(10))
+                .andExpect(jsonPath("$.content[0].processingStatus")
+                        .value("COMPLETED"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        verify(historyService)
+                .findHistory(10L, 0, 10);
+
+        verifyNoMoreInteractions(historyService);
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
+    void paginatedHistoryPreservesProviderProvenance()
+            throws Exception {
+
+        PurchaseSuggestionAnalysisHistoryItem gemini =
+                new PurchaseSuggestionAnalysisHistoryItem(
+                        103L,
+                        10L,
+                        AiProcessingStatus.COMPLETED,
+                        CREATED_AT,
+                        List.of(),
+                        List.of(),
+                        AiProviderType.GEMINI,
+                        "gemini-3.5-flash-lite",
+                        "gemini-3.5-flash-lite-test",
+                        "acquisition-v1"
+                );
+
+        PurchaseSuggestionAnalysisHistoryItem stub =
+                new PurchaseSuggestionAnalysisHistoryItem(
+                        102L,
+                        10L,
+                        AiProcessingStatus.FAILED,
+                        CREATED_AT,
+                        List.of(),
+                        List.of(),
+                        AiProviderType.STUB,
+                        null,
+                        null,
+                        null
+                );
+
+        PurchaseSuggestionAnalysisHistoryItem historical =
+                analysisItem(
+                        101L,
+                        AiProcessingStatus.COMPLETED
+                );
+
+        when(historyService.findHistory(10L, 0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        gemini,
+                                        stub,
+                                        historical
+                                ),
+                                PageRequest.of(0, 10),
+                                3
+                        )
+                );
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[0].provider")
+                        .value("GEMINI"))
+                .andExpect(jsonPath("$.content[0].requestedModel")
+                        .value("gemini-3.5-flash-lite"))
+                .andExpect(jsonPath("$.content[0].reportedModel")
+                        .value("gemini-3.5-flash-lite-test"))
+                .andExpect(jsonPath("$.content[0].promptVersion")
+                        .value("acquisition-v1"))
+                .andExpect(jsonPath("$.content[1].provider")
+                        .value("STUB"))
+                .andExpect(jsonPath("$.content[1].requestedModel")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.content[1].reportedModel")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.content[1].promptVersion")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.content[2].provider")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.content[2].requestedModel")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.content[2].reportedModel")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.content[2].promptVersion")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.totalElements").value(3));
+
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
+    void paginatedHistoryExcludesInternalProviderAndAccountData()
+            throws Exception {
+
+        when(historyService.findHistory(10L, 0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        analysisItem(
+                                                101L,
+                                                AiProcessingStatus.COMPLETED
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].length()")
+                        .value(10))
+                .andExpect(jsonPath("$.content[0].provider")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.content[0].requestedModel")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.content[0].reportedModel")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.content[0].promptVersion")
+                        .hasJsonPath())
+                .andExpect(jsonPath("$.content[0].output")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].rawResponse")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].prompt")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].apiKey")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].exception")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].memberEmail")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].passwordHash")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].confirmation")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].systemInstruction")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].requestBody")
+                        .doesNotHaveJsonPath());
+
         verifyNoInteractions(analysisService);
     }
 
@@ -484,7 +915,7 @@ class StaffAcquisitionAnalysisApiControllerTests {
     void missingSuggestionPreventsHistoryRetrieval()
             throws Exception {
 
-        when(historyService.findHistory(10L))
+        when(historyService.findHistory(10L, 0, 10))
                 .thenThrow(
                         new PurchaseSuggestionNotFoundException(10L)
                 );
@@ -690,7 +1121,7 @@ class StaffAcquisitionAnalysisApiControllerTests {
     void nonPositiveSuggestionIdentifierPreventsHistoryRetrieval()
             throws Exception {
 
-        when(historyService.findHistory(-1L))
+        when(historyService.findHistory(-1L, 0, 10))
                 .thenThrow(
                         new InvalidPurchaseSuggestionException(
                                 "Purchase suggestion ID must be positive."
@@ -825,13 +1256,19 @@ class StaffAcquisitionAnalysisApiControllerTests {
                 AiProcessingStatus.COMPLETED
         );
 
-        when(historyService.findHistory(10L))
-                .thenReturn(List.of(
-                        analysisItem(
-                                101L,
-                                AiProcessingStatus.COMPLETED
+        when(historyService.findHistory(10L, 0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        analysisItem(
+                                                101L,
+                                                AiProcessingStatus.COMPLETED
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
                         )
-                ));
+                );
 
         mockMvc.perform(post(PATH)
                         .with(csrf().asHeader()))
@@ -839,14 +1276,17 @@ class StaffAcquisitionAnalysisApiControllerTests {
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(101));
+                .andExpect(jsonPath("$.content[0].id").value(101))
+                .andExpect(jsonPath("$.totalElements").value(1));
 
         mockMvc.perform(get(DETAILS_PATH))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(101));
 
         verify(analysisService, times(1)).analyze(10L);
-        verify(historyService).findHistory(10L);
+
+        verify(historyService)
+                .findHistory(10L, 0, 10);
 
         verify(historyService, times(2))
                 .findAnalysis(10L, 101L);
@@ -874,7 +1314,7 @@ class StaffAcquisitionAnalysisApiControllerTests {
     void persistedAccountAccessDenialPreventsHistoryRetrieval()
             throws Exception {
 
-        when(historyService.findHistory(10L))
+        when(historyService.findHistory(10L, 0, 10))
                 .thenThrow(
                         new AccessDeniedException(
                                 "An active staff role is required."

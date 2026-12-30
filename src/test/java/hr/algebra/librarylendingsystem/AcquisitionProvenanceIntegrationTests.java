@@ -533,36 +533,42 @@ class AcquisitionProvenanceIntegrationTests {
                 )
                 .andExpect(status().isOk())
                 .andExpect(
-                        jsonPath("$.length()").value(3)
+                        jsonPath("$.content.length()").value(3)
                 )
                 .andExpect(
-                        jsonPath("$[0].id")
+                        jsonPath("$.content[0].id")
                                 .value(gemini.getId())
                 )
                 .andExpect(
-                        jsonPath("$[0].provider")
+                        jsonPath("$.content[0].provider")
                                 .value("GEMINI")
                 )
                 .andExpect(
-                        jsonPath("$[0].requestedModel")
+                        jsonPath("$.content[0].requestedModel")
                                 .value(REQUESTED_MODEL)
                 )
                 .andExpect(
-                        jsonPath("$[1].id")
+                        jsonPath("$.content[1].id")
                                 .value(stub.getId())
                 )
                 .andExpect(
-                        jsonPath("$[1].provider")
+                        jsonPath("$.content[1].provider")
                                 .value("STUB")
                 )
                 .andExpect(
-                        jsonPath("$[2].id")
+                        jsonPath("$.content[2].id")
                                 .value(historical.getId())
                 )
                 .andExpect(
-                        jsonPath("$[2].provider")
+                        jsonPath("$.content[2].provider")
                                 .value(nullValue())
-                );
+                )
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
     }
 
     @Test
