@@ -292,7 +292,7 @@ public class BookCopyServiceImpl implements BookCopyService {
             Long bookTitleId,
             Long copyId
     ) {
-        BookTitle title = findTitleForUpdate(bookTitleId);
+        BookTitle title = findTitle(bookTitleId);
         BookCopy copy = findCopyForUpdate(bookTitleId, copyId);
 
         if (!title.isActive()) {
