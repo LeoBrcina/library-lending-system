@@ -31,6 +31,12 @@ class PaginationOpenApiIntegrationTests {
     private static final String MEMBER_SUGGESTION_PATH =
             "/api/v1/member/purchase-suggestions";
 
+    private static final String STAFF_ACQUISITION_PATH =
+            "/api/v1/staff/acquisitions";
+
+    private static final String ACQUISITION_CATEGORIES_PATH =
+            STAFF_ACQUISITION_PATH + "/categories";
+
     private static final Set<String> PAGE_PROPERTIES = Set.of(
             "content",
             "page",
@@ -200,10 +206,87 @@ class PaginationOpenApiIntegrationTests {
 
     @Test
     void memberSuggestionCollectionPreservesSessionSecurity() {
+        assertSessionSecurity(
+                MEMBER_SUGGESTION_PATH
+        );
+
+        assertProblemDetailSchema(
+                MEMBER_SUGGESTION_PATH,
+                "403"
+        );
+    }
+
+    @Test
+    void staffAcquisitionQueueUsesNamedPageSchema() {
+        assertCollectionResponseSchema(
+                STAFF_ACQUISITION_PATH,
+                "AcquisitionPageResponse"
+        );
+
+        assertPageSchema(
+                "AcquisitionPageResponse",
+                "AcquisitionDetailsResponse"
+        );
+    }
+
+    @Test
+    void staffAcquisitionQueueDocumentsOnlyFixedPaginationParameters() {
+        assertFixedPaginationParameters(
+                STAFF_ACQUISITION_PATH
+        );
+    }
+
+    @Test
+    void staffAcquisitionQueueDocumentsPaginationValidationErrors() {
+        assertProblemDetailSchema(
+                STAFF_ACQUISITION_PATH,
+                "400"
+        );
+    }
+
+    @Test
+    void staffAcquisitionQueuePreservesSessionSecurity() {
+        assertSessionSecurity(
+                STAFF_ACQUISITION_PATH
+        );
+
+        assertProblemDetailSchema(
+                STAFF_ACQUISITION_PATH,
+                "403"
+        );
+    }
+
+    @Test
+    void acquisitionCategoriesRemainAnUnpaginatedArray() {
+        String schemaPath =
+                operationPath(ACQUISITION_CATEGORIES_PATH)
+                        + ".responses['200']"
+                        + ".content['application/json']"
+                        + ".schema";
+
+        assertEquals(
+                "array",
+                JsonPath.read(
+                        specification,
+                        schemaPath + ".type"
+                )
+        );
+
+        assertEquals(
+                "#/components/schemas/AcquisitionCategoryResponse",
+                JsonPath.read(
+                        specification,
+                        schemaPath + ".items['$ref']"
+                )
+        );
+    }
+
+    private void assertSessionSecurity(
+            String path
+    ) {
         List<Map<String, Object>> security = JsonPath.read(
                 specification,
-                operationPath(MEMBER_SUGGESTION_PATH)
-                        + ".security"
+                operationPath(path) + ".security"
         );
 
         assertEquals(
@@ -214,11 +297,6 @@ class PaginationOpenApiIntegrationTests {
                         )
                 ),
                 security
-        );
-
-        assertProblemDetailSchema(
-                MEMBER_SUGGESTION_PATH,
-                "403"
         );
     }
 

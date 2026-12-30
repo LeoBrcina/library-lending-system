@@ -14,9 +14,14 @@ import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFo
 import hr.algebra.librarylendingsystem.web.api.ApiExceptionHandler;
 import hr.algebra.librarylendingsystem.web.api.StaffAcquisitionApiController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithAnonymousUser;
@@ -71,66 +76,109 @@ class StaffAcquisitionApiControllerTests {
     void librarianCanRetrievePendingAcquisitionQueue()
             throws Exception {
 
-        when(purchaseSuggestionService.findPendingForReview())
-                .thenReturn(List.of(
-                        pendingSuggestion(10L, "Clean Code")
-                ));
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(
+                                                10L,
+                                                "Clean Code"
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(10))
-                .andExpect(jsonPath("$[0].memberId").value(100))
-                .andExpect(jsonPath("$[0].memberEmail")
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(10))
+                .andExpect(jsonPath("$.content[0].memberId").value(100))
+                .andExpect(jsonPath("$.content[0].memberEmail")
                         .value("member@library.test"))
-                .andExpect(jsonPath("$[0].suggestedTitle")
+                .andExpect(jsonPath("$.content[0].suggestedTitle")
                         .value("Clean Code"))
-                .andExpect(jsonPath("$[0].description")
+                .andExpect(jsonPath("$.content[0].description")
                         .value("A useful addition to the library."))
-                .andExpect(jsonPath("$[0].status")
+                .andExpect(jsonPath("$.content[0].status")
                         .value("PENDING"))
-                .andExpect(jsonPath("$[0].submittedAt").exists())
-                .andExpect(jsonPath("$[0].confirmation")
-                        .value(nullValue()));
+                .andExpect(jsonPath("$.content[0].submittedAt").exists())
+                .andExpect(jsonPath("$.content[0].confirmation")
+                        .value(nullValue()))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(purchaseSuggestionService).findPendingForReview();
+        verify(purchaseSuggestionService)
+                .findPendingForReview(0, 10);
+
         verifyNoMoreInteractions(purchaseSuggestionService);
         verifyNoInteractions(categoryQueryService);
     }
 
     @Test
-    void emptyAcquisitionQueueReturnsEmptyArray()
+    void emptyAcquisitionQueueReturnsEmptyPage()
             throws Exception {
 
-        when(purchaseSuggestionService.findPendingForReview())
-                .thenReturn(List.of());
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
+                .thenReturn(
+                        Page.empty(PageRequest.of(0, 10))
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(purchaseSuggestionService).findPendingForReview();
+        verify(purchaseSuggestionService)
+                .findPendingForReview(0, 10);
     }
 
     @Test
     void acquisitionQueuePreservesServiceOrdering()
             throws Exception {
 
-        when(purchaseSuggestionService.findPendingForReview())
-                .thenReturn(List.of(
-                        pendingSuggestion(30L, "First Suggestion"),
-                        pendingSuggestion(10L, "Second Suggestion"),
-                        pendingSuggestion(20L, "Third Suggestion")
-                ));
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(
+                                                30L,
+                                                "First Suggestion"
+                                        ),
+                                        pendingSuggestion(
+                                                10L,
+                                                "Second Suggestion"
+                                        ),
+                                        pendingSuggestion(
+                                                20L,
+                                                "Third Suggestion"
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                3
+                        )
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].id").value(30))
-                .andExpect(jsonPath("$[1].id").value(10))
-                .andExpect(jsonPath("$[2].id").value(20));
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(30))
+                .andExpect(jsonPath("$.content[1].id").value(10))
+                .andExpect(jsonPath("$.content[2].id").value(20))
+                .andExpect(jsonPath("$.totalElements").value(3));
     }
 
     @Test
@@ -138,14 +186,286 @@ class StaffAcquisitionApiControllerTests {
     void administratorCanRetrievePendingAcquisitionQueue()
             throws Exception {
 
-        when(purchaseSuggestionService.findPendingForReview())
-                .thenReturn(List.of());
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
+                .thenReturn(
+                        Page.empty(PageRequest.of(0, 10))
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
 
-        verify(purchaseSuggestionService).findPendingForReview();
+        verify(purchaseSuggestionService)
+                .findPendingForReview(0, 10);
+    }
+
+    @Test
+    void customPaginationParametersArePassedToService()
+            throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(1, 2))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(
+                                                30L,
+                                                "Third Suggestion"
+                                        ),
+                                        pendingSuggestion(
+                                                40L,
+                                                "Fourth Suggestion"
+                                        )
+                                ),
+                                PageRequest.of(1, 2),
+                                5
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "1")
+                                .param("size", "2")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(30))
+                .andExpect(jsonPath("$.content[1].id").value(40))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(false));
+
+        verify(purchaseSuggestionService)
+                .findPendingForReview(1, 2);
+
+        verifyNoInteractions(categoryQueryService);
+    }
+
+    @Test
+    void pageBeyondAvailableQueuePreservesTotals()
+            throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(20, 2))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(),
+                                PageRequest.of(20, 2),
+                                5
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "20")
+                                .param("size", "2")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(20))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(purchaseSuggestionService)
+                .findPendingForReview(20, 2);
+    }
+
+    @Test
+    void maximumPageSizeCanBeRequested()
+            throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(0, 100))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(
+                                                10L,
+                                                "Clean Code"
+                                        )
+                                ),
+                                PageRequest.of(0, 100),
+                                1
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("size", "100")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(purchaseSuggestionService)
+                .findPendingForReview(0, 100);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, -1, -1, 10, Page number cannot be negative.",
+            "size, 0, 0, 0, Page size must be between 1 and 100.",
+            "size, 101, 0, 101, Page size must be between 1 and 100."
+    })
+    void invalidPaginationReturnsProblemDetail(
+            String parameter,
+            String value,
+            int page,
+            int size,
+            String message
+    ) throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(page, size))
+                .thenThrow(new IllegalArgumentException(message));
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param(parameter, value)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title")
+                        .value("Invalid API request"))
+                .andExpect(jsonPath("$.detail").value(message))
+                .andExpect(jsonPath("$.instance").value(PATH));
+
+        verify(purchaseSuggestionService)
+                .findPendingForReview(page, size);
+    }
+
+    @Test
+    void excessivePageOffsetReturnsProblemDetail()
+            throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(
+                Integer.MAX_VALUE,
+                100
+        )).thenThrow(
+                new IllegalArgumentException(
+                        "Page offset exceeds the supported range."
+                )
+        );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "2147483647")
+                                .param("size", "100")
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail")
+                        .value("Page offset exceeds the supported range."));
+
+        verify(purchaseSuggestionService)
+                .findPendingForReview(Integer.MAX_VALUE, 100);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, invalid",
+            "size, invalid"
+    })
+    void malformedPaginationReturnsBadRequest(
+            String parameter,
+            String value
+    ) throws Exception {
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param(parameter, value)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(
+                purchaseSuggestionService,
+                categoryQueryService
+        );
+    }
+
+    @Test
+    void queryParametersCannotOverrideQueueStatusOrOrdering()
+            throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(
+                                                10L,
+                                                "Clean Code"
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("status", "APPROVED")
+                                .param("sortBy", "suggestedTitle")
+                                .param("ascending", "false")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].status")
+                        .value("PENDING"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        verify(purchaseSuggestionService)
+                .findPendingForReview(0, 10);
+
+        verifyNoMoreInteractions(purchaseSuggestionService);
+        verifyNoInteractions(categoryQueryService);
+    }
+
+    @Test
+    void paginatedQueueExcludesCredentialsAndRawEntities()
+            throws Exception {
+
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(
+                                                10L,
+                                                "Clean Code"
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].memberId")
+                        .value(100))
+                .andExpect(jsonPath("$.content[0].memberEmail")
+                        .value("member@library.test"))
+                .andExpect(jsonPath("$.content[0].passwordHash")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].password")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].member")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].reviewedBy")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].roles")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].analysisHistory")
+                        .doesNotHaveJsonPath());
     }
 
     @Test
@@ -646,7 +966,7 @@ class StaffAcquisitionApiControllerTests {
     void persistedAccountAccessDenialPreventsQueueRetrieval()
             throws Exception {
 
-        when(purchaseSuggestionService.findPendingForReview())
+        when(purchaseSuggestionService.findPendingForReview(0, 10))
                 .thenThrow(
                         new AccessDeniedException(
                                 "The authenticated staff account is unavailable."

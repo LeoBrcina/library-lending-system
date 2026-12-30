@@ -292,11 +292,16 @@ class AcquisitionRestWorkflowIntegrationTests {
 
         mockMvc.perform(
                         get(STAFF_PATH)
+                                .param("size", "100")
                                 .session(librarianSession)
                 )
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.totalElements").isNumber())
                 .andExpect(jsonPath(
-                        "$[?(@.id == " + suggestionId + ")].id"
+                        "$.content[?(@.id == " + suggestionId + ")].id"
                 ).isNotEmpty());
 
         mockMvc.perform(
@@ -482,11 +487,16 @@ class AcquisitionRestWorkflowIntegrationTests {
 
         mockMvc.perform(
                         get(STAFF_PATH)
+                                .param("size", "100")
                                 .session(librarianSession)
                 )
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.totalElements").isNumber())
                 .andExpect(jsonPath(
-                        "$[?(@.id == " + suggestionId + ")].id"
+                        "$.content[?(@.id == " + suggestionId + ")].id"
                 ).isEmpty());
 
         // 8. Member receives only the final member-visible data.

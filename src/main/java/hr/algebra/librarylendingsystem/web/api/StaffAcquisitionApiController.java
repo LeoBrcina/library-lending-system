@@ -4,6 +4,7 @@ import hr.algebra.librarylendingsystem.service.AcquisitionCategoryQueryService;
 import hr.algebra.librarylendingsystem.service.PurchaseSuggestionService;
 import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionCategoryResponse;
 import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionDetailsResponse;
+import hr.algebra.librarylendingsystem.web.api.dto.AcquisitionPageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -18,6 +19,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -48,11 +50,22 @@ public class StaffAcquisitionApiController {
             operationId = "getPendingAcquisitions",
             summary = "Retrieve the pending acquisition queue",
             description = """
-                    Returns pending purchase suggestions ordered by
-                    submission timestamp ascending and ID ascending
+                    Returns a paginated queue of pending purchase suggestions
+                    ordered by submission timestamp ascending and ID ascending
                     as a tie-breaker.
 
-                    Results are currently unpaginated.
+                    Ordering is fixed and cannot be overridden.
+
+                    Page indices begin at zero. Page size must be
+                    between 1 and 100.
+
+                    Only pending suggestions contribute to the returned
+                    content and pagination totals.
+
+                    Approved and rejected suggestions are excluded
+                    from the queue.
+
+                    An empty queue returns an empty page.
 
                     Requires an active LIBRARIAN or ADMIN account.
                     """,
@@ -63,14 +76,22 @@ public class StaffAcquisitionApiController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pending acquisition queue",
+                    description = "Paginated pending acquisition queue",
                     content = @Content(
                             mediaType = "application/json",
-                            array = @ArraySchema(
-                                    schema = @Schema(
-                                            implementation =
-                                                    AcquisitionDetailsResponse.class
-                                    )
+                            schema = @Schema(
+                                    implementation =
+                                            AcquisitionPageResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid pagination parameters",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(
+                                    implementation = ProblemDetail.class
                             )
                     )
             ),
@@ -92,12 +113,25 @@ public class StaffAcquisitionApiController {
     @GetMapping(
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public List<AcquisitionDetailsResponse> findPendingAcquisitions() {
-        return purchaseSuggestionService
-                .findPendingForReview()
-                .stream()
-                .map(AcquisitionDetailsResponse::from)
-                .toList();
+    public AcquisitionPageResponse findPendingAcquisitions(
+            @Parameter(
+                    description = "Zero-based page number",
+                    example = "0"
+            )
+            @RequestParam(defaultValue = "0") int page,
+
+            @Parameter(
+                    description = "Page size, from 1 through 100",
+                    example = "10"
+            )
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return AcquisitionPageResponse.from(
+                purchaseSuggestionService.findPendingForReview(
+                        page,
+                        size
+                )
+        );
     }
 
     @Operation(
