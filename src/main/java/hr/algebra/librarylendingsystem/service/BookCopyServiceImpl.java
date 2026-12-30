@@ -8,10 +8,13 @@ import hr.algebra.librarylendingsystem.repository.BookCopyRepository;
 import hr.algebra.librarylendingsystem.repository.BookTitleRepository;
 import hr.algebra.librarylendingsystem.service.dto.BookCopyCommand;
 import hr.algebra.librarylendingsystem.service.dto.BookCopyDetails;
+import hr.algebra.librarylendingsystem.service.dto.PaginationCriteria;
 import hr.algebra.librarylendingsystem.service.exception.BookCopyNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.BookTitleNotFoundException;
 import hr.algebra.librarylendingsystem.service.exception.DuplicateInventoryCodeException;
 import hr.algebra.librarylendingsystem.service.exception.InvalidBookCopyException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +23,18 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class BookCopyServiceImpl implements BookCopyService {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id",
+            "inventoryCode",
+            "copyCondition",
+            "status",
+            "acquiredAt"
+    );
 
     private final BookCopyRepository bookCopyRepository;
     private final BookTitleRepository bookTitleRepository;
@@ -99,6 +111,25 @@ public class BookCopyServiceImpl implements BookCopyService {
                         ).thenComparing(BookCopyDetails::id)
                 )
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<BookCopyDetails> findByBookTitleId(
+            Long bookTitleId,
+            PaginationCriteria criteria
+    ) {
+        Pageable pageable = PaginationSupport.sortable(
+                criteria,
+                ALLOWED_SORT_FIELDS,
+                "inventoryCode"
+        );
+
+        findTitle(bookTitleId);
+
+        return bookCopyRepository
+                .findByBookTitle_Id(bookTitleId, pageable)
+                .map(this::toDetails);
     }
 
     @Override
@@ -261,7 +292,7 @@ public class BookCopyServiceImpl implements BookCopyService {
             Long bookTitleId,
             Long copyId
     ) {
-        BookTitle title = findTitle(bookTitleId);
+        BookTitle title = findTitleForUpdate(bookTitleId);
         BookCopy copy = findCopyForUpdate(bookTitleId, copyId);
 
         if (!title.isActive()) {
