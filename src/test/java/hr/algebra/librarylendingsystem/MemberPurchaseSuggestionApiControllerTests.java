@@ -11,9 +11,14 @@ import hr.algebra.librarylendingsystem.service.exception.PurchaseSuggestionNotFo
 import hr.algebra.librarylendingsystem.web.api.ApiExceptionHandler;
 import hr.algebra.librarylendingsystem.web.api.MemberPurchaseSuggestionApiController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithAnonymousUser;
@@ -162,52 +167,331 @@ class MemberPurchaseSuggestionApiControllerTests {
     void memberCanRetrievePersonalSuggestionHistory()
             throws Exception {
 
-        when(purchaseSuggestionService.findMySuggestions())
-                .thenReturn(List.of(
-                        pendingSuggestion(12L),
-                        reviewedSuggestion(
-                                11L,
-                                PurchaseSuggestionStatus.APPROVED,
-                                "Approved for acquisition."
-                        ),
-                        reviewedSuggestion(
-                                10L,
-                                PurchaseSuggestionStatus.REJECTED,
-                                "Already represented in the collection."
+        when(purchaseSuggestionService.findMySuggestions(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(12L),
+                                        reviewedSuggestion(
+                                                11L,
+                                                PurchaseSuggestionStatus.APPROVED,
+                                                "Approved for acquisition."
+                                        ),
+                                        reviewedSuggestion(
+                                                10L,
+                                                PurchaseSuggestionStatus.REJECTED,
+                                                "Already represented in the collection."
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                3
                         )
-                ));
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].id").value(12))
-                .andExpect(jsonPath("$[0].status").value("PENDING"))
-                .andExpect(jsonPath("$[1].id").value(11))
-                .andExpect(jsonPath("$[1].status").value("APPROVED"))
-                .andExpect(jsonPath("$[1].reviewNotes")
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(12))
+                .andExpect(jsonPath("$.content[0].status")
+                        .value("PENDING"))
+                .andExpect(jsonPath("$.content[1].id").value(11))
+                .andExpect(jsonPath("$.content[1].status")
+                        .value("APPROVED"))
+                .andExpect(jsonPath("$.content[1].reviewNotes")
                         .value("Approved for acquisition."))
-                .andExpect(jsonPath("$[2].id").value(10))
-                .andExpect(jsonPath("$[2].status").value("REJECTED"))
-                .andExpect(jsonPath("$[2].reviewNotes")
-                        .value("Already represented in the collection."));
+                .andExpect(jsonPath("$.content[2].id").value(10))
+                .andExpect(jsonPath("$.content[2].status")
+                        .value("REJECTED"))
+                .andExpect(jsonPath("$.content[2].reviewNotes")
+                        .value("Already represented in the collection."))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(purchaseSuggestionService).findMySuggestions();
+        verify(purchaseSuggestionService)
+                .findMySuggestions(0, 10);
     }
 
     @Test
-    void emptyHistoryReturnsEmptyJsonArray()
+    void emptyHistoryReturnsEmptyPaginatedResponse()
             throws Exception {
 
-        when(purchaseSuggestionService.findMySuggestions())
-                .thenReturn(List.of());
+        when(purchaseSuggestionService.findMySuggestions(0, 10))
+                .thenReturn(
+                        Page.empty(PageRequest.of(0, 10))
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(purchaseSuggestionService).findMySuggestions();
+        verify(purchaseSuggestionService)
+                .findMySuggestions(0, 10);
+    }
+
+    @Test
+    void customPaginationParametersArePassedToService()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(1, 2))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        pendingSuggestion(12L),
+                                        pendingSuggestion(11L)
+                                ),
+                                PageRequest.of(1, 2),
+                                5
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "1")
+                                .param("size", "2")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(12))
+                .andExpect(jsonPath("$.content[1].id").value(11))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(false));
+
+        verify(purchaseSuggestionService)
+                .findMySuggestions(1, 2);
+    }
+
+    @Test
+    void pageBeyondAvailableHistoryPreservesTotals()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(20, 2))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(),
+                                PageRequest.of(20, 2),
+                                5
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "20")
+                                .param("size", "2")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(20))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(purchaseSuggestionService)
+                .findMySuggestions(20, 2);
+    }
+
+    @Test
+    void maximumPageSizeCanBeRequested()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(0, 100))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(pendingSuggestion(10L)),
+                                PageRequest.of(0, 100),
+                                1
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("size", "100")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(purchaseSuggestionService)
+                .findMySuggestions(0, 100);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, -1, -1, 10, Page number cannot be negative.",
+            "size, 0, 0, 0, Page size must be between 1 and 100.",
+            "size, 101, 0, 101, Page size must be between 1 and 100."
+    })
+    void invalidPaginationReturnsProblemDetail(
+            String parameter,
+            String value,
+            int page,
+            int size,
+            String message
+    ) throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(page, size))
+                .thenThrow(new IllegalArgumentException(message));
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param(parameter, value)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title")
+                        .value("Invalid API request"))
+                .andExpect(jsonPath("$.detail").value(message))
+                .andExpect(jsonPath("$.instance").value(PATH));
+
+        verify(purchaseSuggestionService)
+                .findMySuggestions(page, size);
+    }
+
+    @Test
+    void excessivePageOffsetReturnsProblemDetail()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(
+                Integer.MAX_VALUE,
+                100
+        )).thenThrow(
+                new IllegalArgumentException(
+                        "Page offset exceeds the supported range."
+                )
+        );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("page", "2147483647")
+                                .param("size", "100")
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail")
+                        .value("Page offset exceeds the supported range."));
+
+        verify(purchaseSuggestionService)
+                .findMySuggestions(Integer.MAX_VALUE, 100);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, invalid",
+            "size, invalid"
+    })
+    void malformedPaginationReturnsBadRequest(
+            String parameter,
+            String value
+    ) throws Exception {
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param(parameter, value)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void queryParametersCannotOverrideMemberIdentityOrOrdering()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(pendingSuggestion(10L)),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
+
+        mockMvc.perform(
+                        get(PATH)
+                                .param("memberId", "999")
+                                .param("sortBy", "suggestedTitle")
+                                .param("ascending", "true")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        verify(purchaseSuggestionService)
+                .findMySuggestions(0, 10);
+
+        verifyNoMoreInteractions(purchaseSuggestionService);
+    }
+
+    @Test
+    void paginatedHistoryExcludesStaffOnlyInformation()
+            throws Exception {
+
+        when(purchaseSuggestionService.findMySuggestions(0, 10))
+                .thenReturn(
+                        new PageImpl<>(
+                                List.of(
+                                        reviewedSuggestion(
+                                                10L,
+                                                PurchaseSuggestionStatus.APPROVED,
+                                                "Approved."
+                                        )
+                                ),
+                                PageRequest.of(0, 10),
+                                1
+                        )
+                );
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(10))
+                .andExpect(jsonPath("$.content[0].reviewNotes")
+                        .value("Approved."))
+                .andExpect(jsonPath("$.content[0].memberId")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].memberEmail")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].reviewedById")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].reviewedByEmail")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].reviewedAiResultId")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].confirmation")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].confirmedCategories")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].confirmedDuplicates")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].analysisHistory")
+                        .doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.content[0].passwordHash")
+                        .doesNotHaveJsonPath());
     }
 
     @Test
@@ -667,7 +951,7 @@ class MemberPurchaseSuggestionApiControllerTests {
     void persistedAccountAccessDenialPreventsHistoryRetrieval()
             throws Exception {
 
-        when(purchaseSuggestionService.findMySuggestions())
+        when(purchaseSuggestionService.findMySuggestions(0, 10))
                 .thenThrow(new AccessDeniedException(
                         "The authenticated member account is unavailable."
                 ));
@@ -694,14 +978,18 @@ class MemberPurchaseSuggestionApiControllerTests {
     void memberWithAdditionalStaffRoleCanRetrieveHistory()
             throws Exception {
 
-        when(purchaseSuggestionService.findMySuggestions())
-                .thenReturn(List.of());
+        when(purchaseSuggestionService.findMySuggestions(0, 10))
+                .thenReturn(
+                        Page.empty(PageRequest.of(0, 10))
+                );
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
 
-        verify(purchaseSuggestionService).findMySuggestions();
+        verify(purchaseSuggestionService)
+                .findMySuggestions(0, 10);
     }
 
     private PurchaseSuggestionSubmission submission() {

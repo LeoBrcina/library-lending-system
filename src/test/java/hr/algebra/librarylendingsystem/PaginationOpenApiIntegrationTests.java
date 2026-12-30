@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -26,6 +27,9 @@ class PaginationOpenApiIntegrationTests {
 
     private static final String BOOK_COPY_PATH =
             "/api/v1/book-titles/{bookTitleId}/copies";
+
+    private static final String MEMBER_SUGGESTION_PATH =
+            "/api/v1/member/purchase-suggestions";
 
     private static final Set<String> PAGE_PROPERTIES = Set.of(
             "content",
@@ -163,6 +167,114 @@ class PaginationOpenApiIntegrationTests {
         assertProblemDetailSchema(
                 BOOK_COPY_PATH,
                 "404"
+        );
+    }
+
+    @Test
+    void memberSuggestionCollectionUsesNamedPageSchema() {
+        assertCollectionResponseSchema(
+                MEMBER_SUGGESTION_PATH,
+                "PurchaseSuggestionPageResponse"
+        );
+
+        assertPageSchema(
+                "PurchaseSuggestionPageResponse",
+                "PurchaseSuggestionResponse"
+        );
+    }
+
+    @Test
+    void memberSuggestionCollectionDocumentsOnlyFixedPaginationParameters() {
+        assertFixedPaginationParameters(
+                MEMBER_SUGGESTION_PATH
+        );
+    }
+
+    @Test
+    void memberSuggestionCollectionDocumentsPaginationValidationErrors() {
+        assertProblemDetailSchema(
+                MEMBER_SUGGESTION_PATH,
+                "400"
+        );
+    }
+
+    @Test
+    void memberSuggestionCollectionPreservesSessionSecurity() {
+        List<Map<String, Object>> security = JsonPath.read(
+                specification,
+                operationPath(MEMBER_SUGGESTION_PATH)
+                        + ".security"
+        );
+
+        assertEquals(
+                List.of(
+                        Map.of(
+                                "sessionCookie",
+                                List.of()
+                        )
+                ),
+                security
+        );
+
+        assertProblemDetailSchema(
+                MEMBER_SUGGESTION_PATH,
+                "403"
+        );
+    }
+
+    private void assertFixedPaginationParameters(
+            String path
+    ) {
+        List<Map<String, Object>> parameters = JsonPath.read(
+                specification,
+                operationPath(path) + ".parameters"
+        );
+
+        Set<String> queryParameterNames = parameters.stream()
+                .filter(parameter ->
+                        "query".equals(parameter.get("in"))
+                )
+                .map(parameter ->
+                        (String) parameter.get("name")
+                )
+                .collect(Collectors.toSet());
+
+        assertEquals(
+                Set.of("page", "size"),
+                queryParameterNames
+        );
+
+        Map<String, Object> page = findParameter(
+                parameters,
+                "page"
+        );
+
+        Map<String, Object> size = findParameter(
+                parameters,
+                "size"
+        );
+
+        assertEquals("query", page.get("in"));
+        assertEquals("query", size.get("in"));
+
+        assertEquals(
+                "integer",
+                schemaOf(page).get("type")
+        );
+
+        assertEquals(
+                "integer",
+                schemaOf(size).get("type")
+        );
+
+        assertEquals(
+                "0",
+                String.valueOf(schemaOf(page).get("default"))
+        );
+
+        assertEquals(
+                "10",
+                String.valueOf(schemaOf(size).get("default"))
         );
     }
 
